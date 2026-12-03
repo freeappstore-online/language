@@ -54,7 +54,18 @@ export function DictionarySheet({
   ).values()]
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-2 sm:items-center sm:p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-2 sm:items-center sm:p-4"
+      role="dialog"
+      aria-label={displayText}
+      aria-modal="true"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => { event.stopPropagation(); onClose() }}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Escape') onClose()
+      }}
+    >
       <div
         className="w-full max-w-2xl rounded-[1.5rem] border border-[var(--line-strong)] bg-[var(--panel-strong)] shadow-[var(--shadow-soft)] backdrop-blur-xl"
         onClick={(event) => event.stopPropagation()}
@@ -65,7 +76,7 @@ export function DictionarySheet({
             {translit && <div className="truncate text-sm italic text-[var(--muted)]">{translit}</div>}
             <div className="mt-1 text-sm text-[var(--muted)]">{nativeMeaning}</div>
           </div>
-          <button className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={onClose} aria-label="Close">
+          <button autoFocus className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>

@@ -99,6 +99,8 @@ export function useCardRound({ level, nativeLang, targetLang, correctDelay = 400
   }, [advanceToNext, correctDelay, onTransitionStart, result, round, targetLang, transitioning, words, wrongDelay])
 
   const focusCard = useCallback((card: FlashCard) => {
+    advanceTimers.current.forEach(t => window.clearTimeout(t))
+    advanceTimers.current = []
     window.clearTimeout(feedbackTimer.current)
     setResult(null)
     setFeedback(null)

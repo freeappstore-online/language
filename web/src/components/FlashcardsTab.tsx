@@ -1,17 +1,16 @@
 import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
-import { DictionarySheet } from './practice/DictionarySheet.tsx'
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { CardDictionary } from './practice/CardDictionary.tsx'
+import { useCallback, useEffect } from 'react'
+import { Volume2 } from 'lucide-react'
 
 import { speech } from '../services/speech.ts'
+import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { evaluateVoiceAttempt } from '../services/flashcardsVoice.ts'
 import { t } from '../services/i18n.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useCardRound } from '../hooks/useCardRound.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import type { PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
-import type { DictionaryLookupResult } from '../services/dictionary.ts'
-
-type DictionaryStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export function FlashcardsTab({
   nativeLang,
@@ -20,7 +19,6 @@ export function FlashcardsTab({
   inputMode,
   dictionaryDefaultView,
   uiLang,
-  onInputModeChange: _onInputModeChange,
   level,
   levelLabel,
   listenOnly,
@@ -36,7 +34,6 @@ export function FlashcardsTab({
   inputMode: PracticeInputMode
   dictionaryDefaultView: DictionaryViewPreference
   uiLang: string
-  onInputModeChange: (mode: PracticeInputMode) => void
   level: number
   levelLabel: string
   listenOnly: boolean
@@ -70,17 +67,15 @@ export function FlashcardsTab({
     onTap: () => { if (audioEnabled && displayText) void speech.speak(displayText, targetLang, speechRate) },
   })
 
-  // Reset card position when new card appears (transitioning ends)
+  const { resetDrag } = swipe
   useEffect(() => {
-    if (!transitioning) swipe.resetDrag()
-  }, [transitioning, swipe.resetDrag])
+    if (!transitioning) resetDrag()
+  }, [round, transitioning, resetDrag])
 
-  // --- Audio: speak word on new card ---
-  useEffect(() => {
-    if (inputMode !== 'keyboard' || !audioEnabled || showStats || transitioning || !displayText) return
-    void speech.speak(displayText, targetLang, speechRate)
-    return () => speech.stopSpeaking()
-  }, [audioEnabled, displayText, inputMode, showStats, speechRate, targetLang, round?.card.word, transitioning])
+  useCardAudio(displayText, targetLang, inputMode === 'keyboard' && audioEnabled && !showStats, transitioning, {
+    promptId: round?.card.word,
+    rate: speechRate,
+  })
 
   // --- Voice recognition cycle (speak mode) ---
   const handleVoiceAnswer = useCallback((heardTarget: string, heardAnswer: string) => {
@@ -90,7 +85,7 @@ export function FlashcardsTab({
     answer(evaluation.answerMatched ? round.correctSide : (round.correctSide === 'left' ? 'right' : 'left'))
   }, [answer, correctAnswer, displayText, round, transitioning])
 
-  useVoiceCycle({
+  const voice = useVoiceCycle({
     round,
     targetLang,
     nativeLang,
@@ -120,43 +115,6 @@ export function FlashcardsTab({
 
   // --- Cleanup ---
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
-
-  // --- Dictionary ---
-  const [dictionaryOpen, setDictionaryOpen] = useState(false)
-  const [dictionaryStatus, setDictionaryStatus] = useState<DictionaryStatus>('idle')
-  const [dictionaryData, setDictionaryData] = useState<DictionaryLookupResult | null>(null)
-  const [dictionaryError, setDictionaryError] = useState<string | null>(null)
-  const dictionaryModuleRef = useRef<Promise<typeof import('../services/dictionary.ts')> | null>(null)
-
-  // Reset dictionary on card change
-  useEffect(() => {
-    setDictionaryOpen(false)
-    setDictionaryStatus('idle')
-    setDictionaryData(null)
-    setDictionaryError(null)
-  }, [round?.card.word])
-
-  const openDictionary = useCallback(async () => {
-    if (!round || !displayText) return
-    setDictionaryOpen(true)
-    if (dictionaryStatus === 'ready' || dictionaryStatus === 'loading') return
-    setDictionaryStatus('loading')
-    setDictionaryError(null)
-    try {
-      dictionaryModuleRef.current ??= import('../services/dictionary.ts')
-      const { lookupCardDictionary } = await dictionaryModuleRef.current
-      const data = await lookupCardDictionary({
-        englishWord: round.card.word,
-        targetWord: displayText,
-        targetLang,
-      })
-      setDictionaryData(data)
-      setDictionaryStatus('ready')
-    } catch (error) {
-      setDictionaryStatus('error')
-      setDictionaryError(error instanceof Error ? error.message : 'Dictionary lookup failed.')
-    }
-  }, [dictionaryStatus, displayText, round, targetLang])
 
   // --- Focus card from stats ---
   const handleFocusCard = useCallback((card: typeof words[0]) => {
@@ -211,9 +169,20 @@ export function FlashcardsTab({
                   onPointerDown={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerDown : undefined}
                   onPointerMove={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerMove : undefined}
                   onPointerUp={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerUp : undefined}
-                  onClick={inputMode === 'speak' && audioEnabled ? () => { void speech.speak(display.text, targetLang, speechRate) } : undefined}
+                  onClick={inputMode === 'speak' && audioEnabled ? voice.replay : undefined}
                 >
-                  <button className="drop-shadow-sm" style={{ fontSize: `calc(4.5rem * var(--content-scale))` }} onClick={(e) => { e.stopPropagation(); void openDictionary() }}>{display.emoji}</button>
+                  <CardDictionary
+                    key={round.card.word}
+                    englishWord={round.card.word}
+                    emoji={display.emoji}
+                    uiLang={uiLang}
+                    displayText={display.text}
+                    translit={display.translit}
+                    targetLang={targetLang}
+                    nativeMeaning={correctAnswer}
+                    nativeLang={nativeLang}
+                    defaultView={dictionaryDefaultView}
+                  />
                   {promptVisible ? (
                     <>
                       <div className="display-font leading-none text-[var(--ink)]" style={{ fontSize: `calc(2.25rem * var(--content-scale))` }}>{display.text}</div>
@@ -228,10 +197,27 @@ export function FlashcardsTab({
                     </div>
                   )}
                   {inputMode === 'speak' && (
-                    <div className="mt-2 text-xs text-[var(--muted)]">
-                      {listenOnly
-                        ? t(uiLang, 'listenAndRepeat')
-                        : audioEnabled ? 'Tap the card to hear it again.' : 'Audio is off. Use the speaker toggle above if needed.'}
+                    <div className="mt-2 flex items-center gap-2 text-xs text-[var(--muted)]">
+                      {audioEnabled && !result && !transitioning && (
+                        <button
+                          type="button"
+                          className="rounded-full border border-[var(--line)] p-2"
+                          aria-label={t(uiLang, 'speaker')}
+                          onClick={(event) => { event.stopPropagation(); voice.replay() }}
+                        >
+                          <Volume2 className="h-4 w-4" />
+                        </button>
+                      )}
+                      <span role="status">
+                        {{
+                          idle: '',
+                          prompting: t(uiLang, 'playingWordPrompt'),
+                          'listening-repeat': t(uiLang, listenOnly ? 'listenAndRepeat' : 'repeatWord'),
+                          'listening-answer': t(uiLang, 'sayMeaning'),
+                          blocked: 'Microphone permission is blocked in this browser.',
+                          unsupported: 'Speech recognition is not supported in this browser.',
+                        }[voice.status]}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -288,21 +274,6 @@ export function FlashcardsTab({
         </div>
       </section>
 
-      {dictionaryOpen && (
-        <DictionarySheet
-          uiLang={uiLang}
-          displayText={display.text}
-          translit={display.translit}
-          targetLang={targetLang}
-          nativeMeaning={correctAnswer}
-          nativeLang={nativeLang}
-          defaultView={dictionaryDefaultView}
-          status={dictionaryStatus}
-          data={dictionaryData}
-          error={dictionaryError}
-          onClose={() => setDictionaryOpen(false)}
-        />
-      )}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { speech } from '../services/speech.ts'
 
 /**
@@ -10,13 +10,11 @@ export function useCardAudio(
   lang: string,
   enabled: boolean,
   transitioning: boolean,
+  { promptId, rate = 0.9 }: { promptId?: string; rate?: number } = {},
 ) {
-  const prevWordRef = useRef('')
-
   useEffect(() => {
     if (!enabled || transitioning || !word) return
-    // Speak when word changes or transitioning goes from true→false with a new word
-    prevWordRef.current = word
-    void speech.speak(word, lang)
-  }, [enabled, word, lang, transitioning])
+    void speech.speak(word, lang, rate)
+    return () => speech.stopSpeaking()
+  }, [enabled, word, lang, transitioning, promptId, rate])
 }

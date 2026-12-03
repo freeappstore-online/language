@@ -21,7 +21,7 @@ describe('useCardAudio', () => {
 
   it('speaks the word on initial render when enabled', () => {
     renderHook(() => useCardAudio('hello', 'en', true, false))
-    expect(mockSpeak).toHaveBeenCalledWith('hello', 'en')
+    expect(mockSpeak).toHaveBeenCalledWith('hello', 'en', 0.9)
   })
 
   it('does not speak when disabled', () => {
@@ -48,7 +48,7 @@ describe('useCardAudio', () => {
 
     rerender({ word: 'world' })
     expect(mockSpeak).toHaveBeenCalledTimes(2)
-    expect(mockSpeak).toHaveBeenLastCalledWith('world', 'en')
+    expect(mockSpeak).toHaveBeenLastCalledWith('world', 'en', 0.9)
   })
 
   it('speaks when transitioning goes from true to false with a word', () => {
@@ -59,6 +59,18 @@ describe('useCardAudio', () => {
     expect(mockSpeak).not.toHaveBeenCalled()
 
     rerender({ transitioning: false })
-    expect(mockSpeak).toHaveBeenCalledWith('hello', 'en')
+    expect(mockSpeak).toHaveBeenCalledWith('hello', 'en', 0.9)
+  })
+
+  it('stops autoplay when it is disabled', async () => {
+    const { speech } = await import('../services/speech.ts')
+    const { rerender } = renderHook(({ enabled }) => useCardAudio('hello', 'en', enabled, false), {
+      initialProps: { enabled: true },
+    })
+
+    rerender({ enabled: false })
+
+    expect(speech.stopSpeaking).toHaveBeenCalledTimes(1)
+    expect(mockSpeak).toHaveBeenCalledTimes(1)
   })
 })

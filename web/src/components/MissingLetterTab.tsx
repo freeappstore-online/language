@@ -3,6 +3,7 @@ import { loadLevel, getLoadedWords } from '../services/vocabulary.ts'
 import { createMissingLetterRound, type MissingLetterRound } from '../services/missingLetters.ts'
 import { loadScores, pickWeightedCard, recordAnswer, loadWordStats, recordWordAnswer, type WordStatsMap } from '../services/scores.ts'
 import { speech } from '../services/speech.ts'
+import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { isSpeechMatch } from '../services/flashcardsVoice.ts'
@@ -43,7 +44,6 @@ export function MissingLetterTab({
   audioEnabled,
   inputMode,
   uiLang,
-  onInputModeChange: _onInputModeChange,
   level,
   levelLabel,
   showStats,
@@ -54,7 +54,6 @@ export function MissingLetterTab({
   audioEnabled: boolean
   inputMode: PracticeInputMode
   uiLang: string
-  onInputModeChange: (mode: PracticeInputMode) => void
   level: number
   levelLabel: string
   showStats: boolean
@@ -74,6 +73,7 @@ export function MissingLetterTab({
   const startX = useRef(0)
   const dragging = useRef(false)
   const feedbackTimer = useRef<number>(0)
+  const advanceTimer = useRef<number>(0)
   const speakTimer = useRef<number>(0)
   const wordStatsRef = useRef(wordStats)
 
@@ -99,16 +99,15 @@ export function MissingLetterTab({
     return () => { cancelled = true }
   }, [level, targetLang])
 
-  useEffect(() => {
-    if (inputMode !== 'keyboard' || !audioEnabled || showStats || transitioning || !round?.displayText) return
-    void speech.speak(round.displayText, targetLang)
-    return () => speech.stopSpeaking()
-  }, [audioEnabled, inputMode, round?.card.word, round?.displayText, showStats, targetLang, transitioning])
+  useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled && !showStats, transitioning, {
+    promptId: round?.card.word,
+  })
 
   useEffect(() => () => {
     speech.stopSpeaking()
     speech.stopListening()
     window.clearTimeout(feedbackTimer.current)
+    window.clearTimeout(advanceTimer.current)
     window.clearTimeout(speakTimer.current)
   }, [])
 
@@ -136,7 +135,8 @@ export function MissingLetterTab({
       setVoiceAttempt('')
     }, 4200)
 
-    window.setTimeout(() => {
+    window.clearTimeout(advanceTimer.current)
+    advanceTimer.current = window.setTimeout(() => {
       setRound(nextMissingLetterRound({
         words,
         targetLang,
@@ -210,6 +210,7 @@ export function MissingLetterTab({
     speech.stopListening()
     speech.stopSpeaking()
     window.clearTimeout(feedbackTimer.current)
+    window.clearTimeout(advanceTimer.current)
     setResult(null)
     setLastFeedback(null)
     setVoiceAttempt('')

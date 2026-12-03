@@ -45,7 +45,6 @@ export function ClozeTab({
   uiLang,
   showStats: showStatsExternal,
   onShowStatsChange,
-  onInputModeChange: _onInputModeChange,
 }: {
   nativeLang: string
   targetLang: string
@@ -55,7 +54,6 @@ export function ClozeTab({
   uiLang: string
   showStats: boolean
   onShowStatsChange: (show: boolean) => void
-  onInputModeChange: (mode: PracticeInputMode) => void
 }) {
   const sp = useSpeech()
   const [sentences, setSentences] = useState<Sentence[]>([])
@@ -70,6 +68,7 @@ export function ClozeTab({
   const startXRef = useRef(0)
   const dragging = useRef(false)
   const feedbackTimer = useRef<number>(0)
+  const advanceTimer = useRef<number>(0)
   const speakTimer = useRef<number>(0)
   const statsRef = useRef(stats)
 
@@ -79,6 +78,8 @@ export function ClozeTab({
 
   const selectNextRound = useCallback((exclude?: Sentence, nextStats = statsRef.current, prePickedSentence?: Sentence) => {
     if (sentences.length === 0) return
+    window.clearTimeout(feedbackTimer.current)
+    window.clearTimeout(advanceTimer.current)
     const pickedSentence = prePickedSentence ?? pickWeightedSentence(sentences, nextStats, exclude)
     setRound(createClozeRound({
       sentences,
@@ -119,7 +120,6 @@ export function ClozeTab({
   const focusSentence = useCallback((sentence: Sentence) => {
     speech.stopListening()
     speech.stopSpeaking()
-    window.clearTimeout(feedbackTimer.current)
     selectNextRound(undefined, statsRef.current, sentence)
     onShowStatsChange(false)
   }, [onShowStatsChange, selectNextRound])
@@ -141,7 +141,8 @@ export function ClozeTab({
       setHeardAnswer('')
     }, 4200)
 
-    window.setTimeout(() => {
+    window.clearTimeout(advanceTimer.current)
+    advanceTimer.current = window.setTimeout(() => {
       selectNextRound(round.sentence, nextStats)
     }, correct ? 700 : 1000)
   }, [round, selectNextRound])
@@ -234,6 +235,7 @@ export function ClozeTab({
 
   useEffect(() => () => {
     window.clearTimeout(feedbackTimer.current)
+    window.clearTimeout(advanceTimer.current)
     window.clearTimeout(speakTimer.current)
     speech.stopSpeaking()
     speech.stopListening()

@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { loadFlashcardsTab, loadMissingLetterTab, loadClozeTab, loadSentencesTab, loadPreferencesTab } from '../useAppState.ts'
-import { SPEECH_SPEED_VALUES, CARD_DELAY_VALUES, type Settings, type PracticeInputMode } from '../services/settings.ts'
+import { SPEECH_SPEED_VALUES, CARD_DELAY_VALUES, type Settings } from '../services/settings.ts'
 import type { SentenceLengthFilter } from '../services/practiceContent.ts'
 import type { Mode } from '../types.ts'
 
@@ -29,16 +29,17 @@ export function TabContent({
   showStats, setShowStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
   prefsWrapper,
 }: TabContentProps) {
+  const deckKey = `${currentLevel}:${settings.nativeLang}:${settings.targetLang}`
   const content = (() => {
     switch (mode) {
       case 'flashcards':
         return (
           <FlashcardsTab
+            key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
             dictionaryDefaultView={settings.dictionaryDefaultView} uiLang={settings.interfaceLang}
             level={currentLevel} levelLabel={currentLevelLabel} listenOnly={listenOnly}
-            onInputModeChange={(m: PracticeInputMode) => update({ flashcardInputMode: m })}
             showStats={showStats} onShowStatsChange={setShowStats}
             speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
@@ -48,32 +49,32 @@ export function TabContent({
       case 'spelling':
         return (
           <MissingLetterTab
+            key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
             uiLang={settings.interfaceLang} level={currentLevel} levelLabel={currentLevelLabel}
-            onInputModeChange={(m: PracticeInputMode) => update({ flashcardInputMode: m })}
             showStats={showStats} onShowStatsChange={setShowStats}
           />
         )
       case 'cloze':
         return (
           <ClozeTab
+            key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             level={currentLevel} levelLabel={currentLevelLabel}
             inputMode={settings.sentenceInputMode} uiLang={settings.interfaceLang}
             showStats={showStats} onShowStatsChange={setShowStats}
-            onInputModeChange={(m: PracticeInputMode) => update({ sentenceInputMode: m })}
           />
         )
       case 'sentences':
         return (
           <SentencesTab
+            key={`${deckKey}:${sentenceLengthFilter}`}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             level={currentLevel} levelLabel={currentLevelLabel}
             lengthFilter={sentenceLengthFilter} inputMode={settings.sentenceInputMode}
             uiLang={settings.interfaceLang} showStats={showStats}
             onShowStatsChange={setShowStats}
-            onInputModeChange={(m: PracticeInputMode) => update({ sentenceInputMode: m })}
             onLengthFilterChange={handleSentenceLengthFilterChange}
           />
         )

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCardRound } from './useCardRound.ts'
+import type { WordStatsMap } from '../services/scores.ts'
+import type { FlashCard, FlashCardScore } from '../types.ts'
 
 vi.mock('../services/vocabulary.ts', () => ({
   getLoadedWords: () => [],
@@ -9,12 +11,12 @@ vi.mock('../services/vocabulary.ts', () => ({
     { word: 'dog', emoji: '🐶', translations: { en: 'dog', ru: 'собака' }, translit: {} },
     { word: 'bird', emoji: '🐦', translations: { en: 'bird', ru: 'птица' }, translit: {} },
   ]),
-  getCardDisplay: (card: any, lang: string) => ({
+  getCardDisplay: (card: FlashCard, lang: string) => ({
     text: card.translations[lang] ?? card.word,
     emoji: card.emoji,
     translit: null,
   }),
-  getFlashCardRound: (native: string, _target: string, _words: any[], _exclude: any, card: any) => ({
+  getFlashCardRound: (native: string, _target: string, _words: FlashCard[], _exclude: FlashCard | undefined, card: FlashCard) => ({
     card,
     correctSide: 'left' as const,
     leftOption: card.translations[native] ?? card.word,
@@ -24,10 +26,10 @@ vi.mock('../services/vocabulary.ts', () => ({
 
 vi.mock('../services/scores.ts', () => ({
   loadScores: () => ({ correct: 0, total: 0 }),
-  recordAnswer: (prev: any, _correct: boolean) => prev,
+  recordAnswer: (prev: FlashCardScore) => prev,
   loadWordStats: () => ({}),
-  recordWordAnswer: (prev: any) => prev,
-  pickWeightedCard: (_words: any[], _stats: any, exclude?: any) => {
+  recordWordAnswer: (prev: WordStatsMap) => prev,
+  pickWeightedCard: (_words: FlashCard[], _stats: WordStatsMap, exclude?: FlashCard) => {
     const words = [
       { word: 'cat', emoji: '🐱', translations: { en: 'cat', ru: 'кот' }, translit: {} },
       { word: 'dog', emoji: '🐶', translations: { en: 'dog', ru: 'собака' }, translit: {} },
@@ -77,7 +79,7 @@ describe('useCardRound', () => {
 
     // Answer correctly (correctSide is 'left' in our mock)
     let wasCorrect: boolean | undefined
-    act(() => { wasCorrect = result.current.answer('left') as any })
+    act(() => { wasCorrect = result.current.answer('left') })
     expect(wasCorrect).toBe(true)
     expect(result.current.result).toBe('correct')
   })
@@ -206,5 +208,18 @@ describe('useCardRound', () => {
 
     act(() => { result.current.answer('left') })
     expect(onTransitionStart).toHaveBeenCalledWith(true, 'left')
+  })
+
+  it('keeps the focused card when an earlier answer was scheduled to advance', async () => {
+    const { result } = renderHook(() => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru' }))
+    await act(async () => { await vi.runAllTimersAsync() })
+
+    act(() => { result.current.answer('right') })
+    const selected = result.current.words[2]
+    act(() => { result.current.focusCard(selected) })
+    act(() => { vi.advanceTimersByTime(1100) })
+
+    expect(result.current.round?.card).toBe(selected)
+    expect(result.current.transitioning).toBe(false)
   })
 })

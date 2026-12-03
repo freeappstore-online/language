@@ -2,6 +2,7 @@ import { SentenceStatsPanel } from './practice/SentenceStatsPanel.tsx'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { ArrowRight, Mic, Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
+import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { reportSentenceScore } from '../services/cloud.ts'
 import { t } from '../services/i18n.ts'
@@ -59,7 +60,6 @@ export function SentencesTab({
   uiLang,
   showStats: showStatsExternal,
   onShowStatsChange,
-  onInputModeChange: _onInputModeChange,
   onLengthFilterChange,
 }: {
   nativeLang: string
@@ -71,7 +71,6 @@ export function SentencesTab({
   uiLang: string
   showStats: boolean
   onShowStatsChange: (show: boolean) => void
-  onInputModeChange: (mode: PracticeInputMode) => void
   onLengthFilterChange: (filter: SentenceLengthFilter) => void
 }) {
   const sp = useSpeech()
@@ -133,11 +132,9 @@ export function SentencesTab({
     void speech.speak(targetText, targetLang)
   }, [targetText, targetLang])
 
-  useEffect(() => {
-    if (inputMode !== 'keyboard' || showStats || !targetText || transitioning) return
-    void speech.speak(targetText, targetLang)
-    return () => speech.stopSpeaking()
-  }, [inputMode, showStats, targetText, targetLang, sentence?.id, transitioning])
+  useCardAudio(targetText, targetLang, inputMode === 'keyboard' && !showStats, transitioning, {
+    promptId: sentence?.id,
+  })
 
   const selectNextSentence = useCallback((exclude?: Sentence, statsOverride = sentenceStatsRef.current) => {
     if (sentences.length === 0) return
@@ -181,6 +178,7 @@ export function SentencesTab({
   const focusSentence = useCallback((nextSentence: Sentence) => {
     speech.stopListening()
     speech.stopSpeaking()
+    window.clearTimeout(advanceTimer.current)
     setAttempt(null)
     setDragX(0)
     setTransitioning(false)
@@ -193,7 +191,8 @@ export function SentencesTab({
     if (transitioning || sentences.length === 0) return
     setTransitioning(true)
     setDragX(300)
-    setTimeout(() => {
+    window.clearTimeout(advanceTimer.current)
+    advanceTimer.current = window.setTimeout(() => {
       selectNextSentence(sentence ?? undefined)
     }, 300)
   }, [selectNextSentence, sentence, sentences.length, transitioning])
