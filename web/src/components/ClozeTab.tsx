@@ -71,7 +71,6 @@ export function ClozeTab({
   const dragging = useRef(false)
   const feedbackTimer = useRef<number>(0)
   const speakTimer = useRef<number>(0)
-  const speakRunId = useRef(0)
   const statsRef = useRef(stats)
 
   useEffect(() => {
@@ -189,18 +188,18 @@ export function ClozeTab({
 
   useEffect(() => {
     if (inputMode !== 'speak' || showStats || !round || transitioning) return
-    const runId = ++speakRunId.current
+    let cancelled = false
 
     const startListening = () => {
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       setSpeakStatus('listening-answer')
       speech.startListening(targetLang, (transcript) => {
-        if (runId !== speakRunId.current) return
+        if (cancelled) return
         setHeardAnswer(transcript)
         commitAnswer(isSpeechMatch(round.missingWord, transcript))
       }, {
         onError: (error) => {
-          if (runId !== speakRunId.current) return
+          if (cancelled) return
           if (error === 'not-allowed' || error === 'service-not-allowed') {
             setSpeakStatus('blocked')
             return
@@ -219,13 +218,14 @@ export function ClozeTab({
     const runAutoPrompt = async () => {
       setSpeakStatus('prompting')
       await speech.speak(round.fullText, targetLang)
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       startListening()
     }
 
     void runAutoPrompt()
 
     return () => {
+      cancelled = true
       window.clearTimeout(speakTimer.current)
       speech.stopListening()
       speech.stopSpeaking()

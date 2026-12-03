@@ -75,7 +75,6 @@ export function MissingLetterTab({
   const dragging = useRef(false)
   const feedbackTimer = useRef<number>(0)
   const speakTimer = useRef<number>(0)
-  const speakRunId = useRef(0)
   const wordStatsRef = useRef(wordStats)
 
   useEffect(() => {
@@ -101,9 +100,10 @@ export function MissingLetterTab({
   }, [level, targetLang])
 
   useEffect(() => {
-    if (!audioEnabled || transitioning || !round?.displayText) return
+    if (inputMode !== 'keyboard' || !audioEnabled || showStats || transitioning || !round?.displayText) return
     void speech.speak(round.displayText, targetLang)
-  }, [audioEnabled, round?.card.word, round?.displayText, targetLang, transitioning])
+    return () => speech.stopSpeaking()
+  }, [audioEnabled, inputMode, round?.card.word, round?.displayText, showStats, targetLang, transitioning])
 
   useEffect(() => () => {
     speech.stopSpeaking()
@@ -228,10 +228,10 @@ export function MissingLetterTab({
   useEffect(() => {
     if (inputMode !== 'speak' || showStats || !round || transitioning) return
 
-    const runId = ++speakRunId.current
+    let cancelled = false
 
     const handleRecognitionError = (error: string) => {
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       if (error === 'not-allowed' || error === 'service-not-allowed') {
         setSpeakStatus('blocked')
         return
@@ -242,17 +242,17 @@ export function MissingLetterTab({
       }
       if (error === 'no-speech') {
         speakTimer.current = window.setTimeout(() => {
-          if (runId !== speakRunId.current) return
+          if (cancelled) return
           startAnswerListening()
         }, 250)
       }
     }
 
     const startAnswerListening = () => {
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       setSpeakStatus('listening-answer')
       speech.startListening(targetLang, (heardAnswer) => {
-        if (runId !== speakRunId.current) return
+        if (cancelled) return
         handleVoiceAnswer(heardAnswer)
       }, {
         onError: handleRecognitionError,
@@ -264,7 +264,7 @@ export function MissingLetterTab({
       if (audioEnabled) {
         setSpeakStatus('prompting')
         await speech.speak(round.displayText, targetLang)
-        if (runId !== speakRunId.current) return
+        if (cancelled) return
       }
       startAnswerListening()
     }
@@ -272,6 +272,7 @@ export function MissingLetterTab({
     void runSpeakCycle()
 
     return () => {
+      cancelled = true
       window.clearTimeout(speakTimer.current)
       speech.stopListening()
       speech.stopSpeaking()

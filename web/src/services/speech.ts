@@ -19,9 +19,15 @@ class SpeechService {
   private listeners: Listener[] = []
   private recognition: SpeechRecognition | null = null
   private synthesis = window.speechSynthesis
-  private voicesLoaded = false
-  private unlocked = false
-  private pendingText: { text: string; lang: string; rate: number } | null = null
+  private unlocked = navigator.userActivation?.hasBeenActive ?? false
+  private pendingSpeech: (() => void) | null = null
+  private playback: {
+    text: string
+    lang: string
+    rate: number
+    done: Promise<void>
+    finish: () => void
+  } | null = null
 
   state: SpeechState = {
     isListening: false,
@@ -31,45 +37,31 @@ class SpeechService {
   }
 
   constructor() {
-    // Voices load asynchronously on most browsers
-    if (this.synthesis.getVoices().length > 0) {
-      this.voicesLoaded = true
-    } else {
-      this.synthesis.addEventListener('voiceschanged', () => {
-        this.voicesLoaded = true
-      }, { once: true })
-    }
+    // Ask for voices early so the browser can populate its list before playback.
+    this.synthesis?.getVoices()
+    if (!this.synthesis || this.unlocked) return
 
-    // Chrome desktop blocks speechSynthesis until first user gesture.
-    // Mobile browsers are more permissive — detect and skip the gate.
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-    if (isMobile) {
+    const events = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
+    const unlock = (event: Event) => {
+      if (navigator.userActivation?.hasBeenActive === false) return
+      if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
+
       this.unlocked = true
-    } else {
-      const unlock = () => {
-        if (this.unlocked) return
-        this.unlocked = true
-        console.log('[speech] unlocked by user gesture')
-        if (this.pendingText) {
-          const { text, lang, rate } = this.pendingText
-          this.pendingText = null
-          void this.speak(text, lang, rate)
-        }
-        window.removeEventListener('pointerdown', unlock)
-        window.removeEventListener('keydown', unlock)
-      }
-      window.addEventListener('pointerdown', unlock)
-      window.addEventListener('keydown', unlock)
+      events.forEach(type => window.removeEventListener(type, unlock, true))
+      const start = this.pendingSpeech
+      this.pendingSpeech = null
+      start?.()
     }
+    events.forEach(type => window.addEventListener(type, unlock, true))
   }
 
-  subscribe(fn: Listener) {
+  subscribe = (fn: Listener) => {
     this.listeners.push(fn)
     return () => { this.listeners = this.listeners.filter(l => l !== fn) }
   }
 
-  private notify() {
-    this.state = { ...this.state }
+  private updateState(patch: Partial<SpeechState>) {
+    this.state = { ...this.state, ...patch }
     this.listeners.forEach(fn => fn())
   }
 
@@ -78,26 +70,26 @@ class SpeechService {
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognition) {
-      this.state.error = 'Speech recognition not supported'
-      this.notify()
-      options.onError?.(this.state.error)
+      const error = 'Speech recognition not supported'
+      this.updateState({ error })
+      options.onError?.(error)
       return
     }
 
-    this.recognition = new SpeechRecognition()
-    this.recognition.lang = lang
-    this.recognition.interimResults = options.interimResults ?? true
-    this.recognition.continuous = options.continuous ?? false
+    const recognition = new SpeechRecognition()
+    this.recognition = recognition
+    recognition.lang = lang
+    recognition.interimResults = options.interimResults ?? true
+    recognition.continuous = options.continuous ?? false
 
-    this.recognition.onstart = () => {
-      this.state.isListening = true
-      this.state.transcript = ''
-      this.state.error = null
-      this.notify()
+    recognition.onstart = () => {
+      if (this.recognition !== recognition) return
+      this.updateState({ isListening: true, transcript: '', error: null })
       options.onStart?.()
     }
 
-    this.recognition.onresult = (e) => {
+    recognition.onresult = (e) => {
+      if (this.recognition !== recognition) return
       let final = ''
       let interim = ''
       for (let i = 0; i < e.results.length; i++) {
@@ -108,96 +100,77 @@ class SpeechService {
           interim += result[0].transcript
         }
       }
-      this.state.transcript = final || interim
-      this.notify()
+      this.updateState({ transcript: final || interim })
       if (interim) options.onInterim?.(interim)
       if (final) onResult(final.trim())
     }
 
-    this.recognition.onerror = (e) => {
-      if (e.error !== 'aborted') {
-        this.state.error = e.error
-      }
-      this.state.isListening = false
-      this.notify()
+    recognition.onerror = (e) => {
+      if (this.recognition !== recognition) return
+      this.updateState({ isListening: false, error: e.error === 'aborted' ? this.state.error : e.error })
       options.onError?.(e.error)
     }
 
-    this.recognition.onend = () => {
-      this.state.isListening = false
-      this.notify()
+    recognition.onend = () => {
+      if (this.recognition !== recognition) return
+      this.recognition = null
+      if (this.state.isListening) this.updateState({ isListening: false })
       options.onEnd?.()
     }
 
-    this.recognition.start()
+    recognition.start()
   }
 
   stopListening() {
     if (this.recognition) {
       this.recognition.stop() // stop() delivers final result, abort() discards it
-      // recognition will be cleaned up in onend handler
     }
   }
 
   speak(text: string, lang: string, rate = 0.9): Promise<void> {
-    // If Chrome hasn't been unlocked yet, save for replay after first gesture
-    if (!this.unlocked) {
-      console.log('[speech] blocked (no user gesture yet), queuing:', text)
-      this.pendingText = { text, lang, rate }
-      return Promise.resolve()
-    }
+    const synthesis = this.synthesis
+    if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') return Promise.resolve()
+    const current = this.playback
+    if (current?.text === text && current.lang === lang && current.rate === rate) return current.done
+    this.stopSpeaking()
 
-    const doSpeak = () => new Promise<void>((resolve) => {
-      // Only cancel if something is pending/speaking — avoids Chrome stalling bug
-      if (this.synthesis.speaking || this.synthesis.pending) {
-        this.synthesis.cancel()
-      }
+    let resolvePlayback!: () => void
+    const done = new Promise<void>((resolve) => { resolvePlayback = resolve })
+    const finish = () => {
+      if (this.playback?.finish !== finish) return
+      this.playback = null
+      this.pendingSpeech = null
+      if (this.state.isSpeaking) this.updateState({ isSpeaking: false })
+      resolvePlayback()
+    }
+    this.playback = { text, lang, rate, done, finish }
+
+    const start = () => {
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = lang
       utterance.rate = rate
 
-      // Pick the best voice matching the language
-      const voices = this.synthesis.getVoices()
+      // Let the browser choose a voice if its list is still loading.
+      const voices = synthesis.getVoices()
       const match = voices.find(v => v.lang.startsWith(lang))
       if (match) utterance.voice = match
 
       utterance.onstart = () => {
-        this.state.isSpeaking = true
-        this.notify()
+        if (this.playback?.finish === finish) this.updateState({ isSpeaking: true })
       }
-      utterance.onend = () => {
-        this.state.isSpeaking = false
-        this.notify()
-        resolve()
-      }
-      utterance.onerror = (e) => {
-        // Chrome sometimes fires 'interrupted' error when cancel() is called — ignore it
-        if (e.error !== 'interrupted') {
-          this.state.isSpeaking = false
-          this.notify()
-        }
-        resolve()
-      }
-
-      this.synthesis.speak(utterance)
-    })
-
-    // If voices aren't loaded yet, wait for them
-    if (!this.voicesLoaded) {
-      return new Promise<void>((resolve) => {
-        this.synthesis.addEventListener('voiceschanged', () => {
-          this.voicesLoaded = true
-          doSpeak().then(resolve)
-        }, { once: true })
-      })
+      utterance.onend = finish
+      utterance.onerror = finish
+      synthesis.speak(utterance)
     }
-    return doSpeak()
+
+    if (this.unlocked || navigator.userActivation?.hasBeenActive) start()
+    else this.pendingSpeech = start
+    return done
   }
 
   stopSpeaking() {
-    this.synthesis.cancel()
-    this.state.isSpeaking = false
-    this.notify()
+    this.playback?.finish()
+    if (this.synthesis?.speaking || this.synthesis?.pending) this.synthesis.cancel()
   }
 }
 

@@ -88,7 +88,6 @@ export function SentencesTab({
   const dragging = useRef(false)
   const advanceTimer = useRef<number>(0)
   const speakTimer = useRef<number>(0)
-  const speakRunId = useRef(0)
   const sentenceStatsRef = useRef(sentenceStats)
 
   useEffect(() => {
@@ -135,9 +134,10 @@ export function SentencesTab({
   }, [targetText, targetLang])
 
   useEffect(() => {
-    if (inputMode !== 'keyboard') return
-    if (targetText && !transitioning) void speech.speak(targetText, targetLang)
-  }, [inputMode, targetText, targetLang, sentence?.id, transitioning])
+    if (inputMode !== 'keyboard' || showStats || !targetText || transitioning) return
+    void speech.speak(targetText, targetLang)
+    return () => speech.stopSpeaking()
+  }, [inputMode, showStats, targetText, targetLang, sentence?.id, transitioning])
 
   const selectNextSentence = useCallback((exclude?: Sentence, statsOverride = sentenceStatsRef.current) => {
     if (sentences.length === 0) return
@@ -230,20 +230,20 @@ export function SentencesTab({
   useEffect(() => {
     if (inputMode !== 'speak' || showStats || !sentence || transitioning) return
 
-    const runId = ++speakRunId.current
+    let cancelled = false
     const expected = sentence.text[targetLang] ?? sentence.text.en ?? ''
 
     const startAutoListening = () => {
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       setSpeakStatus('listening')
       setAttempt(null)
       speech.startListening(targetLang, (transcript) => {
-        if (runId !== speakRunId.current) return
+        if (cancelled) return
         const result = scoreAttempt(expected, transcript)
         commitAttempt(sentence, result, true)
       }, {
         onError: (error) => {
-          if (runId !== speakRunId.current) return
+          if (cancelled) return
           if (error === 'not-allowed' || error === 'service-not-allowed') {
             setSpeakStatus('blocked')
             return
@@ -262,13 +262,14 @@ export function SentencesTab({
     const runAutoPrompt = async () => {
       setSpeakStatus('prompting')
       await speech.speak(expected, targetLang)
-      if (runId !== speakRunId.current) return
+      if (cancelled) return
       startAutoListening()
     }
 
     void runAutoPrompt()
 
     return () => {
+      cancelled = true
       window.clearTimeout(speakTimer.current)
       speech.stopListening()
       speech.stopSpeaking()

@@ -3,7 +3,6 @@ import { DictionarySheet } from './practice/DictionarySheet.tsx'
 import { useState, useCallback, useRef, useEffect } from 'react'
 
 import { speech } from '../services/speech.ts'
-import { useSpeech } from '../useSpeech.ts'
 import { evaluateVoiceAttempt } from '../services/flashcardsVoice.ts'
 import { t } from '../services/i18n.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
@@ -47,8 +46,6 @@ export function FlashcardsTab({
   correctDelay?: number
   wrongDelay?: number
 }) {
-  useSpeech()
-
   // --- Card round lifecycle ---
   const {
     words, round, result, transitioning, feedback, wordStats, display, correctAnswer, answer, focusCard,
@@ -80,9 +77,10 @@ export function FlashcardsTab({
 
   // --- Audio: speak word on new card ---
   useEffect(() => {
-    if (!audioEnabled || transitioning || !displayText) return
+    if (inputMode !== 'keyboard' || !audioEnabled || showStats || transitioning || !displayText) return
     void speech.speak(displayText, targetLang, speechRate)
-  }, [audioEnabled, displayText, speechRate, targetLang, round?.card.word, transitioning])
+    return () => speech.stopSpeaking()
+  }, [audioEnabled, displayText, inputMode, showStats, speechRate, targetLang, round?.card.word, transitioning])
 
   // --- Voice recognition cycle (speak mode) ---
   const handleVoiceAnswer = useCallback((heardTarget: string, heardAnswer: string) => {
@@ -97,7 +95,8 @@ export function FlashcardsTab({
     targetLang,
     nativeLang,
     audioEnabled,
-    active: inputMode === 'speak' && !showStats,
+    speechRate,
+    active: inputMode === 'speak' && !showStats && !result,
     transitioning,
     onAnswer: handleVoiceAnswer,
   })
