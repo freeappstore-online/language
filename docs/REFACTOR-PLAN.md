@@ -5,9 +5,9 @@
 ### Problems Found
 
 #### 1. Dead Code (delete immediately)
-- `web/src/components/PracticeTab.tsx` (200 lines) — pro app leftover, not imported
-- `web/src/components/TranslateTab.tsx` (183 lines) — pro app leftover, not imported
-- `web/src/components/ConversationTab.tsx` — pro app leftover, not imported
+- `web/src/components/PracticeTab.tsx` (200 lines) — unused, not imported
+- `web/src/components/TranslateTab.tsx` (183 lines) — unused, not imported
+- `web/src/components/ConversationTab.tsx` — unused, not imported
 - `web/src/components/MicButton.tsx` — not imported anywhere
 - `web/src/hooks/useSwipeCard.ts` (53 lines) — created but never used
 - `web/src/hooks/useFeedbackTimer.ts` (37 lines) — created but never used

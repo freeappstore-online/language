@@ -45,7 +45,7 @@ class SpeechService {
   constructor() {
     // Ask for voices early so the browser can populate its list before playback.
     this.synthesis?.getVoices()
-    if (!this.synthesis || this.unlocked) return
+    if (!this.synthesis) return
 
     const events = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
     const unlock = (event: Event) => {
@@ -53,12 +53,15 @@ class SpeechService {
       if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
 
       this.unlocked = true
-      events.forEach(type => window.removeEventListener(type, unlock, true))
+      if (this.synthesis.paused) this.synthesis.resume()
       const start = this.pendingSpeech
       this.pendingSpeech = null
       start?.()
     }
     events.forEach(type => window.addEventListener(type, unlock, true))
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.synthesis.paused) this.synthesis.resume()
+    })
   }
 
   subscribe = (fn: Listener) => {
@@ -165,6 +168,7 @@ class SpeechService {
     this.playback = { text, lang, rate, done, finish }
 
     const start = () => {
+      if (synthesis.paused) synthesis.resume()
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = lang
       utterance.rate = rate
@@ -178,7 +182,15 @@ class SpeechService {
         if (this.playback?.finish === finish) this.updateState({ isSpeaking: true })
       }
       utterance.onend = finish
-      utterance.onerror = finish
+      utterance.onerror = event => {
+        if (this.playback?.finish !== finish) return
+        if (event.error === 'not-allowed') {
+          this.unlocked = false
+          this.pendingSpeech = start
+        } else {
+          finish()
+        }
+      }
       synthesis.speak(utterance)
     }
 

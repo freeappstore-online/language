@@ -18,6 +18,8 @@ export function FlashcardModeSwitch({
       {(['keyboard', 'speak'] as const).map((mode) => (
         <button
           key={mode}
+          type="button"
+          aria-pressed={value === mode}
           aria-label={mode === 'keyboard' ? t(uiLang, 'touch') : t(uiLang, mode)}
           className={`flex h-9 w-9 items-center justify-center rounded-full sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.14em] ${
             value === mode ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--muted)]'

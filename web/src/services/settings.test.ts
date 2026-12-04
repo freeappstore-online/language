@@ -18,6 +18,7 @@ describe('settings service', () => {
       motion: 'full',
       surface: 'soft',
       flashcardAudio: true,
+      flashcardListenFirst: false,
       flashcardInputMode: 'keyboard',
       flashcardMicMode: 'auto',
       flashcardSpeechExercise: 'repeat-and-meaning',
@@ -48,11 +49,27 @@ describe('settings service', () => {
       labelSize: 'large',
       contentSize: 'large',
       flashcardAudio: false,
+      flashcardListenFirst: false,
       flashcardInputMode: 'keyboard',
       sentenceInputMode: 'keyboard',
       dictionaryDefaultView: 'dictionary',
     })
     expect('fontSize' in settings).toBe(false)
+  })
+
+  it('migrates the headphones toggle and lets the shared setting override it', () => {
+    localStorage.setItem('freelang-listen-only', '1')
+    expect(loadSettings().flashcardListenFirst).toBe(true)
+    localStorage.setItem('freelang-settings', JSON.stringify({ theme: 'dark' }))
+    expect(loadSettings().flashcardListenFirst).toBe(true)
+    saveSettings({ ...loadSettings(), flashcardListenFirst: false })
+    expect(loadSettings().flashcardListenFirst).toBe(false)
+  })
+
+  it('reveals words when a legacy headphones preference was left on with audio muted', () => {
+    localStorage.setItem('freelang-listen-only', '1')
+    localStorage.setItem('freelang-settings', JSON.stringify({ flashcardAudio: false }))
+    expect(loadSettings().flashcardListenFirst).toBe(false)
   })
 
   it('saves settings under the current storage key', () => {
@@ -65,7 +82,8 @@ describe('settings service', () => {
       contentSize: 'xlarge' as const,
       motion: 'reduced' as const,
       surface: 'bold' as const,
-      flashcardAudio: false,
+      flashcardAudio: true,
+      flashcardListenFirst: true,
       flashcardInputMode: 'speak' as const,
       flashcardMicMode: 'hold' as const,
       flashcardSpeechExercise: 'meaning' as const,

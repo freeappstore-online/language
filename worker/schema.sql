@@ -1,4 +1,4 @@
--- Users: anonymous for free app (device_id), registered for pro app
+-- Users identified by anonymous device ID
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL DEFAULT 'Learner',

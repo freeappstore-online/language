@@ -12,11 +12,14 @@
   --line-strong: rgba(0, 0, 0, 0.14);
   --panel: rgba(255, 255, 255, 0.72);
   --panel-strong: rgba(255, 255, 255, 0.88);
-  --panel-quiet: rgba(255, 255, 255, 0.6);
+  --panel-quiet-base: rgba(255, 255, 255, 0.6);
+  --panel-quiet: var(--panel-quiet-base);
   --dock: #f7f7f7;
   --glass-soft: rgba(255, 255, 255, 0.5);
-  --glass: rgba(255, 255, 255, 0.7);
-  --glass-hover: rgba(255, 255, 255, 0.85);
+  --glass-base: rgba(255, 255, 255, 0.7);
+  --glass: var(--glass-base);
+  --glass-hover-base: rgba(255, 255, 255, 0.85);
+  --glass-hover: var(--glass-hover-base);
   --glass-strong: rgba(255, 255, 255, 0.88);
   --accent: #da5b37;
   --accent-soft: #f1be81;
@@ -58,11 +61,14 @@
   --line-strong: rgba(255, 255, 255, 0.14);
   --panel: rgba(18, 18, 18, 0.8);
   --panel-strong: rgba(18, 18, 18, 0.92);
-  --panel-quiet: rgba(22, 22, 22, 0.8);
+  --panel-quiet-base: rgba(22, 22, 22, 0.8);
+  --panel-quiet: var(--panel-quiet-base);
   --dock: #0a0a0a;
   --glass-soft: rgba(30, 30, 30, 0.6);
-  --glass: rgba(26, 26, 26, 0.8);
-  --glass-hover: rgba(38, 38, 38, 0.9);
+  --glass-base: rgba(26, 26, 26, 0.8);
+  --glass: var(--glass-base);
+  --glass-hover-base: rgba(38, 38, 38, 0.9);
+  --glass-hover: var(--glass-hover-base);
   --glass-strong: rgba(16, 16, 16, 0.9);
   --accent: #ff8661;
   --accent-soft: #3d2218;
@@ -95,9 +101,9 @@
 
 :root[data-surface='bold'] {
   --line: color-mix(in srgb, var(--line-strong) 75%, transparent);
-  --glass: color-mix(in srgb, var(--glass) 85%, var(--paper));
-  --glass-hover: color-mix(in srgb, var(--glass-hover) 88%, var(--paper));
-  --panel-quiet: color-mix(in srgb, var(--panel-quiet) 85%, var(--paper));
+  --glass: color-mix(in srgb, var(--glass-base) 85%, var(--paper));
+  --glass-hover: color-mix(in srgb, var(--glass-hover-base) 88%, var(--paper));
+  --panel-quiet: color-mix(in srgb, var(--panel-quiet-base) 85%, var(--paper));
 }
 
 

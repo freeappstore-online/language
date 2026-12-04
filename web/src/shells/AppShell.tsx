@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, Headphones, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
+import { BarChart3, ChevronDown, Headphones, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
 import { FlashcardModeSwitch } from '../components/FlashcardModeSwitch.tsx'
 import { TabContent } from '../components/TabContent.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
@@ -123,22 +123,23 @@ export function AppShell({ state }: { state: AppState }) {
             aria-label={tt('flashcardAudio')}
             title={tt('flashcardAudio')}
             aria-pressed={settings.flashcardAudio}
-            onClick={() => update({ flashcardAudio: !settings.flashcardAudio })}
+            onClick={() => update({ flashcardAudio: !settings.flashcardAudio, ...(settings.flashcardAudio ? { flashcardListenFirst: false } : {}) })}
           >
             {settings.flashcardAudio ? <Volume2 className="h-4 w-4" strokeWidth={2} /> : <VolumeX className="h-4 w-4" strokeWidth={2} />}
           </button>
         )}
 
-        {isWordPracticeMode && !characterDeckActive && (
+        {mode === 'flashcards' && !characterDeckActive && (
           <button
             type="button"
-            className={`${iconControl} ${listenOnly ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}
-            aria-label={t(settings.interfaceLang, 'listenOnly')}
-            title={t(settings.interfaceLang, 'listenOnly')}
+            className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold hover:bg-[var(--glass-hover)] ${listenOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-deep)]' : 'border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'}`}
+            aria-label={tt('listenFirst')}
+            title={tt('listenFirstDesc')}
             aria-pressed={listenOnly}
             onClick={toggleListenOnly}
           >
             <Headphones className="h-4 w-4" strokeWidth={2} />
+            <span className="hidden sm:inline">{tt('listenFirst')}</span>
           </button>
         )}
 
@@ -146,14 +147,18 @@ export function AppShell({ state }: { state: AppState }) {
           <button
             type="button"
             className="flex h-9 items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 text-xs font-bold hover:bg-[var(--glass-hover)] aria-pressed:border-[var(--sky)]"
-            aria-label={`${tt('stats')}: ${liveScores.correct} / ${liveScores.total - liveScores.correct}`}
+            aria-label={isWordPracticeMode ? `${tt('stats')}: ${liveScores.correct} / ${liveScores.total - liveScores.correct}` : tt('stats')}
             title={tt('stats')}
             aria-pressed={showStats}
             onClick={() => setShowStats(!showStats)}
           >
-            <span className="text-[var(--success)]">{liveScores.correct}</span>
-            <span className="text-[var(--muted)]">/</span>
-            <span className="text-[var(--error)]">{liveScores.total - liveScores.correct}</span>
+            {isWordPracticeMode ? (
+              <>
+                <span className="text-[var(--success)]">{liveScores.correct}</span>
+                <span className="text-[var(--muted)]">/</span>
+                <span className="text-[var(--error)]">{liveScores.total - liveScores.correct}</span>
+              </>
+            ) : <BarChart3 className="size-4 text-[var(--muted)]" aria-hidden="true" />}
           </button>
         )}
 

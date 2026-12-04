@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-it('schedules the first feedback tone while its audio context resumes', async () => {
+it('unlocks feedback audio on touch before recognition and resumes after returning to the app', async () => {
   let finishResume!: () => void
   const resume = vi.fn(() => new Promise<void>(resolve => { finishResume = resolve }))
   const gain = {
@@ -28,8 +28,11 @@ it('schedules the first feedback tone while its audio context resumes', async ()
 
   try {
     const { playSpeechFeedback } = await import('./speechFeedback.ts')
-    expect(playSpeechFeedback(true)).toBe(140)
+    window.dispatchEvent(new Event('touchend'))
     expect(resume).toHaveBeenCalledOnce()
+    expect(tone.start).not.toHaveBeenCalled()
+    expect(playSpeechFeedback(true)).toBe(140)
+    expect(resume).toHaveBeenCalledTimes(2)
     expect(tone.start).toHaveBeenCalledExactlyOnceWith(2)
     expect(tone.stop).toHaveBeenCalledExactlyOnceWith(2.14)
     expect(tone.frequency.setValueAtTime.mock.calls).toEqual([[520, 2], [740, 2.065]])
@@ -37,6 +40,8 @@ it('schedules the first feedback tone while its audio context resumes', async ()
     finishResume()
     await Promise.resolve()
     expect(tone.start).toHaveBeenCalledOnce()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(resume).toHaveBeenCalledTimes(3)
   } finally {
     vi.unstubAllGlobals()
   }

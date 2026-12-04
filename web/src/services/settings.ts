@@ -37,6 +37,7 @@ export interface Settings {
   motion: MotionPreference
   surface: SurfacePreference
   flashcardAudio: boolean
+  flashcardListenFirst: boolean
   flashcardInputMode: PracticeInputMode
   flashcardMicMode: FlashcardMicMode
   flashcardSpeechExercise: FlashcardSpeechExercise
@@ -59,6 +60,7 @@ const defaults: Settings = {
   motion: 'full',
   surface: 'soft',
   flashcardAudio: true,
+  flashcardListenFirst: false,
   flashcardInputMode: 'keyboard',
   flashcardMicMode: 'auto',
   flashcardSpeechExercise: 'repeat-and-meaning',
@@ -73,6 +75,7 @@ const defaults: Settings = {
 
 export function loadSettings(): Settings {
   try {
+    const legacyListenFirst = localStorage.getItem('freelang-listen-only') === '1'
     const raw = localStorage.getItem(STORAGE_KEY)
       ?? localStorage.getItem('lango-settings') // migrate old key
     if (raw) {
@@ -87,8 +90,11 @@ export function loadSettings(): Settings {
       for (const role of CARD_TEXT_ROLES) {
         cardAppearance[role] = { ...DEFAULT_CARD_APPEARANCE[role], ...parsed.cardAppearance?.[role] }
       }
-      return { ...defaults, ...parsed, cardAppearance }
+      const settings = { ...defaults, flashcardListenFirst: legacyListenFirst, ...parsed, cardAppearance }
+      if (!settings.flashcardAudio) settings.flashcardListenFirst = false
+      return settings
     }
+    return { ...defaults, flashcardListenFirst: legacyListenFirst }
   } catch { /* ignore */ }
   return defaults
 }

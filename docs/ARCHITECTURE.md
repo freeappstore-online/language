@@ -1,17 +1,9 @@
 # FreeLanguageApp Architecture
 
-## Two Apps
+Hosted at https://language.freeappstore.online from `freeappstore-online/language`.
+A single-page React app deployed to Cloudflare R2, with a Workers + D1 backend.
 
-| | Free App | Pro App |
-|---|---|---|
-| Domain | language.freeappstore.online | prolanguageapp.online |
-| Repo | freeappstore-online/language | languagua-app/prolanguageapp |
-| Hosting | Cloudflare R2 via Free App Store | Cloudflare Pages |
-| Backend | Cloudflare Workers + D1 | Cloudflare Workers + D1 (planned) |
-| Auth | Anonymous (device ID) | Google Sign-In (Firebase, migrating to CF) |
-| Cost | Free tier only | Free tier + paid features |
-
-## Free App — Tabs
+## Tabs
 
 ### 1. Cards (Flashcards)
 - **What**: Show a word in target language, swipe left/right to choose the native language meaning
@@ -48,29 +40,6 @@
 - Theme (system/light/dark), label size, content size, motion, surface
 - Language defaults (native + target)
 - Audio toggle, input mode (keyboard/voice)
-- Pro app promotion link
-
-## Pro App — Tabs
-
-### 1. Practice
-- Voice loop: speak in native → hear translation → repeat in target → score
-- **Requires**: Translation API (not yet integrated)
-
-### 2. Translate
-- Dual-mic live translation between two people
-- **Requires**: Translation API (not yet integrated)
-
-### 3. Conversation
-- AI chat partner in target language
-- **Requires**: LLM API (not yet integrated)
-
-### 4. Leaderboard
-- Real-time scoreboard with Google Sign-In
-- Sort by score, words learned, best streak
-- Firebase Firestore (migrating to Cloudflare D1)
-
-### 5. Preferences
-- Same as free app + account management
 
 ## Tech Stack
 
@@ -83,7 +52,6 @@
 ### Backend
 - **Cloudflare Workers**: REST API (`freelang-api.serge-the-dev.workers.dev`)
 - **Cloudflare D1**: SQLite database (users, word_stats, sentence_stats)
-- **Firebase** (pro app only): Auth + Firestore (planned migration to CF)
 
 ### Data
 - Vocabulary: TypeScript files in `web/src/data/level{1-20}.ts`
@@ -126,6 +94,6 @@
 - **All data local-first** — localStorage for stats, cloud sync is fire-and-forget
 - **Code-split vocabulary** — each level loads on demand, cached by service worker
 - **Runtime transliteration** — npm library, not baked into word data
-- **Browser TTS** — free, works offline. Kokoro TTS reserved for pro app
+- **Browser TTS** — uses the device’s available voices
 - **Cloudflare free tier** — hard limits, no surprise charges
 - **Single codebase** — responsive, not separate mobile/desktop apps

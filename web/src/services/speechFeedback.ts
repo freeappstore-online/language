@@ -1,12 +1,33 @@
 let context: AudioContext | undefined
 
-export function playSpeechFeedback(correct: boolean): number {
-  if (typeof AudioContext === 'undefined') return 0
+function feedbackContext(): AudioContext | undefined {
+  if (typeof AudioContext === 'undefined') return
   try {
-    const audio = context ??= new AudioContext()
-    if (audio.state !== 'running') {
-      void audio.resume().catch(() => {})
-    }
+    if (!context || context.state === 'closed') context = new AudioContext()
+    return context
+  } catch {
+    return undefined
+  }
+}
+
+export function unlockSpeechFeedback() {
+  const audio = feedbackContext()
+  if (audio && audio.state !== 'running') void audio.resume().catch(() => {})
+}
+
+// iOS requires creation/resume during input, before later recognition results.
+for (const event of ['pointerup', 'touchend', 'keydown', 'click']) {
+  window.addEventListener(event, unlockSpeechFeedback, true)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && context) unlockSpeechFeedback()
+})
+
+export function playSpeechFeedback(correct: boolean): number {
+  const audio = feedbackContext()
+  if (!audio) return 0
+  try {
+    if (audio.state !== 'running') void audio.resume().catch(() => {})
 
     const start = audio.currentTime
     const duration = 0.14

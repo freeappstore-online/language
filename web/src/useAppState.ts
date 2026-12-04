@@ -67,9 +67,7 @@ export function useAppState() {
   const { settings, update } = useSettings()
   useApplySettings(settings)
   const [showStats, setShowStats] = useState(false)
-  const [listenOnly, setListenOnly] = useState(() => {
-    try { return localStorage.getItem('freelang-listen-only') === '1' } catch { return false }
-  })
+  const listenOnly = settings.flashcardListenFirst
 
   const scoreScope = mode === 'spelling' ? 'spelling' as const : 'flashcards' as const
   const [liveScores, setLiveScores] = useState(() => loadScores(scoreScope))
@@ -79,12 +77,8 @@ export function useAppState() {
   }, [scoreScope])
 
   const toggleListenOnly = useCallback(() => {
-    setListenOnly(prev => {
-      const next = !prev
-      localStorage.setItem('freelang-listen-only', next ? '1' : '0')
-      return next
-    })
-  }, [])
+    update({ flashcardListenFirst: !listenOnly, ...(!listenOnly ? { flashcardAudio: true } : {}) })
+  }, [listenOnly, update])
 
   const navigate = useCallback((m: Mode) => {
     startTransition(() => setMode(m))

@@ -19,12 +19,15 @@ export const DEFAULT_CARD_APPEARANCE: CardAppearance = {
   imageSize: 100,
 }
 
+// Card sizes use the default 16px baseline, independent of the root UI label size.
+const CARD_BASE_PX = 16
+
 export function cardTextStyle(role: CardTextRole, baseSize: number) {
   return {
-    fontSize: `calc(${baseSize}rem * var(--content-scale, 1) * var(--card-${role}-scale, 1))`,
+    fontSize: `calc(${baseSize * CARD_BASE_PX}px * var(--content-scale, 1) * var(--card-${role}-scale, 1))`,
   }
 }
 
 export function cardImageSize(baseSize: number) {
-  return `calc(${baseSize}rem * var(--content-scale, 1) * var(--card-image-scale, 1))`
+  return `calc(${baseSize * CARD_BASE_PX}px * var(--content-scale, 1) * var(--card-image-scale, 1))`
 }

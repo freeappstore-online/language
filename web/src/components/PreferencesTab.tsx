@@ -18,27 +18,20 @@ export function PreferencesTab({
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="space-y-4">
       <section className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--glass-strong)] p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="space-y-5">
           {/* Interface language — first so non-English speakers can find it immediately */}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <InterfaceLanguagePicker value={settings.interfaceLang} onChange={(interfaceLang) => update({ interfaceLang })} />
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div className="hidden text-[0.6rem] font-bold uppercase tracking-[0.15em] text-[var(--muted)] sm:block">
-                v{__BUILD_TIME__} ({__BUILD_HASH__})
-              </div>
               <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)]"
                 aria-label={tt('closePreferences')} onClick={onClose}><X className="size-5" /></button>
             </div>
           </div>
 
           <div>
-            <div className="text-[0.72rem] font-bold uppercase tracking-[0.22em] text-[var(--accent-deep)]">{tt('preferences')}</div>
-            <h3 className="display-font mt-2 text-3xl leading-none text-[var(--ink)]">{tt('preferencesHeading')}</h3>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-              {tt('preferencesBody')}
-            </p>
+            <h1 className="display-font text-3xl leading-none text-[var(--ink)]">{tt('preferences')}</h1>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -115,10 +108,21 @@ export function PreferencesTab({
               />
             </SettingsPanel>
 
+            <SettingsPanel title={tt('listenFirst')} description={tt('listenFirstDesc')}>
+              <ChoiceGrid<'on' | 'off'>
+                value={settings.flashcardListenFirst ? 'on' : 'off'}
+                onChange={(value) => update({ flashcardListenFirst: value === 'on', ...(value === 'on' ? { flashcardAudio: true } : {}) })}
+                options={[
+                  { value: 'on', label: tt('on'), detail: tt('hideWordUntilAnswer') },
+                  { value: 'off', label: tt('off'), detail: tt('showWordImmediately') },
+                ]}
+              />
+            </SettingsPanel>
+
             <SettingsPanel title={tt('flashcardAudio')} description={tt('flashcardAudioDesc')}>
               <ChoiceGrid<'on' | 'off'>
                 value={settings.flashcardAudio ? 'on' : 'off'}
-                onChange={(flashcardAudio) => update({ flashcardAudio: flashcardAudio === 'on' })}
+                onChange={(flashcardAudio) => update({ flashcardAudio: flashcardAudio === 'on', ...(flashcardAudio === 'off' ? { flashcardListenFirst: false } : {}) })}
                 options={[
                   { value: 'on', label: tt('on'), detail: tt('speakCardsImmediately') },
                   { value: 'off', label: tt('off'), detail: tt('keepCardsSilent') },
@@ -143,7 +147,7 @@ export function PreferencesTab({
                 value={settings.cardDelay}
                 onChange={(cardDelay) => update({ cardDelay })}
                 options={[
-                  { value: 'none', label: tt('none'), detail: '0.2s' },
+                  { value: 'none', label: tt('fast'), detail: '0.2s' },
                   { value: 'short', label: tt('short'), detail: '0.4s' },
                   { value: 'medium', label: tt('medium'), detail: '0.7s' },
                   { value: 'long', label: tt('long'), detail: '1.2s' },
@@ -156,7 +160,7 @@ export function PreferencesTab({
                 value={settings.flashcardInputMode}
                 onChange={(flashcardInputMode) => update({ flashcardInputMode })}
                 options={[
-                  { value: 'keyboard', label: tt('keyboard'), detail: tt('swipeTapArrowKeys') },
+                  { value: 'keyboard', label: tt('touch'), detail: tt('swipeTapArrowKeys') },
                   { value: 'speak', label: tt('speak'), detail: tt('repeatAnswerAutoAdvance') },
                 ]}
               />
@@ -190,7 +194,7 @@ export function PreferencesTab({
                 value={settings.sentenceInputMode}
                 onChange={(sentenceInputMode) => update({ sentenceInputMode })}
                 options={[
-                  { value: 'keyboard', label: tt('keyboard'), detail: tt('tapNextHoldRecord') },
+                  { value: 'keyboard', label: tt('touch'), detail: tt('tapNextHoldRecord') },
                   { value: 'speak', label: tt('speak'), detail: tt('promptListenScoreMoveOn') },
                 ]}
               />
@@ -211,37 +215,6 @@ export function PreferencesTab({
         </div>
       </section>
 
-      <aside className="space-y-4">
-        <div className="rounded-[1.5rem] border border-[var(--line)] p-4 shadow-[var(--shadow-card)]" style={{ background: 'var(--panel-gradient)' }}>
-          <div className="text-[0.72rem] font-bold uppercase tracking-[0.22em] text-[var(--muted)]">{tt('liveSummary')}</div>
-          <div className="mt-4 space-y-3">
-            <PreferenceStat label={tt('theme')} value={settings.theme} />
-            <PreferenceStat label={tt('labels')} value={settings.labelSize} />
-            <PreferenceStat label={tt('contentSize')} value={settings.contentSize} />
-            <PreferenceStat label={tt('flashcardAudio')} value={settings.flashcardAudio ? tt('on') : tt('off')} />
-            <PreferenceStat label={tt('cardMode')} value={settings.flashcardInputMode === 'speak' ? tt('speak') : tt('keyboard')} />
-            <PreferenceStat label={tt('sentenceMode')} value={settings.sentenceInputMode === 'speak' ? tt('speak') : tt('keyboard')} />
-            <PreferenceStat label={tt('dictionaryView')} value={tt(({
-              dictionary: 'definitionView',
-              thesaurus: 'thesaurusView',
-              translation: 'translationView',
-            } as const)[settings.dictionaryDefaultView])} />
-          </div>
-        </div>
-
-        <a
-          href="https://prolanguageapp.online"
-          target="_blank"
-          rel="noopener"
-          className="block rounded-[1.5rem] border border-[var(--accent-soft)] p-4 shadow-[var(--shadow-card)]"
-          style={{ background: 'var(--accent-gradient)' }}
-        >
-          <div className="text-[0.72rem] font-bold uppercase tracking-[0.22em] text-[var(--accent-deep)]">{tt('upgradeToPro')}</div>
-          <div className="mt-2 text-sm font-semibold text-[var(--ink)]">{tt('aiTranslationConversationTts')}</div>
-          <div className="mt-1 text-xs text-[var(--muted)]">prolanguageapp.online</div>
-        </a>
-      </aside>
-
       <div className="pt-4 text-center">
         <a href="https://freeappstore.online" target="_blank" rel="noopener" className="text-[0.7rem] font-medium text-[var(--muted)] hover:text-[var(--ink)] transition-colors">
           Part of FreeAppStore — free forever
@@ -261,19 +234,10 @@ function SettingsPanel({
   children: ReactNode
 }) {
   return (
-    <div className="rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4">
+    <div role="group" aria-label={title} className="rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4">
       <div className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">{title}</div>
       <div className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</div>
       <div className="mt-4">{children}</div>
-    </div>
-  )
-}
-
-function PreferenceStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[1.1rem] border border-[var(--line)] bg-[var(--glass)] p-4">
-      <div className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">{label}</div>
-      <div className="mt-2 text-sm font-semibold capitalize text-[var(--ink)]">{value}</div>
     </div>
   )
 }
@@ -293,6 +257,8 @@ function ChoiceGrid<T extends string>({
         const active = option.value === value
         return (
           <button
+            type="button"
+            aria-pressed={active}
             key={option.value}
             className={`rounded-[1.1rem] border px-4 py-3 text-left ${
               active
