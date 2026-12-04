@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 it('shows live speech cues and skips unscored cards in Speak mode', async () => {
@@ -12,6 +12,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
   const stop = vi.fn()
   class Recognition {
     onstart?: () => void
+    onend?: () => void
     start = start
     stop = stop
   }
@@ -59,10 +60,17 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     expect(mic).toHaveAttribute('data-live', 'true')
     expect(status).toHaveTextContent('Repeat the word')
 
-    fireEvent.click(replay)
+    act(() => { (start.mock.contexts[0] as Recognition).onend?.() })
+    expect(mic).toHaveAttribute('data-live', 'false')
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(2))
+    act(() => { (start.mock.contexts[1] as Recognition).onstart?.() })
+    expect(mic).toHaveAttribute('data-live', 'true')
+
+    act(() => replay.focus())
+    fireEvent.click(replay, { detail: 1 })
     expect(stop).toHaveBeenCalled()
     expect(speak).toHaveBeenCalledTimes(2)
-    expect(start).toHaveBeenCalledTimes(1)
+    expect(start).toHaveBeenCalledTimes(2)
     expect(mic).toHaveAttribute('data-live', 'false')
 
     const card = document.activeElement!
@@ -76,12 +84,22 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     const { loadScores } = await import('../services/scores.ts')
     expect(loadScores().total).toBe(0)
 
-    unmount()
+    start.mockImplementationOnce(() => { throw new DOMException('Microphone denied', 'NotAllowedError') })
     await act(async () => {
       const [utterance] = speak.mock.calls[3]
       utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
     })
-    expect(start).toHaveBeenCalledTimes(1)
+    expect(start).toHaveBeenCalledTimes(3)
+    expect(mic).toHaveAttribute('data-unavailable', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Restart this word' }))
+    expect(speak).toHaveBeenCalledTimes(5)
+
+    unmount()
+    await act(async () => {
+      const [utterance] = speak.mock.calls[4]
+      utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+    })
+    expect(start).toHaveBeenCalledTimes(3)
   } finally {
     vi.unstubAllGlobals()
   }

@@ -4,7 +4,7 @@ import { getCardDisplay } from '../services/vocabulary.ts'
 import type { FlashCardRound } from '../types.ts'
 
 type ListeningStage = 'listening-repeat' | 'listening-answer'
-type SpeakStatus = 'idle' | 'prompting' | 'waiting' | ListeningStage | 'blocked' | 'unsupported'
+type SpeakStatus = 'idle' | 'prompting' | 'waiting' | ListeningStage | 'blocked' | 'unsupported' | 'failed'
 
 interface UseVoiceCycleOptions {
   round: FlashCardRound | null
@@ -39,7 +39,6 @@ export function useVoiceCycle({
     const displayText = getCardDisplay(round.card, targetLang).text
 
     const handleRecognitionError = (error: string, retry: () => void) => {
-      if (cancelled) return
       if (error === 'not-allowed' || error === 'service-not-allowed') {
         setStatus('blocked')
         return
@@ -48,23 +47,31 @@ export function useVoiceCycle({
         setStatus('unsupported')
         return
       }
-      setStatus('waiting')
       if (error === 'no-speech') {
+        setStatus('waiting')
         speakTimer = window.setTimeout(retry, 250)
+        return
       }
+      setStatus('failed')
     }
 
     const listen = (lang: string, stage: ListeningStage, onResult: (text: string) => void, retry: () => void) => {
       if (cancelled) return
+      let settled = false
+      const settle = () => {
+        if (settled || cancelled) return false
+        settled = true
+        return true
+      }
       setStatus('waiting')
       speech.startListening(lang, (text) => {
-        if (cancelled) return
+        if (!settle()) return
         setStatus('waiting')
         onResult(text)
       }, {
-        onStart: () => { if (!cancelled) setStatus(stage) },
-        onEnd: () => { if (!cancelled) setStatus(current => current === stage ? 'waiting' : current) },
-        onError: (error) => handleRecognitionError(error, retry),
+        onStart: () => { if (!cancelled && !settled) setStatus(stage) },
+        onEnd: () => { if (settle()) handleRecognitionError('no-speech', retry) },
+        onError: (error) => { if (settle()) handleRecognitionError(error, retry) },
       })
     }
 

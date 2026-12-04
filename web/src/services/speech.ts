@@ -118,7 +118,14 @@ class SpeechService {
       options.onEnd?.()
     }
 
-    recognition.start()
+    try {
+      recognition.start()
+    } catch (cause) {
+      this.recognition = null
+      const error = cause instanceof DOMException && cause.name === 'NotAllowedError' ? 'not-allowed' : 'start-failed'
+      this.updateState({ isListening: false, error })
+      options.onError?.(error)
+    }
   }
 
   stopListening() {

@@ -102,7 +102,8 @@ export function FlashcardsTab({
   const { isSpeaking } = useSpeech()
   const playingPrompt = voice.status === 'prompting' && isSpeaking
   const micLive = voice.status === 'listening-repeat' || voice.status === 'listening-answer'
-  const micUnavailable = voice.status === 'blocked' || voice.status === 'unsupported'
+  const micRetry = voice.status === 'blocked' || voice.status === 'failed'
+  const micUnavailable = micRetry || voice.status === 'unsupported'
   const cardRef = useRef<HTMLDivElement>(null)
   const cardVisible = Boolean(round) && !showStats
 
@@ -229,24 +230,36 @@ export function FlashcardsTab({
                           data-playing={playingPrompt}
                           disabled={!!result || transitioning}
                           aria-label={t(uiLang, 'speaker')}
-                          onClick={(event) => { event.stopPropagation(); voice.replay() }}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            voice.replay()
+                            if (event.detail > 0) cardRef.current?.focus({ preventScroll: true })
+                          }}
                         >
                           {playingPrompt && <span className={speechPulse} aria-hidden="true" />}
                           <Volume2 className="size-5" aria-hidden="true" />
                         </button>
                       )}
-                      <span
-                        aria-hidden="true"
+                      <button
+                        type="button"
+                        aria-hidden={!micRetry}
+                        aria-label={t(uiLang, 'restartCard')}
+                        disabled={!micRetry}
                         className={`${speechCue} data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
                         data-live={micLive}
                         data-unavailable={micUnavailable}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          voice.replay()
+                          cardRef.current?.focus({ preventScroll: true })
+                        }}
                       >
                         {micLive && <span className={speechPulse} />}
                         {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
                         {voice.status === 'listening-answer' && (
                           <Languages className="absolute -right-1 -top-1 size-5 rounded-full border border-[var(--mint)] bg-[var(--mint-soft)] p-0.5" />
                         )}
-                      </span>
+                      </button>
                       <span role="status" className="sr-only">
                         {{
                           idle: '',
@@ -256,6 +269,7 @@ export function FlashcardsTab({
                           'listening-answer': t(uiLang, 'sayMeaning'),
                           blocked: 'Microphone permission is blocked in this browser.',
                           unsupported: 'Speech recognition is not supported in this browser.',
+                          failed: 'Speech recognition stopped. Restart this word to try again.',
                         }[voice.status]}
                       </span>
                     </div>
