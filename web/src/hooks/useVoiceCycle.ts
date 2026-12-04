@@ -7,7 +7,7 @@ import type { FlashcardMicMode, FlashcardSpeechExercise } from '../services/sett
 import type { FlashCardRound } from '../types.ts'
 
 type ListeningStage = 'listening-repeat' | 'listening-answer'
-type SpeakStatus = 'idle' | 'prompting' | 'waiting' | 'ready-repeat' | 'ready-answer' | ListeningStage | 'blocked' | 'unsupported' | 'failed'
+type SpeakStatus = 'idle' | 'prompting' | 'waiting' | 'retry-repeat' | 'ready-repeat' | 'ready-answer' | ListeningStage | 'blocked' | 'unsupported' | 'failed'
 
 interface UseVoiceCycleOptions {
   round: FlashCardRound | null
@@ -149,7 +149,8 @@ export function useVoiceCycle({
         const correct = isSpeechMatch(displayText, heardTarget)
         if (exercise === 'pronunciation') { grade(correct); return }
         const toneDuration = audioEnabled ? playSpeechFeedback(correct) : 0
-        speakTimer = window.setTimeout(startAnswerListening, Math.max(160, toneDuration + 80))
+        setStatus(correct ? 'waiting' : 'retry-repeat')
+        speakTimer = window.setTimeout(correct ? startAnswerListening : startRepeatListening, Math.max(700, toneDuration + 80))
       }, startRepeatListening)
     }
 
@@ -170,13 +171,14 @@ export function useVoiceCycle({
       cancelled = true
       micControls.current = null
       window.clearTimeout(speakTimer)
-      speech.stopListening()
+      speech.cancelListening()
       speech.stopSpeaking()
     }
   }, [active, audioEnabled, exercise, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
 
   return {
     status: active && !transitioning ? status : 'idle',
+    recognitionLang: exercise === 'meaning' || status === 'ready-answer' || status === 'listening-answer' ? nativeLang : targetLang,
     transcript: transcript?.round === round ? transcript : null,
     pressMic: () => micControls.current?.start(),
     releaseMic: () => micControls.current?.stop(),

@@ -18,6 +18,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     onend?: () => void
     start = start
     stop = stop
+    abort = stop
   }
   const speak = vi.mocked(window.speechSynthesis.speak)
   vi.stubGlobal('SpeechSynthesisUtterance', Utterance)
@@ -109,8 +110,8 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
 })
 
 it.each([
-  { exercise: 'meaning', mode: 'hold', language: 'en', correct: false },
-  { exercise: 'pronunciation', mode: 'auto', language: 'ru', correct: true },
+  { exercise: 'meaning', mode: 'hold', language: 'en-US', correct: false },
+  { exercise: 'pronunciation', mode: 'auto', language: 'ru-RU', correct: true },
 ] as const)('recognizes and scores $exercise with $mode capture', async ({ exercise, mode, language, correct }) => {
   class Utterance {
     onend?: () => void
@@ -124,6 +125,7 @@ it.each([
     onresult?: (event: { results: { 0: { transcript: string }; isFinal: boolean }[] }) => void
     start = start
     stop = stop
+    abort = stop
   }
   const speak = vi.mocked(window.speechSynthesis.speak)
   speak.mockClear()

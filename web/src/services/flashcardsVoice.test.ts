@@ -17,4 +17,26 @@ describe('flashcards voice helpers', () => {
       answerMatched: false,
     })
   })
+
+  it.each([
+    ['окно', 'ОКНО, окно!', true],
+    ['ice cream', 'ice ice cream ice cream', true],
+    ['open the window', 'open the window open the window', true],
+    ['hello / hi', 'HI', true],
+    ['run (verb)', 'run', true],
+    ["don't", 'don’t', true],
+    ['ёлка', 'елка', true],
+    ['окно', 'window', false],
+    ['окно', 'okno', false],
+    ['cat', 'not a cat', false],
+    ['cat', 'caterpillar', false],
+    ['ice cream', 'cream ice', false],
+    ['open the window', 'open window', false],
+    ['very very good', 'very good', false],
+    ['й', 'и', false],
+    ['की', 'क', false],
+    ['', '', false],
+  ])('matches %s against %s as %s', (expected, heard, matched) => {
+    expect(isSpeechMatch(expected, heard)).toBe(matched)
+  })
 })

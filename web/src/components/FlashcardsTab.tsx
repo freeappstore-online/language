@@ -256,6 +256,7 @@ export function FlashcardsTab({
                         className={`${speechCue} data-[ready=true]:border-[var(--mint)] data-[ready=true]:text-[var(--mint-deep)] data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
                         data-ready={micReady}
                         data-live={micLive}
+                        data-language={voice.recognitionLang}
                         data-unavailable={micUnavailable}
                         onPointerDown={(event) => {
                           if (!micReady || event.button !== 0 || !event.isPrimary) return
@@ -289,6 +290,9 @@ export function FlashcardsTab({
                       >
                         {micLive && <span className={speechPulse} />}
                         {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+                        <span className="absolute -bottom-2 rounded bg-[var(--paper)] px-1 text-[0.55rem] font-bold uppercase leading-tight text-[var(--ink)]">
+                          {voice.recognitionLang}
+                        </span>
                         {(voice.status === 'listening-answer' || voice.status === 'ready-answer') && (
                           <Languages className="absolute -right-1 -top-1 size-5 rounded-full border border-[var(--mint)] bg-[var(--mint-soft)] p-0.5" />
                         )}
@@ -297,6 +301,7 @@ export function FlashcardsTab({
                         {{
                           idle: '',
                           waiting: '',
+                          'retry-repeat': t(uiLang, 'repeatWord'),
                           'ready-repeat': t(uiLang, 'holdToSpeak'),
                           'ready-answer': t(uiLang, 'sayMeaning'),
                           prompting: playingPrompt ? t(uiLang, 'playingWordPrompt') : '',

@@ -12,6 +12,7 @@ import { SENTENCE_PASS_SCORE, loadSentenceStats, recordSentenceAttempt, type Sen
 import type { PracticeInputMode } from '../services/settings.ts'
 import { getTranslit } from '../services/translit.ts'
 import { tokensMatch } from '../services/numberWords.ts'
+import { isSpeechMatch, normalizeSpeech } from '../services/flashcardsVoice.ts'
 import type { Sentence } from '../types.ts'
 
 function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
@@ -37,14 +38,14 @@ interface AttemptResult { score: number; words: WordResult[]; raw: string }
 type SpeakStatus = 'idle' | 'prompting' | 'listening' | 'blocked' | 'unsupported'
 
 function scoreAttempt(expected: string, attempt: string): AttemptResult {
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').trim()
-  const expectedWords = norm(expected).split(/\s+/)
-  const attemptWords = norm(attempt).split(/\s+/)
+  const expectedWords = normalizeSpeech(expected).split(' ').filter(Boolean)
+  const attemptWords = normalizeSpeech(attempt).split(' ').filter(Boolean)
+  const matched = isSpeechMatch(expected, attempt)
 
   const words = expectedWords.map((w, i) => ({
     expected: w,
     got: i < attemptWords.length ? attemptWords[i] : '',
-    ok: i < attemptWords.length && tokensMatch(attemptWords[i], w),
+    ok: matched || (i < attemptWords.length && tokensMatch(attemptWords[i], w)),
   }))
 
   const correct = words.filter(r => r.ok).length

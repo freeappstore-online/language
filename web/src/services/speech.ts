@@ -15,6 +15,12 @@ type ListenOptions = {
   onError?: (error: string) => void
 }
 
+const recognitionLocales: Record<string, string> = {
+  en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT',
+  pt: 'pt-BR', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN', ru: 'ru-RU',
+  ar: 'ar-SA', hi: 'hi-IN', tr: 'tr-TR', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA',
+}
+
 class SpeechService {
   private listeners: Listener[] = []
   private recognition: SpeechRecognition | null = null
@@ -66,7 +72,7 @@ class SpeechService {
   }
 
   startListening(lang: string, onResult: (text: string) => void, options: ListenOptions = {}) {
-    this.stopListening()
+    this.cancelListening()
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognition) {
@@ -78,7 +84,7 @@ class SpeechService {
 
     const recognition = new SpeechRecognition()
     this.recognition = recognition
-    recognition.lang = lang
+    recognition.lang = recognitionLocales[lang] ?? lang
     recognition.interimResults = options.interimResults ?? true
     recognition.continuous = options.continuous ?? false
 
@@ -130,6 +136,13 @@ class SpeechService {
     if (this.recognition) {
       this.recognition.stop() // stop() delivers final result, abort() discards it
     }
+  }
+
+  cancelListening() {
+    const recognition = this.recognition
+    this.recognition = null
+    if (recognition) recognition.abort()
+    if (this.state.isListening || this.state.transcript) this.updateState({ isListening: false, transcript: '' })
   }
 
   speak(text: string, lang: string, rate = 0.9): Promise<void> {
