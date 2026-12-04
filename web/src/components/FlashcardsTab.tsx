@@ -211,8 +211,8 @@ export function FlashcardsTab({
                   />
                   {promptVisible ? (
                     <>
-                      <div className="display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>
-                      {display.translit && <div className="italic text-[var(--muted)]" style={cardTextStyle('reading', 1.5)}>{display.translit}</div>}
+                      <div className="card-text-prompt display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>
+                      {display.translit && <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1.5)}>{display.translit}</div>}
                     </>
                   ) : (
                     <div className="space-y-2">
@@ -295,7 +295,7 @@ export function FlashcardsTab({
                     disabled={!!result || transitioning}
                   >
                     <span className="text-[0.6rem] font-bold uppercase tracking-[0.16em] opacity-80">{'\u2190'}</span>
-                    <span className="px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.leftOption}</span>
+                    <span className="card-text-answer px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.leftOption}</span>
                   </button>
                   <button
                     className={`flex flex-1 flex-col items-center justify-center rounded-[1.5rem] border py-3 transition-all duration-200 ${
@@ -311,7 +311,7 @@ export function FlashcardsTab({
                     disabled={!!result || transitioning}
                   >
                     <span className="text-[0.6rem] font-bold uppercase tracking-[0.16em] opacity-80">{'\u2192'}</span>
-                    <span className="px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.rightOption}</span>
+                    <span className="card-text-answer px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.rightOption}</span>
                   </button>
                 </div>
               )}
@@ -319,7 +319,7 @@ export function FlashcardsTab({
               {/* Feedback below card */}
               <div className="shrink-0 text-center text-sm font-semibold" style={{ minHeight: '1.5em' }}>
                 {feedback && (
-                  <span style={{ ...cardTextStyle('feedback', 0.875), color: feedback.correct ? 'var(--success)' : 'var(--error)' }}>
+                  <span className="card-text-feedback" style={{ ...cardTextStyle('feedback', 0.875), color: feedback.correct ? 'var(--success)' : 'var(--error)' }}>
                     {feedback.nativeWord} = {feedback.correctAnswer}
                   </span>
                 )}

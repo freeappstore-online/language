@@ -53,9 +53,9 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate }: {
           aria-label={`${t(uiLang, 'flipCard')}: ${card.letter}`}
           aria-pressed={revealed}
         >
-          <span className="leading-none text-[var(--ink)]" lang={targetLang} dir="auto" style={cardTextStyle('prompt', 4)}>{card.letter}</span>
+          <span className="card-text-prompt leading-none text-[var(--ink)]" lang={targetLang} dir="auto" style={cardTextStyle('prompt', 4)}>{card.letter}</span>
           {revealed
-            ? <span className="break-words text-[var(--muted)]" dir="auto" style={cardTextStyle('reading', 1.25)} aria-live="polite">{card.reading}</span>
+            ? <span className="card-text-reading break-words text-[var(--muted)]" dir="auto" style={cardTextStyle('reading', 1.25)} aria-live="polite">{card.reading}</span>
             : <RotateCw className="size-4 text-[var(--muted)]" aria-hidden="true" />}
         </button>
         <div className="flex items-center gap-4">

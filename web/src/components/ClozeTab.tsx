@@ -277,15 +277,15 @@ export function ClozeTab({
               onClick={inputMode === 'speak' ? playAudio : undefined}
             >
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{round.sentence.emoji}</div>
-              <button className="display-font leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={playAudio}>
+              <button className="card-text-prompt display-font leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={playAudio}>
                 {round.maskedText}
               </button>
-              <div className="text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
+              <div className="card-text-answer text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
 
               {inputMode === 'keyboard' ? (
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                   <button
-                    className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
+                    className="card-text-answer rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                     style={cardTextStyle('answer', 0.875)}
                     onClick={() => handleAnswer('left')}
                     disabled={transitioning}
@@ -293,7 +293,7 @@ export function ClozeTab({
                     ← {round.leftOption}
                   </button>
                   <button
-                    className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
+                    className="card-text-answer rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                     style={cardTextStyle('answer', 0.875)}
                     onClick={() => handleAnswer('right')}
                     disabled={transitioning}
@@ -309,10 +309,10 @@ export function ClozeTab({
 
               {result !== null && (
                 <div className="space-y-2">
-                  <div className="text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
+                  <div className="card-text-feedback text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
                     {round.missingWord}
                   </div>
-                  <div className="text-xs text-[var(--muted)]" style={cardTextStyle('feedback', 0.75)}>{round.fullText}</div>
+                  <div className="card-text-feedback text-xs text-[var(--muted)]" style={cardTextStyle('feedback', 0.75)}>{round.fullText}</div>
                 </div>
               )}
             </div>

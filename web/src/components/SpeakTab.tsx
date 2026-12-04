@@ -319,9 +319,9 @@ export function SentencesTab({
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{sentence.emoji}</div>
               {promptVisible ? (
                 <>
-                  <button className="display-font leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={playAudio}>{targetText}</button>
+                  <button className="card-text-prompt display-font leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={playAudio}>{targetText}</button>
                   {getTranslit(targetText, targetLang) && (
-                    <div className="italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>
+                    <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>
                   )}
                 </>
               ) : (
@@ -332,11 +332,11 @@ export function SentencesTab({
                   <div className="text-sm text-[var(--muted)]">{t(uiLang, 'hiddenUntilAnswer')}</div>
                 </div>
               )}
-              <div className="text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
+              <div className="card-text-answer text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
 
               {/* Live transcription */}
               {sp.isListening && sp.transcript && (
-                <div className="italic text-[var(--sky)]" style={cardTextStyle('feedback', 0.875)}>
+                <div className="card-text-feedback italic text-[var(--sky)]" style={cardTextStyle('feedback', 0.875)}>
                   {sp.transcript}
                 </div>
               )}
@@ -347,16 +347,16 @@ export function SentencesTab({
                   <div className="flex flex-wrap justify-center gap-1">
                     {attempt.words.map((w, i) => (
                       <div key={i} className="flex flex-col items-center gap-0.5">
-                        <span className="rounded px-1.5 py-0.5 text-sm font-medium" style={{ ...cardTextStyle('feedback', 0.875), color: w.ok ? 'var(--success)' : 'var(--error)', background: w.ok ? 'rgba(45,144,119,0.1)' : 'rgba(199,79,67,0.1)' }}>
+                        <span className="card-text-feedback rounded px-1.5 py-0.5 text-sm font-medium" style={{ ...cardTextStyle('feedback', 0.875), color: w.ok ? 'var(--success)' : 'var(--error)', background: w.ok ? 'rgba(45,144,119,0.1)' : 'rgba(199,79,67,0.1)' }}>
                           {w.expected}
                         </span>
                         {!w.ok && w.got && (
-                          <span className="text-[0.6rem] text-[var(--error)]" style={cardTextStyle('feedback', 0.6)}>{w.got}</span>
+                          <span className="card-text-feedback text-[0.6rem] text-[var(--error)]" style={cardTextStyle('feedback', 0.6)}>{w.got}</span>
                         )}
                       </div>
                     ))}
                   </div>
-                  <div className="font-semibold" style={{ ...cardTextStyle('feedback', 1), color: attempt.score >= 70 ? 'var(--success)' : attempt.score >= 40 ? 'var(--warning)' : 'var(--error)' }}>{attempt.score}%</div>
+                  <div className="card-text-feedback font-semibold" style={{ ...cardTextStyle('feedback', 1), color: attempt.score >= 70 ? 'var(--success)' : attempt.score >= 40 ? 'var(--warning)' : 'var(--error)' }}>{attempt.score}%</div>
                 </div>
               )}
             </div>

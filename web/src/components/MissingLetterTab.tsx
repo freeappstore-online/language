@@ -336,8 +336,8 @@ export function MissingLetterTab({
                   )}
 
                   <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(4.5) }}>{round.card.emoji}</div>
-                  <div className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
-                  <div className="display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>
+                  <div className="card-text-answer text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
+                  <div className="card-text-prompt display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>
                     {round.maskedText}
                   </div>
                   {inputMode === 'keyboard' ? (
@@ -347,14 +347,14 @@ export function MissingLetterTab({
                         onClick={() => handleAnswer('left')}
                         disabled={transitioning}
                       >
-                        <div className="font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</div>
+                        <div className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</div>
                       </button>
                       <button
                         className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                         onClick={() => handleAnswer('right')}
                         disabled={transitioning}
                       >
-                        <div className="font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</div>
+                        <div className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</div>
                       </button>
                     </div>
                   ) : (
@@ -364,12 +364,12 @@ export function MissingLetterTab({
                   )}
                   {result && lastFeedback && (
                     <div className="mt-1 w-full rounded-[1rem] border border-[var(--line)] bg-[var(--glass)] px-3 py-2">
-                      <div className="text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
+                      <div className="card-text-feedback text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
                         {lastFeedback.maskedWord} → {lastFeedback.correctWord}
                       </div>
                       {voiceAttempt && result === 'wrong' && (
                         <div className="mt-1 text-xs text-[var(--muted)]">
-                          {t(uiLang, 'answer')}: <span className="text-[var(--error)]" style={cardTextStyle('feedback', 0.75)}>{voiceAttempt}</span>
+                          {t(uiLang, 'answer')}: <span className="card-text-feedback text-[var(--error)]" style={cardTextStyle('feedback', 0.75)}>{voiceAttempt}</span>
                         </div>
                       )}
                     </div>

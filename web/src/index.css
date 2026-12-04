@@ -170,6 +170,22 @@ input, textarea, [contenteditable] {
   letter-spacing: -0.04em;
 }
 
+.card-text-prompt {
+  font-family: var(--card-prompt-font, 'Fraunces', Georgia, serif);
+}
+
+.card-text-reading {
+  font-family: var(--card-reading-font, inherit);
+}
+
+.card-text-answer {
+  font-family: var(--card-answer-font, inherit);
+}
+
+.card-text-feedback {
+  font-family: var(--card-feedback-font, inherit);
+}
+
 ::-webkit-scrollbar {
   width: 0;
   height: 0;

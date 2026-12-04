@@ -21,7 +21,6 @@ export const DEFAULT_CARD_APPEARANCE: CardAppearance = {
 
 export function cardTextStyle(role: CardTextRole, baseSize: number) {
   return {
-    fontFamily: `var(--card-${role}-font, ${role === 'prompt' ? CARD_FONTS.serif : 'inherit'})`,
     fontSize: `calc(${baseSize}rem * var(--content-scale, 1) * var(--card-${role}-scale, 1))`,
   }
 }
