@@ -1,11 +1,11 @@
 # Roadmap
 
 ## Done
-- [x] 1000 words across 20 themed levels (16 languages)
+- [x] 986 word cards covering 821 distinct words across 20 themed levels (16 languages)
 - [x] 400 sentences across 20 levels (16 languages)
 - [x] Flashcard swipe game with smart card selection
 - [x] Spelling (missing letters) game
-- [x] Cloze (fill in blank) game
+- [x] Missing word (fill in blank) game
 - [x] Sentence pronunciation with word-by-word scoring
 - [x] Runtime transliteration for non-Latin scripts
 - [x] Per-word and per-sentence stats with sortable panels

@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SentencesTab } from './SpeakTab.tsx'
+import { speech } from '../services/speech.ts'
+import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import { loadSentenceStats } from '../services/sentenceStats.ts'
+
+vi.mock('../services/practiceContent.ts', () => ({
+  loadPracticeDeck: vi.fn().mockResolvedValue([
+    { id: 'dog', emoji: '🐶', text: { ru: 'Я вижу большую собаку.', en: 'I see a big dog.' } },
+    { id: 'book', emoji: '📖', text: { ru: 'Ты читаешь новую книгу.', en: 'You read a new book.' } },
+  ]),
+  filterSentencesByLength: (sentences: unknown[], length: string) => length === 'long' ? sentences : [],
+}))
+vi.mock('../services/speech.ts', () => ({ speech: {
+  speak: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(),
+  stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
+  subscribe: () => () => {}, state: { isListening: false, transcript: '', isSpeaking: false, error: null },
+} }))
+vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+})
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks() })
+
+const props = {
+  nativeLang: 'en', targetLang: 'ru', level: 1, levelLabel: 'Level 1',
+  uiLang: 'en', lengthFilter: 'long' as const, showStats: false,
+  onShowStatsChange: vi.fn(), onLengthFilterChange: vi.fn(),
+}
+
+it.each(['auto', 'hold'] as const)('uses shared %s capture and completes a correct sentence once', async micMode => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled micMode={micMode} correctDelay={400} speechRate={0.7} />)
+  await act(async () => {})
+  expect(speech.speak).toHaveBeenCalledExactlyOnceWith('Я вижу большую собаку.', 'ru', 0.7)
+  if (micMode === 'hold') {
+    expect(speech.startListening).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Hold to speak' }), { key: ' ' })
+  }
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  expect(capture[0]).toBe('ru')
+  act(() => capture[2]?.onInterim?.('Я вижу'))
+  expect(screen.getByLabelText('Recognized speech')).toHaveAttribute('data-matched', 'false')
+  expect(playSpeechFeedback).not.toHaveBeenCalled()
+  act(() => capture[2]?.onInterim?.('Я вижу большую собаку. extra words'))
+  expect(screen.getByLabelText('Recognized speech')).not.toHaveTextContent('extra')
+  expect(view.container.querySelector('[data-result="correct"]')).toBeVisible()
+  expect(screen.getByText('100%')).toBeInTheDocument()
+  expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(true)
+  act(() => {
+    capture[1]('wrong late text')
+    capture[2]?.onError?.('no-speech')
+    capture[2]?.onEnd?.()
+    vi.advanceTimersByTime(399)
+  })
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, right: 1, lastScore: 100 })
+  view.unmount()
+})
+
+it('keeps per-word scoring for an incomplete final sentence', async () => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled wrongDelay={900} />)
+  await act(async () => {})
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[1]('Я вижу'))
+  expect(screen.getByText('50%')).toBeInTheDocument()
+  expect(view.container.querySelector('[data-result="wrong"]')).toBeVisible()
+  expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(false)
+  expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, wrong: 1, lastScore: 50 })
+  view.unmount()
+})
+
+it.each(['card', 'prompt', 'speaker'])('restarts capture safely when replaying the sentence from its %s', async target => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled />)
+  await act(async () => {})
+  const previousCapture = vi.mocked(speech.startListening).mock.lastCall!
+  const card = view.container.querySelector('[aria-keyshortcuts]')!
+  const button = target === 'card' ? card : target === 'prompt'
+    ? view.container.querySelector('.card-text-prompt')! : screen.getByRole('button', { name: 'Speaker' })
+  vi.mocked(speech.cancelListening).mockClear()
+  fireEvent.click(button)
+  await act(async () => {})
+  expect(speech.cancelListening).toHaveBeenCalled()
+  expect(speech.speak).toHaveBeenCalledTimes(2)
+  expect(speech.startListening).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(speech.cancelListening).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(speech.speak).mock.invocationCallOrder[1])
+  expect(card).toHaveFocus()
+  act(() => previousCapture[2]?.onInterim?.('Я вижу большую собаку.'))
+  expect(loadSentenceStats()).toEqual({})
+  expect(playSpeechFeedback).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it.each([' ', 'Enter'])('skips an unscored spoken sentence with %j and ignores its old recognition callbacks', async key => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} />)
+  await act(async () => {})
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  fireEvent.keyDown(view.container.querySelector('[aria-keyshortcuts]')!, { key })
+  expect(speech.cancelListening).toHaveBeenCalled()
+  act(() => capture[2]?.onInterim?.('Я вижу большую собаку.'))
+  await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  expect(loadSentenceStats()).toEqual({})
+  expect(playSpeechFeedback).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('keeps microphone and other interactive Enter/Space events from skipping the spoken sentence', async () => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} micMode="hold" />)
+  await act(async () => {})
+  fireEvent.keyDown(view.container.querySelector('.card-text-prompt')!, { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Hold to speak' }), { key: ' ' })
+  await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  expect(loadSentenceStats()).toEqual({})
+  view.unmount()
+})
+
+it('discards a manual recording when Next is selected before its final result', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold to speak' }))
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  expect(capture).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Next card' }))
+  expect(speech.cancelListening).toHaveBeenCalled()
+  act(() => capture[1]('Я вижу большую собаку.'))
+  await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  act(() => capture[1]('Я вижу большую собаку.'))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  expect(view.container.querySelector('[data-result]')).toBeNull()
+  expect(loadSentenceStats()).toEqual({})
+  view.unmount()
+})

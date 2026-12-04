@@ -3,7 +3,7 @@ import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { CardDictionary } from './practice/CardDictionary.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { useCallback, useEffect, useRef } from 'react'
-import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
+import { SpeechControls } from './practice/SpeechControls.tsx'
 
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -13,9 +13,6 @@ import { useCardRound } from '../hooks/useCardRound.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { useSpeech } from '../useSpeech.ts'
 import type { PracticeInputMode, DictionaryViewPreference, FlashcardMicMode, FlashcardSpeechExercise } from '../services/settings.ts'
-
-const speechCue = 'relative flex size-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'
-const speechPulse = 'pulse-ring pointer-events-none absolute inset-0 rounded-full border border-current motion-reduce:hidden'
 
 export function FlashcardsTab({
   nativeLang,
@@ -106,12 +103,6 @@ export function FlashcardsTab({
     onAnswer: handleVoiceAnswer,
   })
   const { isSpeaking } = useSpeech()
-  const playingPrompt = voice.status === 'prompting' && isSpeaking
-  const micLive = voice.status === 'listening-repeat' || voice.status === 'listening-answer'
-  const micReady = voice.status === 'ready-repeat' || voice.status === 'ready-answer'
-  const holdToSpeak = micMode === 'hold' && !result && !transitioning
-  const micRetry = voice.status === 'blocked' || voice.status === 'failed'
-  const micUnavailable = micRetry || voice.status === 'unsupported'
   const cardRef = useRef<HTMLDivElement>(null)
   const cardVisible = Boolean(round) && !showStats
 
@@ -135,13 +126,13 @@ export function FlashcardsTab({
       }
       if (event.key === 'ArrowLeft') { event.preventDefault(); answer('left') }
       if (event.key === 'ArrowRight') { event.preventDefault(); answer('right') }
-      if (event.key === 'ArrowUp' && round) { event.preventDefault(); void speech.speak(round.leftOption, nativeLang, speechRate) }
-      if (event.key === 'ArrowDown' && round) { event.preventDefault(); void speech.speak(round.rightOption, nativeLang, speechRate) }
-      if (activationKey && displayText) { event.preventDefault(); void speech.speak(displayText, targetLang, speechRate) }
+      if (event.key === 'ArrowUp' && round && audioEnabled) { event.preventDefault(); void speech.speak(round.leftOption, nativeLang, speechRate) }
+      if (event.key === 'ArrowDown' && round && audioEnabled) { event.preventDefault(); void speech.speak(round.rightOption, nativeLang, speechRate) }
+      if (activationKey && displayText && audioEnabled) { event.preventDefault(); void speech.speak(displayText, targetLang, speechRate) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [answer, displayText, inputMode, nativeLang, result, round, showStats, skip, speechRate, targetLang, transitioning])
+  }, [answer, audioEnabled, displayText, inputMode, nativeLang, result, round, showStats, skip, speechRate, targetLang, transitioning])
 
   // --- Cleanup ---
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
@@ -235,88 +226,9 @@ export function FlashcardsTab({
                     </div>
                   )}
                   {inputMode === 'speak' && (
-                    <div className="mt-2 flex items-center gap-4">
-                      {audioEnabled && (
-                        <button
-                          type="button"
-                          className={`${speechCue} data-[playing=true]:border-[var(--sky)] data-[playing=true]:bg-[var(--sky-soft)] data-[playing=true]:text-[var(--sky-deep)]`}
-                          data-playing={playingPrompt}
-                          disabled={!!result || transitioning}
-                          aria-label={t(uiLang, 'speaker')}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            voice.replay()
-                            if (event.detail > 0) cardRef.current?.focus({ preventScroll: true })
-                          }}
-                        >
-                          {playingPrompt && <span className={speechPulse} aria-hidden="true" />}
-                          <Volume2 className="size-5" aria-hidden="true" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        aria-hidden={!micRetry && !holdToSpeak}
-                        aria-label={t(uiLang, micRetry ? 'restartCard' : 'holdToSpeak')}
-                        disabled={!micRetry && !holdToSpeak}
-                        className={`${speechCue} data-[ready=true]:border-[var(--mint)] data-[ready=true]:text-[var(--mint-deep)] data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
-                        data-ready={micReady}
-                        data-live={micLive}
-                        data-language={voice.recognitionLang}
-                        data-unavailable={micUnavailable}
-                        onPointerDown={(event) => {
-                          if (!micReady || event.button !== 0 || !event.isPrimary) return
-                          event.currentTarget.setPointerCapture?.(event.pointerId)
-                          voice.pressMic()
-                        }}
-                        onPointerUp={voice.releaseMic}
-                        onPointerCancel={voice.releaseMic}
-                        onLostPointerCapture={voice.releaseMic}
-                        onBlur={voice.releaseMic}
-                        onKeyDown={(event) => {
-                          if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
-                          event.preventDefault()
-                          if (!event.repeat) voice.pressMic()
-                        }}
-                        onKeyUp={(event) => {
-                          if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
-                          event.preventDefault()
-                          voice.releaseMic()
-                        }}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          if (micRetry) {
-                            voice.replay()
-                            cardRef.current?.focus({ preventScroll: true })
-                          } else if (holdToSpeak && event.detail === 0) {
-                            if (micReady) voice.pressMic()
-                            else voice.releaseMic()
-                          }
-                        }}
-                      >
-                        {micLive && <span className={speechPulse} />}
-                        {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-                        <span className="absolute -bottom-2 rounded bg-[var(--paper)] px-1 text-[0.55rem] font-bold uppercase leading-tight text-[var(--ink)]">
-                          {voice.recognitionLang}
-                        </span>
-                        {(voice.status === 'listening-answer' || voice.status === 'ready-answer') && (
-                          <Languages className="absolute -right-1 -top-1 size-5 rounded-full border border-[var(--mint)] bg-[var(--mint-soft)] p-0.5" />
-                        )}
-                      </button>
-                      <span role="status" className="sr-only">
-                        {{
-                          idle: '',
-                          waiting: '',
-                          'ready-repeat': t(uiLang, 'holdToSpeak'),
-                          'ready-answer': t(uiLang, 'sayMeaning'),
-                          prompting: playingPrompt ? t(uiLang, 'playingWordPrompt') : '',
-                          'listening-repeat': t(uiLang, listenOnly ? 'listenAndRepeat' : 'repeatWord'),
-                          'listening-answer': t(uiLang, 'sayMeaning'),
-                          blocked: 'Microphone permission is blocked in this browser.',
-                          unsupported: 'Speech recognition is not supported in this browser.',
-                          failed: 'Speech recognition stopped. Restart this word to try again.',
-                        }[voice.status]}
-                      </span>
-                    </div>
+                    <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
+                      isSpeaking={isSpeaking} disabled={!!result || transitioning}
+                      onReplay={() => cardRef.current?.focus({ preventScroll: true })} />
                   )}
                 </div>
               </div>

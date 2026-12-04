@@ -2,12 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { speech } from '../services/speech.ts'
 import { useVoiceCycle } from './useVoiceCycle.ts'
+import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import type { FlashCardRound } from '../types.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined),
   startListening: vi.fn(), stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
 } }))
+vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
 
@@ -25,7 +27,7 @@ it('grades target pronunciation without waiting for a source-language meaning', 
   const listen = vi.mocked(speech.startListening)
   expect(listen.mock.calls[0][0]).toBe('ru')
   act(() => listen.mock.calls[0][1]('Окно окно'))
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'Окно окно')
   await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
   expect(listen).toHaveBeenCalledTimes(1)
   unmount()
@@ -57,7 +59,7 @@ it.each(['interim', 'final'])('accepts the first correct prefix from %s immediat
     if (source === 'interim') capture[2]?.onInterim?.('Б window')
     else capture[1]('Б window')
   })
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'б')
   expect(result.current.transcript).toMatchObject({ text: 'б', matches: true })
   expect(speech.cancelListening).toHaveBeenCalledTimes(1)
   act(() => {
@@ -78,7 +80,7 @@ it('grades a held correct prefix immediately without requiring microphone releas
   const { capture, onAnswer, result, unmount } = renderFastCapture('hold')
   act(() => capture[2]?.onInterim?.('бэ banana'))
   expect(speech.cancelListening).toHaveBeenCalledTimes(1)
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'бэ')
   expect(result.current.transcript).toMatchObject({ text: 'бэ', matches: true })
   act(() => {
     capture[2]?.onInterim?.('неверно')
@@ -103,7 +105,7 @@ it('ignores completed captures and cleanup callbacks before the first match', as
   act(() => capture[2]?.onInterim?.('Б'))
   expect(onAnswer).not.toHaveBeenCalled()
   act(() => current[2]?.onInterim?.('бэ'))
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'бэ')
   unmount()
   act(() => current[2]?.onInterim?.('Б'))
   expect(onAnswer).toHaveBeenCalledTimes(1)
@@ -119,7 +121,7 @@ it('keeps nonmatching interim ungraded and clears withdrawn text', () => {
   act(() => { capture[1](''); capture[2]?.onInterim?.('незавершённый') })
   expect(onAnswer).not.toHaveBeenCalled()
   act(() => capture[1]('другой'))
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false, 'другой')
   unmount()
 })
 
@@ -130,7 +132,7 @@ it('keeps final-result behavior for a wrong held interim and when fast matching 
   expect(held.onAnswer).not.toHaveBeenCalled()
   expect(speech.stopListening).toHaveBeenCalledTimes(1)
   act(() => { held.capture[1]('другой'); held.capture[2]?.onEnd?.() })
-  expect(held.onAnswer).toHaveBeenCalledExactlyOnceWith(false)
+  expect(held.onAnswer).toHaveBeenCalledExactlyOnceWith(false, 'другой')
   held.unmount()
   vi.clearAllMocks()
 
@@ -139,7 +141,7 @@ it('keeps final-result behavior for a wrong held interim and when fast matching 
   await act(async () => { await vi.advanceTimersByTimeAsync(500) })
   expect(regular.onAnswer).not.toHaveBeenCalled()
   act(() => regular.capture[1]('бэ'))
-  expect(regular.onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(regular.onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'бэ')
   regular.unmount()
 })
 
@@ -165,7 +167,7 @@ it.each([
   expect(capture[0]).toBe(lang)
   act(() => capture[2]?.onInterim?.(`${expected.toUpperCase()} banana`))
   expect(result.current.transcript).toMatchObject({ lang, text: expected, matches: true })
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, expected)
   act(() => {
     capture[1]('wrong late words')
     capture[2]?.onEnd?.()
@@ -174,5 +176,26 @@ it.each([
   await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
   expect(onAnswer).toHaveBeenCalledTimes(1)
   expect(listen).toHaveBeenCalledTimes(1)
+  unmount()
+})
+
+it('speaks a separate prompt and lets the caller provide scored feedback', async () => {
+  const round: FlashCardRound = {
+    card: { word: 'cats', emoji: '🐱', translations: { ru: 'вижу' } },
+    correctSide: 'left', leftOption: 'вижу', rightOption: 'люблю',
+  }
+  const onAnswer = vi.fn()
+  const { unmount } = renderHook(() => useVoiceCycle({
+    round, targetLang: 'ru', nativeLang: 'en', audioEnabled: true, micMode: 'auto',
+    exercise: 'pronunciation', speechRate: 0.7, active: true, transitioning: false,
+    promptText: 'Я вижу кота.', expectedTarget: 'вижу', fastMatch: true,
+    feedbackEnabled: false, onAnswer,
+  }))
+  await act(async () => {})
+  expect(speech.speak).toHaveBeenCalledExactlyOnceWith('Я вижу кота.', 'ru', 0.7)
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[2]?.onInterim?.('ВИЖУ extra words'))
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'вижу')
+  expect(playSpeechFeedback).not.toHaveBeenCalled()
   unmount()
 })

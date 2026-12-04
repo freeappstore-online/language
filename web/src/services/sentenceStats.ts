@@ -40,7 +40,7 @@ export function loadSentenceStats(): SentenceStatsMap {
 }
 
 function saveSentenceStats(stats: SentenceStatsMap) {
-  localStorage.setItem(STATS_KEY, JSON.stringify(stats))
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)) } catch { /* Keep practice running when storage is unavailable. */ }
 }
 
 export function recordSentenceAttempt(stats: SentenceStatsMap, id: string, score: number): SentenceStatsMap {

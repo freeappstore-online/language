@@ -42,6 +42,7 @@ export function TabContent({
             deckType={syllablesActive ? 'syllables' : 'alphabet'}
             audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
+            wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
             inputMode={settings.flashcardInputMode} micMode={settings.flashcardMicMode} />
         }
         return (
@@ -65,6 +66,8 @@ export function TabContent({
             key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
+            micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
+            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
             uiLang={settings.interfaceLang} level={currentLevel} levelLabel={currentLevelLabel}
             showStats={showStats} onShowStatsChange={setShowStats}
           />
@@ -76,6 +79,8 @@ export function TabContent({
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             level={currentLevel} levelLabel={currentLevelLabel}
             inputMode={settings.sentenceInputMode} uiLang={settings.interfaceLang}
+            audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
+            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
             showStats={showStats} onShowStatsChange={setShowStats}
           />
         )
@@ -86,6 +91,8 @@ export function TabContent({
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             level={currentLevel} levelLabel={currentLevelLabel}
             lengthFilter={sentenceLengthFilter} inputMode={settings.sentenceInputMode}
+            audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
+            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
             uiLang={settings.interfaceLang} showStats={showStats}
             onShowStatsChange={setShowStats}
             onLengthFilterChange={handleSentenceLengthFilterChange}

@@ -7,7 +7,7 @@ A single-page React app deployed to Cloudflare R2, with a Workers + D1 backend.
 
 ### 1. Cards (Flashcards)
 - **What**: Show a word in target language, swipe left/right to choose the native language meaning
-- **Content**: 1000 words across 20 levels, 50 words per level
+- **Content**: 986 word cards covering 821 distinct words across 20 levels
 - **Levels**: Basics, Daily Life, Actions, Society, Nature, Food, Sports, School, Shopping, Home, Health, City, Environment, Animals, Feelings, Work, Media, Time, Relationships, Abstract
 - **Smart selection**: Weighted by error rate + time since last seen. Words you struggle with appear more often
 - **Transliteration**: Runtime library (`transliteration` npm) for non-Latin scripts — no baked data
@@ -19,10 +19,10 @@ A single-page React app deployed to Cloudflare R2, with a Workers + D1 backend.
 
 ### 2. Spelling (Missing Letters)
 - **What**: Word shown with missing letters, swipe to choose the correct letter
-- **Content**: Same 1000 words as flashcards
+- **Content**: Same 986 word cards as flashcards
 - **Scoring**: Same per-word stats system
 
-### 3. Cloze (Fill in the Blank)
+### 3. Missing word (Fill in the Blank)
 - **What**: Sentence with a missing word, swipe to choose the correct word
 - **Content**: Sentence data with gaps
 - **Voice mode**: Say the missing word instead of swiping

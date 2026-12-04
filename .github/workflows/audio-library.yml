@@ -1,0 +1,41 @@
+name: Shared audio library
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inspect public catalog coverage without requesting generation
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-audio-library
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Test request planning
+        run: node --experimental-strip-types --test scripts/request-audio.test.mjs
+      - name: Request curated recordings
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node --experimental-strip-types scripts/request-audio.mjs --dry-run
+          else
+            node --experimental-strip-types scripts/request-audio.mjs
+          fi

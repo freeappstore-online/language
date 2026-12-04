@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+
+vi.mock('../services/sharedSpeech.ts', () => ({
+  lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn(),
+}))
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+})
 
 vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
 
@@ -45,7 +52,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     expect(replay).toHaveAttribute('data-playing', 'false')
 
     fireEvent.click(replay)
-    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ lang: 'ru', rate: 0.7 }))
+    await waitFor(() => expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ lang: 'ru', rate: 0.7 })))
     expect(start).not.toHaveBeenCalled()
     expect(mic).toHaveAttribute('data-live', 'false')
 
@@ -73,16 +80,16 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     act(() => replay.focus())
     fireEvent.click(replay, { detail: 1 })
     expect(stop).toHaveBeenCalled()
-    expect(speak).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(speak).toHaveBeenCalledTimes(2))
     expect(start).toHaveBeenCalledTimes(2)
     expect(mic).toHaveAttribute('data-live', 'false')
 
     const card = document.activeElement!
     expect(card).toHaveAttribute('aria-keyshortcuts', 'Space Enter')
     fireEvent.keyDown(card, { key: ' ' })
-    expect(speak).toHaveBeenCalledTimes(3)
+    await waitFor(() => expect(speak).toHaveBeenCalledTimes(3))
     fireEvent.keyDown(card, { key: 'Enter' })
-    expect(speak).toHaveBeenCalledTimes(4)
+    await waitFor(() => expect(speak).toHaveBeenCalledTimes(4))
     expect(speak.mock.calls[2][0].text).not.toEqual(speak.mock.calls[1][0].text)
     expect(speak.mock.calls[3][0].text).not.toEqual(speak.mock.calls[2][0].text)
     const { loadScores } = await import('../services/scores.ts')
@@ -96,7 +103,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     expect(start).toHaveBeenCalledTimes(3)
     expect(mic).toHaveAttribute('data-unavailable', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Restart this word' }))
-    expect(speak).toHaveBeenCalledTimes(5)
+    await waitFor(() => expect(speak).toHaveBeenCalledTimes(5))
 
     unmount()
     await act(async () => {

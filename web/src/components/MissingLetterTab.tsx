@@ -1,29 +1,26 @@
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadLevel, getLoadedWords } from '../services/vocabulary.ts'
-import { createMissingLetterRound, type MissingLetterRound } from '../services/missingLetters.ts'
+import { createMissingLetterRound } from '../services/missingLetters.ts'
 import { loadScores, pickWeightedCard, recordAnswer, loadWordStats, recordWordAnswer, type WordStatsMap } from '../services/scores.ts'
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
+import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { reportCardScore } from '../services/cloud.ts'
-import { isSpeechMatch } from '../services/flashcardsVoice.ts'
-
+import { getAlphabet } from '../data/alphabet.ts'
 import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
+import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
+import { SpeechControls } from './practice/SpeechControls.tsx'
 import { t } from '../services/i18n.ts'
-import type { PracticeInputMode } from '../services/settings.ts'
+import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCard, FlashCardScore } from '../types.ts'
+import type { MissingLetterRound } from '../services/missingLetters.ts'
 
 type SwipeResult = 'correct' | 'wrong' | null
-type SpeakStatus = 'idle' | 'prompting' | 'listening-answer' | 'blocked' | 'unsupported'
 
-function nextMissingLetterRound({
-  words,
-  targetLang,
-  wordStats,
-  exclude,
-  prePickedCard,
-}: {
+function nextMissingLetterRound({ words, targetLang, wordStats, exclude, prePickedCard }: {
   words: FlashCard[]
   targetLang: string
   wordStats: WordStatsMap
@@ -31,24 +28,13 @@ function nextMissingLetterRound({
   prePickedCard?: FlashCard
 }) {
   const pickedCard = prePickedCard ?? pickWeightedCard(words, wordStats, exclude)
-  return createMissingLetterRound({
-    words,
-    targetLang,
-    exclude,
-    prePickedCard: pickedCard,
-  })
+  return createMissingLetterRound({ words, targetLang, exclude, prePickedCard: pickedCard })
 }
 
 export function MissingLetterTab({
-  nativeLang,
-  targetLang,
-  audioEnabled,
-  inputMode,
-  uiLang,
-  level,
-  levelLabel,
-  showStats,
-  onShowStatsChange,
+  nativeLang, targetLang, audioEnabled, inputMode, uiLang, level, levelLabel,
+  showStats, onShowStatsChange, micMode = 'auto', speechRate = 0.9,
+  correctDelay = 400, wrongDelay = 1100,
 }: {
   nativeLang: string
   targetLang: string
@@ -59,28 +45,24 @@ export function MissingLetterTab({
   levelLabel: string
   showStats: boolean
   onShowStatsChange: (show: boolean) => void
+  micMode?: FlashcardMicMode
+  speechRate?: number
+  correctDelay?: number
+  wrongDelay?: number
 }) {
-  const sp = useSpeech()
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<MissingLetterRound | null>(null)
   const [scores, setScores] = useState<FlashCardScore>(() => loadScores('spelling'))
   const [wordStats, setWordStats] = useState<WordStatsMap>(loadWordStats)
   const [result, setResult] = useState<SwipeResult>(null)
-  const [dragX, setDragX] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
-  const [lastFeedback, setLastFeedback] = useState<{ maskedWord: string; correctWord: string; missingLetter: string } | null>(null)
-  const [voiceAttempt, setVoiceAttempt] = useState('')
-  const [speakStatus, setSpeakStatus] = useState<SpeakStatus>('idle')
-  const startX = useRef(0)
-  const dragging = useRef(false)
-  const feedbackTimer = useRef<number>(0)
   const advanceTimer = useRef<number>(0)
-  const speakTimer = useRef<number>(0)
   const wordStatsRef = useRef(wordStats)
+  const settledRound = useRef<MissingLetterRound | null>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const { isSpeaking } = useSpeech()
 
-  useEffect(() => {
-    wordStatsRef.current = wordStats
-  }, [wordStats])
+  useEffect(() => { wordStatsRef.current = wordStats }, [wordStats])
 
   useEffect(() => {
     let cancelled = false
@@ -88,332 +70,180 @@ export function MissingLetterTab({
       if (cancelled) return
       setWords(loadedWords)
       setResult(null)
-      setLastFeedback(null)
-      setVoiceAttempt('')
-      setSpeakStatus('idle')
-      setRound(nextMissingLetterRound({
-        words: loadedWords,
-        targetLang,
-        wordStats: wordStatsRef.current,
-      }))
+      setTransitioning(false)
+      setRound(nextMissingLetterRound({ words: loadedWords, targetLang, wordStats: wordStatsRef.current }))
     })
     return () => { cancelled = true }
   }, [level, targetLang])
 
   useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled && !showStats, transitioning, {
-    promptId: round?.card.word,
+    promptId: round?.card.word, rate: speechRate,
   })
 
   useEffect(() => () => {
     speech.stopSpeaking()
-    speech.stopListening()
-    window.clearTimeout(feedbackTimer.current)
+    speech.cancelListening()
     window.clearTimeout(advanceTimer.current)
-    window.clearTimeout(speakTimer.current)
   }, [])
 
   const settleRound = useCallback((correct: boolean) => {
-    if (!round || words.length === 0) return
-    let nextWordStats = wordStatsRef.current
+    if (!round || words.length === 0 || settledRound.current === round) return
+    settledRound.current = round
     setResult(correct ? 'correct' : 'wrong')
-    setLastFeedback({
-      maskedWord: round.maskedText,
-      correctWord: round.displayText,
-      missingLetter: round.missingLetter,
-    })
     setScores((prev) => recordAnswer(prev, correct, 'spelling'))
-    setWordStats((prev) => {
-      nextWordStats = recordWordAnswer(prev, round.card.word, correct)
-      return nextWordStats
-    })
+    const nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
+    wordStatsRef.current = nextWordStats
+    setWordStats(nextWordStats)
     void reportCardScore(round.card.word, correct)
     setTransitioning(true)
-
-    window.clearTimeout(feedbackTimer.current)
-    feedbackTimer.current = window.setTimeout(() => {
-      setResult(null)
-      setLastFeedback(null)
-      setVoiceAttempt('')
-    }, 4200)
-
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
-      setRound(nextMissingLetterRound({
-        words,
-        targetLang,
-        wordStats: nextWordStats,
-        exclude: round.card,
-      }))
-      setDragX(0)
+      setRound(nextMissingLetterRound({ words, targetLang, wordStats: nextWordStats, exclude: round.card }))
+      setResult(null)
       setTransitioning(false)
-      setSpeakStatus('idle')
-    }, correct ? 500 : 700)
-  }, [round, targetLang, words])
+    }, correct ? correctDelay : wrongDelay)
+  }, [correctDelay, round, targetLang, words, wrongDelay])
 
   const handleAnswer = useCallback((side: 'left' | 'right') => {
-    if (!round || transitioning) return
+    if (!round || transitioning || result) return
     const correct = side === round.correctSide
-    setDragX(side === 'left' ? -420 : 420)
     settleRound(correct)
-  }, [round, settleRound, transitioning])
+  }, [result, round, settleRound, transitioning])
 
-  const handleVoiceAnswer = useCallback((heardAnswer: string) => {
-    if (!round || transitioning) return
-    setVoiceAttempt(heardAnswer)
-    const correct = isSpeechMatch(round.displayText, heardAnswer) || isSpeechMatch(round.missingLetter, heardAnswer)
-    settleRound(correct)
-  }, [round, settleRound, transitioning])
+  const swipe = useSwipeGesture({
+    disabled: !!result || transitioning || inputMode !== 'keyboard',
+    onSwipe: handleAnswer,
+    onTap: () => { if (audioEnabled && round) void speech.speak(round.displayText, targetLang, speechRate) },
+  })
+  const { resetDrag, flyOff } = swipe
+  useEffect(() => {
+    if (result === 'correct' && round) flyOff(round.correctSide)
+    else resetDrag()
+  }, [flyOff, resetDrag, result, round])
+
+  const letter = round?.missingLetter.toLocaleLowerCase(targetLang)
+  const letterName = getAlphabet(targetLang).find(card => card.letter.toLocaleLowerCase(targetLang).split(' ').includes(letter ?? ''))?.pronunciation
+  const expectedTarget = [round?.displayText, letter, letterName].filter(Boolean).join(' / ')
+  const voice = useVoiceCycle({
+    round, targetLang, nativeLang: targetLang, audioEnabled, micMode,
+    exercise: 'pronunciation', expectedTarget, fastMatch: true, speechRate,
+    active: inputMode === 'speak' && !showStats && !result,
+    transitioning, onAnswer: settleRound,
+  })
+
+  const chooseCard = useCallback((card?: FlashCard) => {
+    if (!words.length) return
+    speech.cancelListening()
+    speech.stopSpeaking()
+    window.clearTimeout(advanceTimer.current)
+    setResult(null)
+    setTransitioning(false)
+    setRound(nextMissingLetterRound({
+      words, targetLang, wordStats: wordStatsRef.current,
+      prePickedCard: card, exclude: card ? undefined : round?.card,
+    }))
+    onShowStatsChange(false)
+  }, [onShowStatsChange, round?.card, targetLang, words])
+
+  const cardVisible = Boolean(round) && !showStats
+  useEffect(() => {
+    if (inputMode === 'speak' && cardVisible) cardRef.current?.focus({ preventScroll: true })
+  }, [cardVisible, inputMode])
 
   useEffect(() => {
-    if (inputMode !== 'keyboard') return
+    if (showStats) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (transitioning || !round) return
-      const target = event.target as HTMLElement | null
-      const tag = target?.tagName
-      if (target?.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (transitioning || result || !round || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable]')) return
+      const activationKey = event.key === 'Enter' || event.key === ' '
+      if (inputMode === 'speak') {
+        if (!activationKey || target?.closest('button, a, [role="button"], [role="dialog"]')) return
+        event.preventDefault()
+        if (!event.repeat) chooseCard()
+        return
+      }
       if (event.key === 'ArrowLeft') { event.preventDefault(); handleAnswer('left') }
       if (event.key === 'ArrowRight') { event.preventDefault(); handleAnswer('right') }
-      if (event.key === 'ArrowUp') { event.preventDefault(); void speech.speak(round.leftOption, targetLang) }
-      if (event.key === 'ArrowDown') { event.preventDefault(); void speech.speak(round.rightOption, targetLang) }
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void speech.speak(round.displayText, targetLang) }
+      if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speak(round.leftOption, targetLang, speechRate) }
+      if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speak(round.rightOption, targetLang, speechRate) }
+      if (activationKey && audioEnabled) { event.preventDefault(); void speech.speak(round.displayText, targetLang, speechRate) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleAnswer, inputMode, round, targetLang, transitioning])
+  }, [audioEnabled, chooseCard, handleAnswer, inputMode, result, round, showStats, speechRate, targetLang, transitioning])
 
-  const onPointerDown = useCallback((event: React.PointerEvent) => {
-    if (transitioning || inputMode !== 'keyboard') return
-    dragging.current = true
-    startX.current = event.clientX
-    ;(event.target as HTMLElement).setPointerCapture(event.pointerId)
-  }, [inputMode, transitioning])
-
-  const onPointerMove = useCallback((event: React.PointerEvent) => {
-    if (!dragging.current) return
-    setDragX(event.clientX - startX.current)
-  }, [])
-
-  const onPointerUp = useCallback((event: React.PointerEvent) => {
-    if (!dragging.current || !round) return
-    dragging.current = false
-    const moved = Math.abs(event.clientX - startX.current)
-    if (dragX < -80) handleAnswer('left')
-    else if (dragX > 80) handleAnswer('right')
-    else {
-      setDragX(0)
-      if (moved < 10 && audioEnabled) {
-        void speech.speak(round.displayText, targetLang)
-      }
-    }
-  }, [audioEnabled, dragX, handleAnswer, round, targetLang])
-
-  const focusCard = useCallback((card: FlashCard) => {
-    speech.stopListening()
-    speech.stopSpeaking()
-    window.clearTimeout(feedbackTimer.current)
-    window.clearTimeout(advanceTimer.current)
-    setResult(null)
-    setLastFeedback(null)
-    setVoiceAttempt('')
-    setSpeakStatus('idle')
-    setDragX(0)
-    setTransitioning(false)
-    setRound(nextMissingLetterRound({
-      words,
-      targetLang,
-      wordStats: wordStatsRef.current,
-      prePickedCard: card,
-    }))
-    onShowStatsChange(false)
-  }, [onShowStatsChange, targetLang, words])
-
-  useEffect(() => {
-    if (inputMode !== 'speak' || showStats || !round || transitioning) return
-
-    let cancelled = false
-
-    const handleRecognitionError = (error: string) => {
-      if (cancelled) return
-      if (error === 'not-allowed' || error === 'service-not-allowed') {
-        setSpeakStatus('blocked')
-        return
-      }
-      if (error === 'Speech recognition not supported') {
-        setSpeakStatus('unsupported')
-        return
-      }
-      if (error === 'no-speech') {
-        speakTimer.current = window.setTimeout(() => {
-          if (cancelled) return
-          startAnswerListening()
-        }, 250)
-      }
-    }
-
-    const startAnswerListening = () => {
-      if (cancelled) return
-      setSpeakStatus('listening-answer')
-      speech.startListening(targetLang, (heardAnswer) => {
-        if (cancelled) return
-        handleVoiceAnswer(heardAnswer)
-      }, {
-        onError: handleRecognitionError,
-      })
-    }
-
-    const runSpeakCycle = async () => {
-      setVoiceAttempt('')
-      if (audioEnabled) {
-        setSpeakStatus('prompting')
-        await speech.speak(round.displayText, targetLang)
-        if (cancelled) return
-      }
-      startAnswerListening()
-    }
-
-    void runSpeakCycle()
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(speakTimer.current)
-      speech.stopListening()
-      speech.stopSpeaking()
-    }
-  }, [audioEnabled, handleVoiceAnswer, inputMode, round, showStats, targetLang, transitioning])
-
-  if (!round) {
-    return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
-  }
+  if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
 
   const pct = scores.total > 0 ? Math.round((scores.correct / scores.total) * 100) : 0
   const meaning = round.card.translations[nativeLang] ?? round.card.word
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden lg:h-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:h-auto">
       <section className="flex flex-1 flex-col p-2 sm:p-3 lg:p-4" style={{ background: 'var(--warm-gradient)' }}>
         <div className="flex h-full flex-col gap-2">
           {showStats ? (
-            <WordStatsPanel
-              words={words}
-              wordStats={wordStats}
-              targetLang={targetLang}
-              nativeLang={nativeLang}
-              onPracticeWord={focusCard}
-              level={level}
-              levelLabel={levelLabel}
-            />
+            <WordStatsPanel words={words} wordStats={wordStats} targetLang={targetLang} nativeLang={nativeLang}
+              onPracticeWord={chooseCard} level={level} levelLabel={levelLabel} />
           ) : (
-            <>
-              <div className="flex flex-1 items-center justify-center overflow-hidden">
-                <div
-                  className={`relative flex w-full max-w-[26rem] flex-col items-center justify-center gap-2 rounded-[1.25rem] border border-[var(--line-strong)] px-3 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-5 sm:py-8 ${
-                    inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''
-                  }`}
-                  style={{
-                    background: 'var(--card-gradient)',
-                    transform: inputMode === 'keyboard' ? `translateX(${dragX}px) rotate(${dragX * 0.08}deg)` : 'none',
-                    transition: transitioning ? 'transform 0.35s ease-out, opacity 0.35s ease-out' : 'none',
-                    opacity: transitioning ? 0 : 1,
-                  }}
-                  onPointerDown={inputMode === 'keyboard' ? onPointerDown : undefined}
-                  onPointerMove={inputMode === 'keyboard' ? onPointerMove : undefined}
-                  onPointerUp={inputMode === 'keyboard' ? onPointerUp : undefined}
-                  onClick={inputMode === 'speak' || audioEnabled ? () => { void speech.speak(round.displayText, targetLang) } : undefined}
-                >
-                  {inputMode === 'keyboard' && Math.abs(dragX) > 30 && !transitioning && (
-                    <div
-                      className="absolute top-4 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--paper)] sm:top-5"
-                      style={{
-                        left: dragX < 0 ? 18 : 'auto',
-                        right: dragX > 0 ? 18 : 'auto',
-                        background: dragX < 0
-                          ? (round.correctSide === 'left' ? 'var(--success)' : 'var(--error)')
-                          : (round.correctSide === 'right' ? 'var(--success)' : 'var(--error)'),
-                      }}
-                    >
-                      {dragX < 0 ? round.leftOption : round.rightOption}
-                    </div>
-                  )}
-
-                  <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(4.5) }}>{round.card.emoji}</div>
-                  <div className="card-text-answer text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
-                  <div className="card-text-prompt display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>
-                    {round.maskedText}
-                  </div>
-                  {inputMode === 'keyboard' ? (
-                    <div className="mt-1 grid w-full grid-cols-2 gap-2">
-                      <button
-                        className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
-                        onClick={() => handleAnswer('left')}
-                        disabled={transitioning}
-                      >
-                        <div className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</div>
-                      </button>
-                      <button
-                        className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
-                        onClick={() => handleAnswer('right')}
-                        disabled={transitioning}
-                      >
-                        <div className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</div>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="text-sm text-[var(--muted)]">
-                      {t(uiLang, 'sayMissingLetterHelp')}
-                    </div>
-                  )}
-                  {result && lastFeedback && (
-                    <div className="mt-1 w-full rounded-[1rem] border border-[var(--line)] bg-[var(--glass)] px-3 py-2">
-                      <div className="card-text-feedback text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
-                        {lastFeedback.maskedWord} → {lastFeedback.correctWord}
-                      </div>
-                      {voiceAttempt && result === 'wrong' && (
-                        <div className="mt-1 text-xs text-[var(--muted)]">
-                          {t(uiLang, 'answer')}: <span className="card-text-feedback text-[var(--error)]" style={cardTextStyle('feedback', 0.75)}>{voiceAttempt}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+            <div className="flex flex-1 items-center justify-center py-2">
+              <div
+                ref={cardRef}
+                tabIndex={inputMode === 'speak' ? -1 : undefined}
+                aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
+                data-result={result ?? undefined}
+                className={`relative flex w-full max-w-[26rem] flex-col items-center justify-center gap-2 rounded-[1.25rem] border px-3 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-5 sm:py-8 ${
+                  result === 'correct' ? 'border-[var(--success)] bg-[var(--mint-soft)]'
+                    : result === 'wrong' ? 'border-[var(--error)] bg-[var(--error)]/10 ring-2 ring-[var(--error)] ring-inset'
+                      : 'border-[var(--line-strong)]'
+                } ${inputMode === 'keyboard' && !result ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                style={{
+                  background: result ? undefined : 'var(--card-gradient)',
+                  transform: inputMode === 'keyboard' ? `translateX(${swipe.dragX}px) rotate(${swipe.dragX * 0.08}deg)` : 'none',
+                  transition: transitioning && result === 'correct' ? 'transform 0.35s ease-out, opacity 0.35s ease-out'
+                    : result === 'wrong' && inputMode === 'keyboard' ? 'transform 0.19s cubic-bezier(0.28, 1.5, 0.55, 1)' : 'none',
+                  opacity: transitioning && result === 'correct' && inputMode === 'keyboard' ? 0 : 1,
+                }}
+                onPointerDown={inputMode === 'keyboard' ? swipe.handlers.onPointerDown : undefined}
+                onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
+                onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
+              >
+                <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(4.5) }}>{round.card.emoji}</div>
+                <div className="card-text-answer text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
+                <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                  <div className="card-text-prompt display-font min-w-0 max-w-full break-words leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>{round.maskedText}</div>
+                  {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
                 </div>
+                {inputMode === 'keyboard' ? (
+                  <div className="mt-1 grid w-full grid-cols-2 gap-2">
+                    <button type="button" className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
+                      onClick={() => handleAnswer('left')} disabled={!!result || transitioning}>
+                      <span className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</span>
+                    </button>
+                    <button type="button" className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
+                      onClick={() => handleAnswer('right')} disabled={!!result || transitioning}>
+                      <span className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</span>
+                    </button>
+                  </div>
+                ) : (
+                  <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
+                    isSpeaking={isSpeaking} disabled={!!result || transitioning} listeningLabel={t(uiLang, 'sayFullWordOrLetter')} />
+                )}
+                {result && (
+                  <div className="card-text-feedback mt-1 break-words font-semibold" style={cardTextStyle('feedback', 0.875)}>
+                    {round.maskedText} → {round.displayText}
+                  </div>
+                )}
               </div>
-
-              {inputMode === 'speak' && (
-                <div className="space-y-2">
-                  <div className="rounded-[0.9rem] border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-xs text-[var(--muted)]">
-                    {sp.isListening
-                      ? `Listening: ${sp.transcript || 'speak now...'}`
-                      : {
-                          prompting: t(uiLang, 'playingWordPrompt'),
-                          'listening-answer': t(uiLang, 'sayFullWordOrLetter'),
-                          blocked: 'Microphone permission is blocked in this browser.',
-                          unsupported: 'Speech recognition is not supported in this browser.',
-                          idle: t(uiLang, 'preparingWordPrompt'),
-                        }[speakStatus]}
-                  </div>
-                  <button
-                    className="w-full rounded-[1.1rem] border border-[var(--line)] bg-[var(--glass)] px-4 py-3 text-sm font-semibold text-[var(--ink)]"
-                    onClick={() => focusCard(round.card)}
-                  >
-                    {t(uiLang, 'restartSpelling')}
-                  </button>
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
       </section>
-
       {!showStats && (
         <div className="hidden border-t border-[var(--line)] bg-[var(--glass)] px-4 py-2 lg:flex lg:items-center lg:gap-6">
-          <span className="text-xs font-semibold text-[var(--muted)]">
-            Accuracy: <span className="text-[var(--ink)]">{pct}%</span> ({scores.correct}/{scores.total})
-          </span>
-          <span className="text-xs font-semibold text-[var(--muted)]">
-            Streak: <span className="text-[var(--ink)]">{scores.streak}</span>
-          </span>
-          <span className="text-xs font-semibold text-[var(--muted)]">
-            Best: <span className="text-[var(--ink)]">{scores.bestStreak}</span>
-          </span>
+          <span className="text-xs font-semibold text-[var(--muted)]">Accuracy: <span className="text-[var(--ink)]">{pct}%</span> ({scores.correct}/{scores.total})</span>
+          <span className="text-xs font-semibold text-[var(--muted)]">Streak: <span className="text-[var(--ink)]">{scores.streak}</span></span>
+          <span className="text-xs font-semibold text-[var(--muted)]">Best: <span className="text-[var(--ink)]">{scores.bestStreak}</span></span>
         </div>
       )}
     </div>

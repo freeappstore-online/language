@@ -20,8 +20,10 @@ interface UseVoiceCycleOptions {
   active: boolean // true when speak mode is on and not showing stats
   transitioning: boolean
   expectedTarget?: string
+  promptText?: string
+  feedbackEnabled?: boolean
   fastMatch?: boolean
-  onAnswer: (correct: boolean) => void
+  onAnswer: (correct: boolean, text: string) => void
 }
 
 export function useVoiceCycle({
@@ -35,6 +37,8 @@ export function useVoiceCycle({
   active,
   transitioning,
   expectedTarget,
+  promptText,
+  feedbackEnabled = true,
   fastMatch = false,
   onAnswer,
 }: UseVoiceCycleOptions) {
@@ -158,18 +162,18 @@ export function useVoiceCycle({
       }
     }
 
-    const grade = (correct: boolean) => {
-      if (audioEnabled) playSpeechFeedback(correct)
-      submitAnswer(correct)
+    const grade = (correct: boolean, text: string) => {
+      if (audioEnabled && feedbackEnabled) playSpeechFeedback(correct)
+      submitAnswer(correct, text)
     }
 
     const startAnswerListening = () => {
-      listen(nativeLang, 'listening-answer', text => grade(isSpeechMatch(answerText, text)), startAnswerListening)
+      listen(nativeLang, 'listening-answer', text => grade(isSpeechMatch(answerText, text), text), startAnswerListening)
     }
 
     const startRepeatListening = () => {
       listen(targetLang, 'listening-repeat', heardTarget => {
-        grade(isSpeechMatch(expectedTarget ?? displayText, heardTarget))
+        grade(isSpeechMatch(expectedTarget ?? displayText, heardTarget), heardTarget)
       }, startRepeatListening)
     }
 
@@ -177,7 +181,7 @@ export function useVoiceCycle({
       setTranscript(null)
       if (audioEnabled) {
         setStatus('prompting')
-        await speech.speak(displayText, targetLang, speechRate)
+        await speech.speak(promptText ?? displayText, targetLang, speechRate)
         if (cancelled) return
       }
       if (exercise === 'meaning') startAnswerListening()
@@ -193,7 +197,7 @@ export function useVoiceCycle({
       speech.cancelListening()
       speech.stopSpeaking()
     }
-  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
+  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, feedbackEnabled, micMode, nativeLang, promptText, restart, round, speechRate, targetLang, transitioning])
 
   return {
     status: active && !transitioning ? status : 'idle',

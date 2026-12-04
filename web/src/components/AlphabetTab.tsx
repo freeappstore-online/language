@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Mic, MicOff, RotateCw, Volume2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCw, Volume2 } from 'lucide-react'
 import { getAlphabet } from '../data/alphabet.ts'
 import { getSyllables } from '../data/syllables.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -8,13 +8,14 @@ import { t } from '../services/i18n.ts'
 import { speech } from '../services/speech.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { SpeechControls } from './practice/SpeechControls.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCardRound } from '../types.ts'
 
 const control = 'relative grid size-11 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--glass)] text-[var(--ink)] hover:bg-[var(--glass-hover)]'
 
-export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400 }: {
+export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400, wrongDelay = 600 }: {
   targetLang: string
   uiLang: string
   audioEnabled: boolean
@@ -23,6 +24,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
   micMode?: FlashcardMicMode
   deckType?: 'alphabet' | 'syllables'
   correctDelay?: number
+  wrongDelay?: number
 }) {
   const deck = deckType === 'syllables' ? getSyllables(targetLang) : getAlphabet(targetLang)
   const [index, setIndex] = useState(0)
@@ -66,14 +68,9 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
       advanceTimer.current = window.setTimeout(() => {
         if (correct) move(1)
         else setResult(null)
-      }, correct ? correctDelay : 600)
+      }, correct ? correctDelay : wrongDelay)
     },
   })
-  const micReady = voice.status === 'ready-repeat'
-  const micLive = voice.status === 'listening-repeat'
-  const micRetry = voice.status === 'blocked' || voice.status === 'failed'
-  const micUnavailable = micRetry || voice.status === 'unsupported'
-  const holdToSpeak = micMode === 'hold' && result === null
 
   return (
     <section
@@ -111,61 +108,13 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
           <button type="button" className={control} onClick={() => move(-1)} aria-label={t(uiLang, 'previousCard')}>
             <ChevronLeft className="size-5" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            className={`${control} data-[playing=true]:border-[var(--sky)] data-[playing=true]:bg-[var(--sky-soft)] data-[playing=true]:text-[var(--sky-deep)]`}
-            data-playing={isSpeaking}
-            disabled={result !== null}
-            onClick={() => {
-              if (inputMode === 'speak') voice.replay()
-              else void speech.speak(card.pronunciation, targetLang, rate)
-            }}
-            aria-label={t(uiLang, 'speaker')}
-          >
-            {isSpeaking && <span className="pulse-ring pointer-events-none absolute inset-0 rounded-full border border-current motion-reduce:hidden" aria-hidden="true" />}
-            <Volume2 className="size-5" aria-hidden="true" />
-          </button>
-          {inputMode === 'speak' && (
-            <button
-              type="button"
-              className={`${control} data-[ready=true]:border-[var(--mint)] data-[ready=true]:text-[var(--mint-deep)] data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
-              data-ready={micReady}
-              data-live={micLive}
-              data-unavailable={micUnavailable}
-              data-language={targetLang}
-              aria-label={t(uiLang, micRetry ? 'restartCard' : 'holdToSpeak')}
-              aria-hidden={!micRetry && !holdToSpeak}
-              disabled={!micRetry && !holdToSpeak}
-              onPointerDown={event => {
-                if (!micReady || event.button !== 0 || !event.isPrimary) return
-                event.currentTarget.setPointerCapture?.(event.pointerId)
-                voice.pressMic()
-              }}
-              onPointerUp={voice.releaseMic}
-              onPointerCancel={voice.releaseMic}
-              onLostPointerCapture={voice.releaseMic}
-              onBlur={voice.releaseMic}
-              onKeyDown={event => {
-                if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
-                event.preventDefault()
-                if (!event.repeat) voice.pressMic()
-              }}
-              onKeyUp={event => {
-                if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
-                event.preventDefault()
-                voice.releaseMic()
-              }}
-              onClick={event => {
-                if (micRetry) voice.replay()
-                else if (holdToSpeak && event.detail === 0) {
-                  if (micReady) voice.pressMic()
-                  else voice.releaseMic()
-                }
-              }}
-            >
-              {micLive && <span className="pulse-ring pointer-events-none absolute inset-0 rounded-full border border-current motion-reduce:hidden" aria-hidden="true" />}
-              {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-              <span className="absolute -bottom-2 rounded bg-[var(--paper)] px-1 text-[0.55rem] font-bold uppercase leading-tight text-[var(--ink)]">{targetLang}</span>
+          {inputMode === 'speak' ? (
+            <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
+              isSpeaking={isSpeaking} disabled={result !== null} />
+          ) : audioEnabled && (
+            <button type="button" className={`${control} data-[playing=true]:border-[var(--sky)] data-[playing=true]:text-[var(--sky-deep)]`}
+              data-playing={isSpeaking} onClick={() => { void speech.speak(card.pronunciation, targetLang, rate) }} aria-label={t(uiLang, 'speaker')}>
+              <Volume2 className="size-5" aria-hidden="true" />
             </button>
           )}
           <button type="button" className={control} onClick={() => move(1)} aria-label={t(uiLang, 'nextCard')}>

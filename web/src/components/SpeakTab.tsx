@@ -4,16 +4,20 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { ArrowRight, Mic, Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
+import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { SpeechControls } from './practice/SpeechControls.tsx'
+import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
+import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { reportSentenceScore } from '../services/cloud.ts'
 import { t } from '../services/i18n.ts'
 import { filterSentencesByLength, loadPracticeDeck, type SentenceLengthFilter } from '../services/practiceContent.ts'
 import { SENTENCE_PASS_SCORE, loadSentenceStats, recordSentenceAttempt, type SentenceStatsMap } from '../services/sentenceStats.ts'
-import type { PracticeInputMode } from '../services/settings.ts'
+import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import { getTranslit } from '../services/translit.ts'
 import { tokensMatch } from '../services/numberWords.ts'
 import { isSpeechMatch, normalizeSpeech } from '../services/flashcardsVoice.ts'
-import type { Sentence } from '../types.ts'
+import type { FlashCardRound, Sentence } from '../types.ts'
 
 function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
   const filtered = exclude ? pool.filter(s => s.id !== exclude.id) : pool
@@ -35,7 +39,6 @@ function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude
 // --- Scoring ---
 interface WordResult { expected: string; got: string; ok: boolean }
 interface AttemptResult { score: number; words: WordResult[]; raw: string }
-type SpeakStatus = 'idle' | 'prompting' | 'listening' | 'blocked' | 'unsupported'
 
 function scoreAttempt(expected: string, attempt: string): AttemptResult {
   const expectedWords = normalizeSpeech(expected).split(' ').filter(Boolean)
@@ -63,7 +66,13 @@ export function SentencesTab({
   showStats: showStatsExternal,
   onShowStatsChange,
   onLengthFilterChange,
+  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100,
 }: {
+  audioEnabled?: boolean
+  micMode?: FlashcardMicMode
+  speechRate?: number
+  correctDelay?: number
+  wrongDelay?: number
   nativeLang: string
   targetLang: string
   level: number
@@ -81,15 +90,14 @@ export function SentencesTab({
   const [attempt, setAttempt] = useState<AttemptResult | null>(null)
   const [sentenceStats, setSentenceStats] = useState<SentenceStatsMap>(loadSentenceStats)
   const showStats = showStatsExternal
-  const [listenOnly] = useState(false)
   const [dragX, setDragX] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
-  const [, setSpeakStatus] = useState<SpeakStatus>('idle')
   const startXRef = useRef(0)
   const dragging = useRef(false)
   const advanceTimer = useRef<number>(0)
-  const speakTimer = useRef<number>(0)
   const sentenceStatsRef = useRef(sentenceStats)
+  const manualCaptureEpoch = useRef(0)
+  const cardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     sentenceStatsRef.current = sentenceStats
@@ -120,84 +128,92 @@ export function SentencesTab({
       setAllSentences(s)
       setSentence(nextPool.length > 0 ? pickWeightedSentence(nextPool, sentenceStatsRef.current) : null)
       setAttempt(null)
-      setSpeakStatus('idle')
     })
     return () => { cancelled = true }
   }, [lengthFilter, level, onLengthFilterChange])
 
   const targetText = sentence?.text[targetLang] ?? sentence?.text.en ?? ''
   const nativeText = sentence?.text[nativeLang] ?? sentence?.text.en ?? ''
-  const promptVisible = !listenOnly || attempt !== null
 
   const playAudio = useCallback(() => {
-    if (!targetText) return
-    void speech.speak(targetText, targetLang)
-  }, [targetText, targetLang])
+    if (!targetText || !audioEnabled) return
+    manualCaptureEpoch.current++
+    speech.cancelListening()
+    void speech.speak(targetText, targetLang, speechRate)
+  }, [audioEnabled, speechRate, targetText, targetLang])
 
-  useCardAudio(targetText, targetLang, inputMode === 'keyboard' && !showStats, transitioning, {
-    promptId: sentence?.id,
+  useCardAudio(targetText, targetLang, audioEnabled && inputMode === 'keyboard' && !showStats, transitioning, {
+    promptId: sentence?.id, rate: speechRate,
   })
 
   const selectNextSentence = useCallback((exclude?: Sentence, statsOverride = sentenceStatsRef.current) => {
     if (sentences.length === 0) return
+    manualCaptureEpoch.current++
+    speech.cancelListening()
     setSentence(pickWeightedSentence(sentences, statsOverride, exclude))
     setAttempt(null)
     setDragX(0)
     setTransitioning(false)
-    setSpeakStatus('idle')
   }, [sentences])
 
   const commitAttempt = useCallback((currentSentence: Sentence, result: AttemptResult, autoAdvance: boolean) => {
-    let nextSentenceStats = sentenceStatsRef.current
+    const nextSentenceStats = recordSentenceAttempt(sentenceStatsRef.current, currentSentence.id, result.score)
+    sentenceStatsRef.current = nextSentenceStats
     setAttempt(result)
-    setSentenceStats(prev => {
-      nextSentenceStats = recordSentenceAttempt(prev, currentSentence.id, result.score)
-      return nextSentenceStats
-    })
+    setSentenceStats(nextSentenceStats)
     void reportSentenceScore(currentSentence.id, result.score)
 
     if (autoAdvance) {
       window.clearTimeout(advanceTimer.current)
       advanceTimer.current = window.setTimeout(() => {
         selectNextSentence(currentSentence, nextSentenceStats)
-      }, result.score >= SENTENCE_PASS_SCORE ? 900 : 1300)
+      }, result.score >= SENTENCE_PASS_SCORE ? correctDelay : wrongDelay)
     }
-  }, [selectNextSentence])
+  }, [correctDelay, selectNextSentence, wrongDelay])
 
   const startRecording = useCallback(() => {
-    if (inputMode !== 'keyboard') return
+    if (inputMode !== 'keyboard' || transitioning || showStats || !sentence) return
+    const epoch = ++manualCaptureEpoch.current
+    speech.stopSpeaking()
     setAttempt(null)
+    let settled = false
     speech.startListening(targetLang, (transcript) => {
+      if (settled || epoch !== manualCaptureEpoch.current) return
+      settled = true
+      speech.cancelListening()
       const result = scoreAttempt(targetText, transcript)
       if (sentence) {
         commitAttempt(sentence, result, false)
       }
     })
-  }, [commitAttempt, inputMode, targetLang, targetText, sentence])
+  }, [commitAttempt, inputMode, targetLang, targetText, sentence, showStats, transitioning])
 
   const stopRecording = useCallback(() => { speech.stopListening() }, [])
 
   const focusSentence = useCallback((nextSentence: Sentence) => {
-    speech.stopListening()
+    manualCaptureEpoch.current++
+    speech.cancelListening()
     speech.stopSpeaking()
     window.clearTimeout(advanceTimer.current)
     setAttempt(null)
     setDragX(0)
     setTransitioning(false)
     setSentence(nextSentence)
-    setSpeakStatus('idle')
     onShowStatsChange(false)
   }, [onShowStatsChange])
 
   const goNext = useCallback(() => {
-    if (transitioning || sentences.length === 0) return
+    if (transitioning || sentences.length === 0 || (inputMode === 'speak' && attempt)) return
+    manualCaptureEpoch.current++
+    speech.cancelListening()
+    speech.stopSpeaking()
     setTransitioning(true)
     setDragX(300)
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
       selectNextSentence(sentence ?? undefined)
     }, 300)
-  }, [selectNextSentence, sentence, sentences.length, transitioning])
+  }, [attempt, inputMode, selectNextSentence, sentence, sentences.length, transitioning])
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (transitioning || inputMode !== 'keyboard') return
@@ -214,74 +230,62 @@ export function SentencesTab({
   }, [dragX, goNext])
 
   useEffect(() => {
-    if (inputMode !== 'keyboard') return
+    if (showStats) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.repeat || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable]')) return
+      if (inputMode === 'speak') {
+        if ((e.key !== ' ' && e.key !== 'Enter') || target?.closest('button, a, [role="button"], [role="dialog"]')) return
+        e.preventDefault()
+        goNext()
+        return
+      }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Enter') { e.preventDefault(); goNext() }
       if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); startRecording() }
     }
-    const onKeyUp = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); stopRecording() } }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (inputMode === 'keyboard' && (e.key === ' ' || e.key === 'ArrowDown')) { e.preventDefault(); stopRecording() }
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
-  }, [goNext, inputMode, startRecording, stopRecording])
+  }, [goNext, inputMode, showStats, startRecording, stopRecording])
+
+  const voiceRound = useMemo<FlashCardRound | null>(() => sentence ? {
+    card: { word: sentence.id, emoji: sentence.emoji, translations: { [targetLang]: targetText } },
+    correctSide: 'left', leftOption: targetText, rightOption: '',
+  } : null, [sentence, targetLang, targetText])
+
+  const voice = useVoiceCycle({
+    round: voiceRound, targetLang, nativeLang, audioEnabled, micMode, speechRate,
+    exercise: 'pronunciation', expectedTarget: targetText, promptText: targetText,
+    fastMatch: true, feedbackEnabled: false,
+    active: inputMode === 'speak' && !showStats && !attempt, transitioning,
+    onAnswer: (_correct, text) => {
+      if (!sentence) return
+      const scored = scoreAttempt(targetText, text)
+      if (audioEnabled) playSpeechFeedback(scored.score >= SENTENCE_PASS_SCORE)
+      commitAttempt(sentence, scored, true)
+    },
+  })
+
+  const replay = () => {
+    if (inputMode === 'speak') {
+      voice.replay()
+      cardRef.current?.focus({ preventScroll: true })
+    } else playAudio()
+  }
 
   useEffect(() => {
-    if (inputMode !== 'speak' || showStats || !sentence || transitioning) return
-
-    let cancelled = false
-    const expected = sentence.text[targetLang] ?? sentence.text.en ?? ''
-
-    const startAutoListening = () => {
-      if (cancelled) return
-      setSpeakStatus('listening')
-      setAttempt(null)
-      speech.startListening(targetLang, (transcript) => {
-        if (cancelled) return
-        const result = scoreAttempt(expected, transcript)
-        commitAttempt(sentence, result, true)
-      }, {
-        onError: (error) => {
-          if (cancelled) return
-          if (error === 'not-allowed' || error === 'service-not-allowed') {
-            setSpeakStatus('blocked')
-            return
-          }
-          if (error === 'Speech recognition not supported') {
-            setSpeakStatus('unsupported')
-            return
-          }
-          if (error === 'no-speech') {
-            speakTimer.current = window.setTimeout(startAutoListening, 220)
-          }
-        },
-      })
-    }
-
-    const runAutoPrompt = async () => {
-      setSpeakStatus('prompting')
-      await speech.speak(expected, targetLang)
-      if (cancelled) return
-      startAutoListening()
-    }
-
-    void runAutoPrompt()
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(speakTimer.current)
-      speech.stopListening()
-      speech.stopSpeaking()
-    }
-  }, [commitAttempt, inputMode, sentence, showStats, targetLang, transitioning])
+    if (inputMode === 'speak' && sentence && !showStats) cardRef.current?.focus({ preventScroll: true })
+  }, [inputMode, sentence, showStats])
 
   useEffect(() => () => {
+    manualCaptureEpoch.current++
     window.clearTimeout(advanceTimer.current)
-    window.clearTimeout(speakTimer.current)
     speech.stopSpeaking()
-    speech.stopListening()
+    speech.cancelListening()
   }, [])
 
   if (!sentence) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
@@ -304,42 +308,43 @@ export function SentencesTab({
         <>
           {/* Card */}
           <div className="flex flex-1 items-center justify-center overflow-hidden">
-            <div
-              className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] px-4 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
+              aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
+              data-result={attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'correct' : 'wrong' : undefined}
+              className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] px-4 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
               style={{
-                background: 'var(--card-gradient)',
+                background: attempt ? undefined : 'var(--card-gradient)',
                 transform: inputMode === 'keyboard' ? `translateX(${dragX}px) rotate(${dragX * 0.05}deg)` : 'none',
                 transition: transitioning ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : 'none',
-                opacity: transitioning ? 0 : 1,
+                opacity: transitioning && inputMode === 'keyboard' ? 0 : 1,
               }}
               onPointerDown={inputMode === 'keyboard' ? onPointerDown : undefined}
               onPointerMove={inputMode === 'keyboard' ? onPointerMove : undefined}
               onPointerUp={inputMode === 'keyboard' ? onPointerUp : undefined}
-              onClick={inputMode === 'speak' ? playAudio : undefined}
+              onClick={inputMode === 'speak' ? replay : undefined}
             >
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{sentence.emoji}</div>
-              {promptVisible ? (
-                <>
-                  <button className="card-text-prompt display-font leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={playAudio}>{targetText}</button>
-                  {getTranslit(targetText, targetLang) && (
-                    <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>
-                  )}
-                </>
-              ) : (
-                <div className="space-y-2">
-                  <div className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
-                    {t(uiLang, 'listenFirst')}
-                  </div>
-                  <div className="text-sm text-[var(--muted)]">{t(uiLang, 'hiddenUntilAnswer')}</div>
-                </div>
+              <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                <button type="button" className="card-text-prompt display-font min-w-0 break-words leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={event => { event.stopPropagation(); replay() }}>{targetText}</button>
+                {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
+              </div>
+              {getTranslit(targetText, targetLang) && (
+                <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>
               )}
               <div className="card-text-answer text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
 
               {/* Live transcription */}
-              {sp.isListening && sp.transcript && (
+              {inputMode === 'keyboard' && sp.isListening && sp.transcript && (
                 <div className="card-text-feedback italic text-[var(--sky)]" style={cardTextStyle('feedback', 0.875)}>
                   {sp.transcript}
                 </div>
+              )}
+
+              {inputMode === 'speak' && (
+                <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
+                  isSpeaking={sp.isSpeaking} disabled={!!attempt || transitioning}
+                  onReplay={() => cardRef.current?.focus({ preventScroll: true })}
+                  promptLabel={t(uiLang, 'hearSentence')} listeningLabel={t(uiLang, 'sayItBack')} />
               )}
 
               {/* Scored result */}
@@ -366,16 +371,17 @@ export function SentencesTab({
           {/* Controls */}
           {inputMode === 'keyboard' ? (
             <div className="flex items-center justify-center gap-3 py-1">
-              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={playAudio} disabled={sp.isSpeaking}>
+              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={playAudio} disabled={sp.isSpeaking || !audioEnabled} aria-label={t(uiLang, 'speaker')}>
                 <Volume2 className="h-5 w-5" strokeWidth={2} />
               </button>
               <button
                 className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${sp.isListening ? 'border-[var(--error)] bg-[var(--error)] text-white pulse-ring' : 'border-[var(--accent)] bg-[var(--accent)] text-white'}`}
-                onPointerDown={startRecording} onPointerUp={stopRecording} onPointerLeave={stopRecording}
+                aria-label={t(uiLang, 'holdToSpeak')}
+                onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); startRecording() }} onPointerUp={stopRecording} onPointerCancel={stopRecording} onLostPointerCapture={stopRecording} onBlur={stopRecording}
               >
                 <Mic className="h-6 w-6" strokeWidth={2.2} />
               </button>
-              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={goNext}>
+              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={goNext} aria-label={t(uiLang, 'nextCard')}>
                 <ArrowRight className="h-5 w-5" strokeWidth={2} />
               </button>
             </div>

@@ -40,7 +40,7 @@ export function loadClozeStats(): ClozeStatsMap {
 }
 
 function saveClozeStats(stats: ClozeStatsMap) {
-  localStorage.setItem(STATS_KEY, JSON.stringify(stats))
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)) } catch { /* Keep practice running when storage is unavailable. */ }
 }
 
 export function recordClozeAttempt(stats: ClozeStatsMap, id: string, score: number): ClozeStatsMap {

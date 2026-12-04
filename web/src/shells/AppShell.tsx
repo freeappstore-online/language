@@ -116,7 +116,7 @@ export function AppShell({ state }: { state: AppState }) {
           </div>
         )}
 
-        {isWordPracticeMode && (
+        {isPracticeMode && (
           <button
             type="button"
             className={`${iconControl} ${settings.flashcardAudio ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}
