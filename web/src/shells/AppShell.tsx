@@ -38,7 +38,7 @@ export function AppShell({ state }: { state: AppState }) {
 
       {/* Header */}
       <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--dock)] p-2 sm:px-4">
-        <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+        <div className="hidden min-w-0 gap-2 sm:flex sm:flex-wrap">
           <div className="min-w-0 [&>div>button]:w-full sm:[&>div>button]:w-auto">
             <LanguagePicker compact label={tt('learnLanguage')} help={tt('learnLanguageHelp')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
           </div>

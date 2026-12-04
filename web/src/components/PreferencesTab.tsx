@@ -21,33 +21,30 @@ export function PreferencesTab({
     <div className="space-y-4">
       <section className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--glass-strong)] p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="space-y-5">
-          {/* Interface language — first so non-English speakers can find it immediately */}
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <InterfaceLanguagePicker value={settings.interfaceLang} onChange={(interfaceLang) => update({ interfaceLang })} />
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)]"
-                aria-label={tt('closePreferences')} onClick={onClose}><X className="size-5" /></button>
-            </div>
-          </div>
-
-          <div>
             <h1 className="display-font text-3xl leading-none text-[var(--ink)]">{tt('preferences')}</h1>
+            <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)]"
+              aria-label={tt('closePreferences')} onClick={onClose}><X className="size-5" /></button>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2">
+              <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <LanguagePicker label={tt('learnLanguage')} help={tt('learnLanguageHelp')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
+                  <LanguagePicker label={tt('answerLanguage')} help={tt('answerLanguageHelp')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
+                </div>
+                <div className="mt-3">
+                  <InterfaceLanguagePicker value={settings.interfaceLang} onChange={(interfaceLang) => update({ interfaceLang })} />
+                </div>
+              </SettingsPanel>
+            </div>
             <div className="lg:col-span-2">
               <SettingsPanel title={tt('cardAppearance')} description={tt('cardAppearanceDesc')}>
                 <CardAppearanceControls value={settings.cardAppearance} uiLang={settings.interfaceLang}
                   onChange={cardAppearance => update({ cardAppearance })} />
               </SettingsPanel>
             </div>
-            <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
-              <div className="grid gap-3">
-                <LanguagePicker label={tt('answerLanguage')} help={tt('answerLanguageHelp')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
-                <LanguagePicker label={tt('learnLanguage')} help={tt('learnLanguageHelp')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
-              </div>
-            </SettingsPanel>
-
             <SettingsPanel title={tt('theme')} description={tt('themeDesc')}>
               <ChoiceGrid<ThemePreference>
                 value={settings.theme}

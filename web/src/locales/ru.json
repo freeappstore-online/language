@@ -119,7 +119,7 @@
   "loading": "Загрузка...",
   "interfaceLanguage": "Язык интерфейса",
   "languageDefaults": "Языки",
-  "languageDefaultsDesc": "Выбери пару языков для практики.",
+  "languageDefaultsDesc": "Выбери язык изучения, ответа и интерфейса.",
   "nativeLanguage": "Родной язык",
   "targetLanguage": "Целевой язык",
   "theme": "Тема",
