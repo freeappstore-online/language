@@ -197,7 +197,7 @@ export function FlashcardsTab({
                     transform: inputMode === 'keyboard' ? `translateX(${swipe.dragX}px) rotate(${swipe.dragX * 0.08}deg)` : 'none',
                     transition: transitioning ? 'transform 0.35s ease-out, opacity 0.35s ease-out'
                       : result === 'wrong' && inputMode === 'keyboard' ? 'transform 0.19s cubic-bezier(0.28, 1.5, 0.55, 1)' : 'none',
-                    opacity: transitioning ? 0 : 1,
+                    opacity: transitioning && inputMode === 'keyboard' ? 0 : 1,
                   }}
                   onPointerDown={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerDown : undefined}
                   onPointerMove={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerMove : undefined}

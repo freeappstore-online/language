@@ -172,6 +172,11 @@ it.each([
     }
     expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(correct)
     expect(container.querySelector('[data-result]')).toHaveAttribute('data-result', correct ? 'correct' : 'wrong')
+    if (correct) {
+      expect(container.querySelector('[data-result="correct"]')).toHaveStyle({ opacity: '1' })
+      await waitFor(() => expect(container.querySelector('.card-text-prompt')!.textContent).not.toBe(heard))
+      expect(container.querySelector('[data-result]')).toBeNull()
+    }
     unmount()
   } finally {
     vi.unstubAllGlobals()
