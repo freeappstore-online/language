@@ -4,9 +4,9 @@
 
 | | Free App | Pro App |
 |---|---|---|
-| Domain | freelanguageapp.online | prolanguageapp.online |
-| Repo | languagua-app/freelanguageapp → freeapps-online/freelang | languagua-app/prolanguageapp |
-| Hosting | Cloudflare Pages | Cloudflare Pages |
+| Domain | language.freeappstore.online | prolanguageapp.online |
+| Repo | freeappstore-online/language | languagua-app/prolanguageapp |
+| Hosting | Cloudflare R2 via Free App Store | Cloudflare Pages |
 | Backend | Cloudflare Workers + D1 | Cloudflare Workers + D1 (planned) |
 | Auth | Anonymous (device ID) | Google Sign-In (Firebase, migrating to CF) |
 | Cost | Free tier only | Free tier + paid features |

@@ -39,7 +39,7 @@ export function DesktopShell({ state }: { state: AppState }) {
           <aside className="flex flex-col gap-5 overflow-y-auto rounded-[2rem] border border-[var(--line)] bg-[var(--glass-strong)] p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--glass)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.22em] text-[var(--accent-deep)]">
               <img src="/logo.svg" alt="" className="h-4 w-4 rounded-[0.35rem]" />
-              FreeLanguageApp.online
+              Free Language App
             </div>
 
             <div className="grid gap-3">

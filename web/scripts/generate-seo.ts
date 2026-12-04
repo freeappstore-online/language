@@ -114,7 +114,7 @@ function renderLayout({
     <meta property="og:title" content="${escapeHtml(title)}" />
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${canonical}" />
-    <meta property="og:site_name" content="FreeLanguageApp.online" />
+    <meta property="og:site_name" content="Free Language App" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
@@ -224,7 +224,7 @@ function renderLayout({
   <body>
     <div class="shell">
       <nav class="nav">
-        <a class="brand" href="/">FreeLanguageApp.online</a>
+        <a class="brand" href="/">Free Language App</a>
         <div class="nav-links">
           <a href="/learn/">Learn Hub</a>
           <a href="/cards">Flashcards</a>
@@ -243,7 +243,7 @@ function renderLayout({
       </header>
       ${body}
       <footer>
-        <p>These lesson pages are generated from the same vocabulary and sentence datasets used inside FreeLanguageApp.online.</p>
+        <p>These lesson pages are generated from the same vocabulary and sentence datasets used inside Free Language App.</p>
       </footer>
     </div>
   </body>
@@ -330,7 +330,7 @@ async function generate() {
   const learnHubPath = '/learn/'
   urls.push(pageUrl(learnHubPath))
   await writeGeneratedFile(path.join(learnDir, 'index.html'), renderLayout({
-    title: 'Free Language Lessons by Level and Topic | FreeLanguageApp.online',
+    title: 'Free Language Lessons by Level and Topic | Free Language App',
     description: `Browse static lesson pages built from our flashcard and phrase datasets. Study ${targetLanguages.length} target languages with vocabulary levels, example sentences, and word guides.`,
     pathname: learnHubPath,
     heading: 'Free language lesson pages built from real app data',
@@ -355,7 +355,7 @@ async function generate() {
       '@type': 'CollectionPage',
       name: 'Free language lessons by level and topic',
       url: pageUrl(learnHubPath),
-      description: 'Static lesson pages built from the FreeLanguageApp.online dataset.',
+      description: 'Static lesson pages built from the Free Language App dataset.',
     },
   }))
 
@@ -369,7 +369,7 @@ async function generate() {
 
     const featuredWords = langWords.slice(0, 8)
     await writeGeneratedFile(asDir(slugify(language.name), 'index.html'), renderLayout({
-      title: `Learn ${language.name} Vocabulary, Sentences, and Levels | FreeLanguageApp.online`,
+      title: `Learn ${language.name} Vocabulary, Sentences, and Levels | Free Language App`,
       description: introForLanguage(language.name, langWords.length, totalSentenceCount),
       pathname: langHubPath,
       heading: `Learn ${language.name} with free level-by-level lesson pages`,
@@ -423,7 +423,7 @@ async function generate() {
     }))
 
     await writeGeneratedFile(asDir(slugify(language.name), 'common-words', 'index.html'), renderLayout({
-      title: `${language.name} Common Words List with Transliteration | FreeLanguageApp.online`,
+      title: `${language.name} Common Words List with Transliteration | Free Language App`,
       description: `Browse ${langWords.length} ${language.name} vocabulary items from our current dataset, with English meanings, transliterations where available, and links back to level lessons.`,
       pathname: commonWordsPath,
       heading: `${language.name} common words from our flashcard dataset`,
@@ -450,7 +450,7 @@ async function generate() {
       .flatMap((levelText) => (levelSentences[Number(levelText)] ?? []).map((sentence) => ({ level: Number(levelText), sentence })))
 
     await writeGeneratedFile(asDir(slugify(language.name), 'example-sentences', 'index.html'), renderLayout({
-      title: `${language.name} Example Sentences by Level | FreeLanguageApp.online`,
+      title: `${language.name} Example Sentences by Level | Free Language App`,
       description: `Read ${totalSentenceCount} short ${language.name} example sentences from our lesson dataset, with English meanings and links back to the matching vocabulary levels.`,
       pathname: sentenceGuidePath,
       heading: `${language.name} example sentences for reading practice`,
@@ -492,7 +492,7 @@ async function generate() {
       urls.push(pageUrl(pathName))
 
       await writeGeneratedFile(asDir(slugify(language.name), `level-${level}-${slugify(LEVEL_LABELS[level])}`, 'index.html'), renderLayout({
-        title: `Learn ${language.name} Level ${level} ${LEVEL_LABELS[level]} | FreeLanguageApp.online`,
+        title: `Learn ${language.name} Level ${level} ${LEVEL_LABELS[level]} | Free Language App`,
         description: descriptionForLevel(language.name, level, currentWords.length, currentSentences.length),
         pathname: pathName,
         heading: `${language.name} Level ${level}: ${LEVEL_LABELS[level]}`,
@@ -547,7 +547,7 @@ async function generate() {
         .slice(0, 6)
 
       await writeGeneratedFile(asDir(slugify(language.name), 'words', slugify(word.key), 'index.html'), renderLayout({
-        title: `${target} meaning in ${language.name} | FreeLanguageApp.online`,
+        title: `${target} meaning in ${language.name} | Free Language App`,
         description: `Learn how to say ${word.key} in ${language.name}. Includes the translated word, transliteration when available, level links, and matching example sentences from the dataset.`,
         pathname: pathName,
         heading: `${word.key} in ${language.name}`,
