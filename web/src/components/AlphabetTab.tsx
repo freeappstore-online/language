@@ -8,6 +8,7 @@ import { t } from '../services/i18n.ts'
 import { speech } from '../services/speech.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCardRound } from '../types.ts'
 
@@ -98,7 +99,10 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
           aria-label={`${t(uiLang, 'flipCard')}: ${card.letter}`}
           aria-pressed={revealed}
         >
-          <span className="card-text-prompt leading-none text-[var(--ink)]" lang={targetLang} dir="auto" style={cardTextStyle('prompt', 4)}>{card.letter}</span>
+          <span className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+            <span className="card-text-prompt min-w-0 max-w-full break-words leading-none text-[var(--ink)]" lang={targetLang} dir="auto" style={cardTextStyle('prompt', 4)}>{card.letter}</span>
+            {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
+          </span>
           {revealed
             ? <span className="card-text-reading break-words text-[var(--muted)]" dir="auto" style={cardTextStyle('reading', 1.25)} aria-live="polite">{card.reading}</span>
             : <RotateCw className="size-4 text-[var(--muted)]" aria-hidden="true" />}
@@ -168,12 +172,6 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
             <ChevronRight className="size-5" aria-hidden="true" />
           </button>
         </div>
-        {inputMode === 'speak' && voice.transcript?.text && (
-          <blockquote className="card-text-feedback max-w-full break-words rounded-xl bg-[var(--glass)] px-3 py-1 text-[var(--ink)]"
-            style={cardTextStyle('feedback', 0.875)} lang={targetLang} dir="auto" aria-label={t(uiLang, 'recognizedSpeech')}>
-            {voice.transcript.text}
-          </blockquote>
-        )}
       </div>
     </section>
   )

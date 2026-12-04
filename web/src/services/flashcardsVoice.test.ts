@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateVoiceAttempt, isSpeechMatch, normalizeSpeech } from './flashcardsVoice.ts'
+import { evaluateVoiceAttempt, findMatchingSpeechPrefix, isSpeechMatch, normalizeSpeech } from './flashcardsVoice.ts'
 
 describe('flashcards voice helpers', () => {
   it('normalizes case, punctuation, and accents', () => {
@@ -38,5 +38,27 @@ describe('flashcards voice helpers', () => {
     ['', '', false],
   ])('matches %s against %s as %s', (expected, heard, matched) => {
     expect(isSpeechMatch(expected, heard)).toBe(matched)
+  })
+
+  it.each([
+    ['окно', 'ОКНО banana', 'окно'],
+    ['ice cream', 'ice cream blah', 'ice cream'],
+    ['ice cream', 'ice ice cream blah', 'ice ice cream'],
+    ['hello there / hi', 'hi anything', 'hi'],
+    ['hello there / hello', 'hello there blah', 'hello'],
+    ['cat', 'caterpillar', null],
+    ['cat', 'not a cat', null],
+    ['ice cream', 'ice', null],
+    ['ice cream', 'ice blah cream', null],
+    ['окно', 'window окно', null],
+    ['', 'word', null],
+  ])('finds the first complete prefix for %s in %s', (expected, heard, prefix) => {
+    expect(findMatchingSpeechPrefix(expected, heard)).toBe(prefix)
+  })
+
+  it('ignores a long suffix after a complete prefix without relaxing strict matches', () => {
+    const heard = `окно ${'banana '.repeat(100)}`
+    expect(findMatchingSpeechPrefix('окно', heard)).toBe('окно')
+    expect(isSpeechMatch('окно', heard)).toBe(false)
   })
 })

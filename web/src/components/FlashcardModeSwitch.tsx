@@ -32,7 +32,7 @@ export function FlashcardModeSwitch({
               <Mic className="h-4 w-4" strokeWidth={2} />
             )}
           </span>
-          <span className="hidden sm:inline">{t(uiLang, mode)}</span>
+          <span className="hidden sm:inline">{t(uiLang, mode === 'keyboard' ? 'touch' : mode)}</span>
         </button>
       ))}
     </div>

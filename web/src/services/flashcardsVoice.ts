@@ -17,28 +17,46 @@ export function normalizeSpeech(text: string): string {
 }
 
 export function isSpeechMatch(expected: string, heard: string): boolean {
-  const spoken = normalizeSpeech(heard).split(' ').filter(Boolean)
-  if (!spoken.length || spoken.length > 80) return false
+  return matchingSpeech(expected, heard, false) !== null
+}
+
+export function findMatchingSpeechPrefix(expected: string, heard: string): string | null {
+  return matchingSpeech(expected, heard, true)
+}
+
+function matchingSpeech(expected: string, heard: string, prefix: boolean): string | null {
+  const tokens = normalizeSpeech(heard).split(' ').filter(Boolean)
+  if (!tokens.length || (!prefix && tokens.length > 80)) return null
+  const spoken = tokens.slice(0, 80)
   const patterns = expected.split(/\s*[/;|]\s*/u).flatMap(part => [part, part.replace(/\([^)]*\)/gu, '')])
-  return patterns.some(pattern => {
+  let firstEnd: number | null = null
+  for (const pattern of patterns) {
     const words = normalizeSpeech(pattern).split(' ').filter(Boolean)
-    if (!words.length) return false
+    if (!words.length) continue
     const visited = new Set<string>()
-    const match = (word: number, uttered: number): boolean => {
-      if (uttered === spoken.length) return word === words.length
+    const match = (word: number, uttered: number): number | null => {
+      if (word === words.length && (prefix || uttered === spoken.length)) return uttered
+      if (uttered === spoken.length) return null
       const key = `${word}:${uttered}`
-      if (visited.has(key)) return false
+      if (visited.has(key)) return null
       visited.add(key)
-      if (words[word] === spoken[uttered] && match(word + 1, uttered + 1)) return true
+      if (words[word] === spoken[uttered]) {
+        const end = match(word + 1, uttered + 1)
+        if (end !== null) return end
+      }
       // Allow repeated words or phrases, requiring every expected word in order.
       for (let length = 1; length <= word && uttered + length <= spoken.length; length++) {
-        if (words.slice(word - length, word).every((token, index) => token === spoken[uttered + index])
-          && match(word, uttered + length)) return true
+        if (words.slice(word - length, word).every((token, index) => token === spoken[uttered + index])) {
+          const end = match(word, uttered + length)
+          if (end !== null) return end
+        }
       }
-      return false
+      return null
     }
-    return match(0, 0)
-  })
+    const end = match(0, 0)
+    if (end !== null && (firstEnd === null || end < firstEnd)) firstEnd = end
+  }
+  return firstEnd === null ? null : spoken.slice(0, firstEnd).join(' ')
 }
 
 export function evaluateVoiceAttempt(expectedTarget: string, heardTarget: string, expectedAnswer: string, heardAnswer: string): VoiceAttemptEvaluation {

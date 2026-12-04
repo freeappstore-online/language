@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { isSpeechMatch } from '../services/flashcardsVoice.ts'
+import { findMatchingSpeechPrefix, isSpeechMatch } from '../services/flashcardsVoice.ts'
 import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { getCardDisplay } from '../services/vocabulary.ts'
@@ -40,7 +40,7 @@ export function useVoiceCycle({
 }: UseVoiceCycleOptions) {
   const [status, setStatus] = useState<SpeakStatus>('idle')
   const [restart, setRestart] = useState(0)
-  const [transcript, setTranscript] = useState<{ round: FlashCardRound; lang: string; text: string } | null>(null)
+  const [transcript, setTranscript] = useState<{ round: FlashCardRound; lang: string; text: string; matches: boolean } | null>(null)
   const micControls = useRef<{ start: () => void; stop: () => void } | null>(null)
   const submitAnswer = useEffectEvent(onAnswer)
 
@@ -49,7 +49,6 @@ export function useVoiceCycle({
 
     let cancelled = false
     let speakTimer: number | undefined
-    let matchTimer: number | undefined
     let startOnPress: (() => void) | null = null
     let stopOnRelease: (() => void) | null = null
     const displayText = getCardDisplay(round.card, targetLang).text
@@ -89,16 +88,11 @@ export function useVoiceCycle({
         let held = micMode === 'hold'
         let ended = false
         let finalText = ''
-        let interimText = ''
+        let acceptedText: string | null = null
         const expected = stage === 'listening-answer' ? answerText : expectedTarget ?? displayText
-        const clearMatchTimer = () => {
-          window.clearTimeout(matchTimer)
-          matchTimer = undefined
-        }
         const settle = () => {
           if (settled || cancelled) return false
           settled = true
-          clearMatchTimer()
           stopOnRelease = null
           return true
         }
@@ -109,6 +103,20 @@ export function useVoiceCycle({
           else if (micMode === 'auto') speech.stopListening()
           onResult(text)
         }
+        const acceptPrefix = (text: string) => {
+          const prefix = fastMatch ? findMatchingSpeechPrefix(expected, text) : null
+          if (prefix === null) return false
+          acceptedText = prefix
+          setTranscript({ round, lang, text: prefix, matches: true })
+          if (held) {
+            ended = true
+            setStatus('waiting')
+            speech.cancelListening()
+          } else {
+            submit(prefix, true)
+          }
+          return true
+        }
         const finishCapture = () => {
           if (finalText) submit(finalText)
           else if (settle()) handleRecognitionError('no-speech', retry)
@@ -116,43 +124,38 @@ export function useVoiceCycle({
         if (held) {
           stopOnRelease = () => {
             held = false
-            if (fastMatch && interimText && isSpeechMatch(expected, interimText)) submit(interimText, true)
+            if (acceptedText !== null) submit(acceptedText)
             else if (ended) finishCapture()
             else speech.stopListening()
           }
         }
         setStatus('waiting')
         speech.startListening(lang, (text) => {
-          if (cancelled || settled) return
-          clearMatchTimer()
-          interimText = ''
-          if (!text) return
-          finalText = text
-          setTranscript({ round, lang, text })
-          if (micMode === 'auto') submit(text)
+          if (cancelled || settled || acceptedText !== null) return
+          finalText = text.trim()
+          if (acceptPrefix(finalText)) return
+          setTranscript(finalText ? { round, lang, text: finalText, matches: isSpeechMatch(expected, finalText) } : null)
+          if (finalText && micMode === 'auto') submit(finalText)
         }, {
           continuous: micMode === 'hold',
           onInterim: (text) => {
-            if (cancelled || settled) return
+            if (cancelled || settled || acceptedText !== null) return
             const candidate = text.trim()
-            if (candidate) setTranscript({ round, lang, text: candidate })
-            if (candidate === interimText) return
-            interimText = candidate
-            clearMatchTimer()
-            if (fastMatch && micMode === 'auto' && isSpeechMatch(expected, candidate)) {
-              matchTimer = window.setTimeout(() => submit(candidate, true), 180)
-            }
+            if (acceptPrefix(candidate)) return
+            setTranscript(candidate ? { round, lang, text: candidate, matches: isSpeechMatch(expected, candidate) } : null)
           },
-          onStart: () => { if (!cancelled && !settled) setStatus(stage) },
+          onStart: () => { if (!cancelled && !settled && acceptedText === null) setStatus(stage) },
           onEnd: () => {
-            if (cancelled || settled) return
-            clearMatchTimer()
+            if (cancelled || settled || acceptedText !== null) return
             ended = true
             if (held) setStatus('waiting')
-            else if (fastMatch && interimText && isSpeechMatch(expected, interimText)) submit(interimText, true)
             else finishCapture()
           },
-          onError: (error) => { if (settle()) handleRecognitionError(error, retry) },
+          onError: (error) => {
+            if (acceptedText === null && settle()) {
+              handleRecognitionError(error, retry)
+            }
+          },
         })
       }
 
@@ -200,7 +203,6 @@ export function useVoiceCycle({
       cancelled = true
       micControls.current = null
       window.clearTimeout(speakTimer)
-      window.clearTimeout(matchTimer)
       speech.cancelListening()
       speech.stopSpeaking()
     }

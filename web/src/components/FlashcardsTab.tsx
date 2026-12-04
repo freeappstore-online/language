@@ -1,6 +1,7 @@
 import { cardTextStyle } from '../services/cardAppearance.ts'
 import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { CardDictionary } from './practice/CardDictionary.tsx'
+import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { useCallback, useEffect, useRef } from 'react'
 import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
 
@@ -98,6 +99,7 @@ export function FlashcardsTab({
     audioEnabled,
     micMode,
     exercise: speechExercise,
+    fastMatch: true,
     speechRate,
     active: inputMode === 'speak' && !showStats && !result,
     transitioning,
@@ -216,9 +218,12 @@ export function FlashcardsTab({
                     nativeLang={nativeLang}
                     defaultView={dictionaryDefaultView}
                   />
+                  <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                    {promptVisible && <div className="card-text-prompt display-font min-w-0 max-w-full break-words leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>}
+                    {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
+                  </div>
                   {promptVisible ? (
                     <>
-                      <div className="card-text-prompt display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>
                       {display.translit && <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1.5)}>{display.translit}</div>}
                     </>
                   ) : (
@@ -357,17 +362,6 @@ export function FlashcardsTab({
 
               {/* Feedback below card */}
               <div className="shrink-0 text-center text-sm font-semibold" style={{ minHeight: '1.5em' }}>
-                {inputMode === 'speak' && voice.transcript?.text && (
-                  <blockquote
-                    className="card-text-feedback mx-auto mb-1 w-fit max-w-full break-words rounded-xl bg-[var(--glass)] px-3 py-1 text-[var(--ink)]"
-                    style={cardTextStyle('feedback', 0.875)}
-                    lang={voice.transcript.lang}
-                    dir="auto"
-                    aria-label={t(uiLang, 'recognizedSpeech')}
-                  >
-                    {voice.transcript.text}
-                  </blockquote>
-                )}
                 {feedback && (
                   <span className="card-text-feedback" style={{ ...cardTextStyle('feedback', 0.875), color: feedback.correct ? 'var(--success)' : 'var(--error)' }}>
                     {feedback.nativeWord} = {feedback.correctAnswer}

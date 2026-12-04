@@ -160,10 +160,13 @@ it.each([
     })
     const transcript = screen.getByLabelText('Recognized speech')
     expect(transcript).toHaveTextContent('partial speech')
+    expect(transcript).toHaveAttribute('data-matched', 'false')
+    expect(container.querySelector('[aria-keyshortcuts]')).toContainElement(transcript)
 
     const heard = correct ? container.querySelector('.card-text-prompt')!.textContent! : 'deliberately incorrect answer'
     act(() => { recognition.onresult?.({ results: [{ 0: { transcript: heard }, isFinal: true }] }) })
     expect(transcript).toHaveTextContent(heard)
+    expect(transcript).toHaveAttribute('data-matched', String(correct))
     if (mic) {
       expect(playSpeechFeedback).not.toHaveBeenCalled()
       fireEvent.keyUp(mic, { key: ' ' })
