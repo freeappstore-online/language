@@ -6,7 +6,6 @@ export function playSpeechFeedback(correct: boolean): number {
     const audio = context ??= new AudioContext()
     if (audio.state !== 'running') {
       void audio.resume().catch(() => {})
-      return 0
     }
 
     const start = audio.currentTime

@@ -19,6 +19,7 @@ interface TabContentProps {
   currentLevelLabel: string
   listenOnly: boolean
   alphabetActive: boolean
+  syllablesActive: boolean
   showStats: boolean
   setShowStats: (v: boolean) => void
   sentenceLengthFilter: SentenceLengthFilter
@@ -27,7 +28,7 @@ interface TabContentProps {
 }
 
 export function TabContent({
-  mode, settings, update, currentLevel, currentLevelLabel, listenOnly, alphabetActive,
+  mode, settings, update, currentLevel, currentLevelLabel, listenOnly, alphabetActive, syllablesActive,
   showStats, setShowStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
   prefsWrapper,
 }: TabContentProps) {
@@ -35,9 +36,11 @@ export function TabContent({
   const content = (() => {
     switch (mode) {
       case 'flashcards':
-        if (alphabetActive) {
-          return <AlphabetTab key={settings.targetLang} targetLang={settings.targetLang} uiLang={settings.interfaceLang}
-            audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]} />
+        if (alphabetActive || syllablesActive) {
+          return <AlphabetTab key={`${settings.flashcardDeck}:${settings.targetLang}:${settings.flashcardInputMode}`} targetLang={settings.targetLang} uiLang={settings.interfaceLang}
+            deckType={syllablesActive ? 'syllables' : 'alphabet'}
+            audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
+            inputMode={settings.flashcardInputMode} micMode={settings.flashcardMicMode} />
         }
         return (
           <FlashcardsTab

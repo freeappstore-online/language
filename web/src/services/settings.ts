@@ -43,7 +43,7 @@ export interface Settings {
   sentenceInputMode: PracticeInputMode
   dictionaryDefaultView: DictionaryViewPreference
   cardLevel: number
-  flashcardDeck: 'words' | 'alphabet'
+  flashcardDeck: 'words' | 'alphabet' | 'syllables'
   cardAppearance: CardAppearance
   speechSpeed: SpeechSpeedPreference
   cardDelay: CardDelayPreference

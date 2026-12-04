@@ -4,6 +4,7 @@ import { loadScores } from './services/scores.ts'
 import { MAX_SENTENCE_LEVEL, type SentenceLengthFilter } from './services/practiceContent.ts'
 import { LEVELS } from './services/levelMetadata.ts'
 import { getAlphabet } from './data/alphabet.ts'
+import { getSyllables } from './data/syllables.ts'
 import type { Mode } from './types.ts'
 
 const PATH_TO_MODE: Record<string, Mode> = {
@@ -109,6 +110,9 @@ export function useAppState() {
   const isPracticeMode = isWordPracticeMode || isSentencePracticeMode
   const alphabetAvailable = mode === 'flashcards' && getAlphabet(settings.targetLang).length > 0
   const alphabetActive = alphabetAvailable && settings.flashcardDeck === 'alphabet'
+  const syllablesAvailable = mode === 'flashcards' && getSyllables(settings.targetLang).length > 0
+  const syllablesActive = syllablesAvailable && settings.flashcardDeck === 'syllables'
+  const characterDeckActive = alphabetActive || syllablesActive
   const maxLevel = isSentencePracticeMode ? MAX_SENTENCE_LEVEL : LEVELS[LEVELS.length - 1]
   const currentLevel = Math.min(settings.cardLevel, maxLevel)
   const levelOptions = LEVELS.filter((level) => level <= maxLevel)
@@ -131,6 +135,9 @@ export function useAppState() {
     isSentencePracticeMode,
     alphabetAvailable,
     alphabetActive,
+    syllablesAvailable,
+    syllablesActive,
+    characterDeckActive,
     currentLevel,
     levelOptions,
     activeInputMode,

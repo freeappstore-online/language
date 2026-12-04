@@ -19,6 +19,7 @@ interface UseVoiceCycleOptions {
   speechRate: number
   active: boolean // true when speak mode is on and not showing stats
   transitioning: boolean
+  expectedTarget?: string
   onAnswer: (correct: boolean) => void
 }
 
@@ -32,6 +33,7 @@ export function useVoiceCycle({
   speechRate,
   active,
   transitioning,
+  expectedTarget,
   onAnswer,
 }: UseVoiceCycleOptions) {
   const [status, setStatus] = useState<SpeakStatus>('idle')
@@ -146,7 +148,7 @@ export function useVoiceCycle({
 
     const startRepeatListening = () => {
       listen(targetLang, 'listening-repeat', heardTarget => {
-        const correct = isSpeechMatch(displayText, heardTarget)
+        const correct = isSpeechMatch(expectedTarget ?? displayText, heardTarget)
         if (exercise === 'pronunciation') { grade(correct); return }
         const toneDuration = audioEnabled ? playSpeechFeedback(correct) : 0
         setStatus(correct ? 'waiting' : 'retry-repeat')
@@ -174,7 +176,7 @@ export function useVoiceCycle({
       speech.cancelListening()
       speech.stopSpeaking()
     }
-  }, [active, audioEnabled, exercise, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
+  }, [active, audioEnabled, exercise, expectedTarget, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
 
   return {
     status: active && !transitioning ? status : 'idle',

@@ -16,7 +16,7 @@ export function MobileShell({ state }: { state: AppState }) {
     mode, settings, update, navigate, showStats, setShowStats,
     listenOnly, toggleListenOnly, liveScores, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
-    currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive,
+    currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
   } = state
 
   const [levelOpen, setLevelOpen] = useState(false)
@@ -45,7 +45,7 @@ export function MobileShell({ state }: { state: AppState }) {
               onClick={() => setLevelOpen(!levelOpen)}
               aria-expanded={levelOpen}
             >
-              {alphabetActive ? alphabetLabel : currentLevel}
+              {syllablesActive ? t(settings.interfaceLang, 'syllables') : alphabetActive ? alphabetLabel : currentLevel}
               <ChevronDown className={`h-2.5 w-2.5 transition-transform ${levelOpen ? 'rotate-180' : ''}`} strokeWidth={2.5} />
             </button>
             {levelOpen && (
@@ -59,11 +59,18 @@ export function MobileShell({ state }: { state: AppState }) {
                       {alphabetLabel}
                     </button>
                   )}
+                  {syllablesAvailable && (
+                    <button type="button" aria-pressed={syllablesActive}
+                      className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
+                      onClick={() => { update({ flashcardDeck: 'syllables' }); setShowStats(false); setLevelOpen(false) }}>
+                      {t(settings.interfaceLang, 'syllables')}
+                    </button>
+                  )}
                   {levelOptions.map((l) => (
                     <button
                       key={l}
                       className={`flex w-full items-center gap-2 rounded-[0.75rem] px-3 py-2 text-left text-sm ${
-                        !alphabetActive && l === currentLevel
+                        !characterDeckActive && l === currentLevel
                           ? 'bg-[var(--accent-gradient)] font-semibold text-[var(--ink)]'
                           : 'text-[var(--muted)] hover:bg-[var(--glass-hover)] hover:text-[var(--ink)]'
                       }`}
@@ -79,7 +86,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </div>
         )}
 
-        {isPracticeMode && !alphabetActive && (
+        {isPracticeMode && (
           <FlashcardModeSwitch
             value={activeInputMode}
             uiLang={settings.interfaceLang}
@@ -100,7 +107,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </button>
         )}
 
-        {isWordPracticeMode && !alphabetActive && (
+        {isWordPracticeMode && !characterDeckActive && (
           <button
             className={`flex h-7 w-7 items-center justify-center rounded-full ${listenOnly ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'text-[var(--muted)]'}`}
             onClick={toggleListenOnly}
@@ -109,7 +116,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </button>
         )}
 
-        {isPracticeMode && !alphabetActive && (
+        {isPracticeMode && !characterDeckActive && (
           <button
             className="flex items-center gap-1 rounded-full px-1.5 py-1 text-[0.6rem] font-bold"
             onClick={() => setShowStats(!showStats)}
@@ -134,7 +141,7 @@ export function MobileShell({ state }: { state: AppState }) {
           mode={mode} settings={settings} update={update}
           currentLevel={currentLevel} currentLevelLabel={currentLevelLabel}
           listenOnly={listenOnly} showStats={showStats} setShowStats={setShowStats}
-          alphabetActive={alphabetActive}
+          alphabetActive={alphabetActive} syllablesActive={syllablesActive}
           sentenceLengthFilter={sentenceLengthFilter}
           handleSentenceLengthFilterChange={handleSentenceLengthFilterChange}
           prefsWrapper="overflow-y-auto p-2"
