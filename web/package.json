@@ -4,9 +4,6 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "predev": "pnpm seo:generate",
-    "prebuild": "pnpm seo:generate",
-    "seo:generate": "tsx scripts/generate-seo.ts",
     "dev": "vite",
     "build": "rm -rf dist && tsc -b && vite build",
     "lint": "eslint .",
@@ -35,7 +32,6 @@
     "globals": "^17.5.0",
     "jsdom": "^29.1.1",
     "tailwindcss": "^4.2.4",
-    "tsx": "^4.21.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "vite": "^8.0.10",

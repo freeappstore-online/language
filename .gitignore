@@ -5,9 +5,6 @@ dist
 *.png
 !web/public/apple-touch-icon.png
 .playwright-mcp/
-web/public/learn/
-web/public/robots.txt
-web/public/sitemap.xml
 .gstack/
 
 # Required install icons are production assets.
