@@ -1,4 +1,4 @@
-import { startTransition, useState, useEffect, useCallback } from 'react'
+import { startTransition, useState, useEffect, useCallback, useRef } from 'react'
 import { useApplySettings, useSettings } from './hooks.ts'
 import { loadScores } from './services/scores.ts'
 import { MAX_SENTENCE_LEVEL, type SentenceLengthFilter } from './services/practiceContent.ts'
@@ -61,6 +61,8 @@ export function preloadMode(mode: Mode) {
 
 export function useAppState() {
   const [mode, setMode] = useState<Mode>(getModeFromPath)
+  const lastPracticeMode = useRef<Mode>(mode === 'preferences' ? 'flashcards' : mode)
+  useEffect(() => { if (mode !== 'preferences') lastPracticeMode.current = mode }, [mode])
   const [sentenceLengthFilter, setSentenceLengthFilter] = useState<SentenceLengthFilter>(getSentenceLengthFilterFromLocation)
   const { settings, update } = useSettings()
   useApplySettings(settings)
@@ -88,6 +90,7 @@ export function useAppState() {
     startTransition(() => setMode(m))
     window.history.pushState(null, '', getPathForMode(m, sentenceLengthFilter))
   }, [sentenceLengthFilter])
+  const closePreferences = useCallback(() => navigate(lastPracticeMode.current), [navigate])
 
   const handleSentenceLengthFilterChange = useCallback((nextFilter: SentenceLengthFilter) => {
     setSentenceLengthFilter(nextFilter)
@@ -123,6 +126,7 @@ export function useAppState() {
     settings,
     update,
     navigate,
+    closePreferences,
     showStats,
     setShowStats,
     listenOnly,

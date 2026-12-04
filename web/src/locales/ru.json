@@ -1,4 +1,9 @@
 {
+  "learnLanguage": "Изучать",
+  "answerLanguage": "Отвечать на",
+  "learnLanguageHelp": "Язык карточек, озвучки и тренировки произношения.",
+  "answerLanguageHelp": "Ваш язык для заданий на значение и устный перевод.",
+  "closePreferences": "Закрыть настройки",
   "recognizedSpeech": "Распознанная речь",
   "flashcardMicrophone": "Микрофон карточек",
   "flashcardSpeechExercise": "Голосовые карточки",

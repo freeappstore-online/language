@@ -13,7 +13,7 @@ import type { FlashCardRound } from '../types.ts'
 
 const control = 'relative grid size-11 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--glass)] text-[var(--ink)] hover:bg-[var(--glass-hover)]'
 
-export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet' }: {
+export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400 }: {
   targetLang: string
   uiLang: string
   audioEnabled: boolean
@@ -21,6 +21,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
   inputMode?: PracticeInputMode
   micMode?: FlashcardMicMode
   deckType?: 'alphabet' | 'syllables'
+  correctDelay?: number
 }) {
   const deck = deckType === 'syllables' ? getSyllables(targetLang) : getAlphabet(targetLang)
   const [index, setIndex] = useState(0)
@@ -55,6 +56,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
     round, targetLang, nativeLang: targetLang, audioEnabled, micMode,
     exercise: 'pronunciation', speechRate: rate,
     expectedTarget: [card.pronunciation, ...card.letter.split(' ')].join(' / '),
+    fastMatch: true,
     active: inputMode === 'speak' && result === null,
     transitioning: false,
     onAnswer: correct => {
@@ -63,7 +65,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
       advanceTimer.current = window.setTimeout(() => {
         if (correct) move(1)
         else setResult(null)
-      }, 600)
+      }, correct ? correctDelay : 600)
     },
   })
   const micReady = voice.status === 'ready-repeat'

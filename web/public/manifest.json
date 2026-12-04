@@ -1,13 +1,13 @@
 {
   "name": "Language Practice",
-  "short_name": "Practice",
+  "short_name": "Language Practice",
   "description": "Language practice with flashcards, voice, and translation",
   "id": "/",
   "start_url": "/cards",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fdfcfa",
-  "theme_color": "#fdfcfa",
+  "background_color": "#f7f7f7",
+  "theme_color": "#f7f7f7",
   "orientation": "portrait",
   "categories": [
     "education"

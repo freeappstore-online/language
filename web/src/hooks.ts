@@ -26,8 +26,11 @@ export function useApplySettings(settings: Settings) {
         ? (media.matches ? 'dark' : 'light')
         : settings.theme
       root.dataset.theme = resolvedTheme
+      root.style.colorScheme = resolvedTheme
       const meta = document.getElementById('theme-color') as HTMLMetaElement | null
-      if (meta) meta.content = resolvedTheme === 'dark' ? '#000000' : '#ffffff'
+      if (meta) meta.content = resolvedTheme === 'dark' ? '#0a0a0a' : '#f7f7f7'
+      const scheme = document.getElementById('color-scheme') as HTMLMetaElement | null
+      if (scheme) scheme.content = resolvedTheme
     }
 
     applyTheme()

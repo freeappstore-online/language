@@ -1,4 +1,9 @@
 {
+  "learnLanguage": "Learn",
+  "answerLanguage": "Answer in",
+  "learnLanguageHelp": "The language of the cards, audio and pronunciation practice.",
+  "answerLanguageHelp": "Your language for meaning questions and spoken translations.",
+  "closePreferences": "Close preferences",
   "recognizedSpeech": "Recognized speech",
   "flashcardMicrophone": "Flashcard microphone",
   "flashcardSpeechExercise": "Spoken flashcards",

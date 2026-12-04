@@ -13,7 +13,7 @@ type AppState = ReturnType<typeof useAppState>
 
 export function MobileShell({ state }: { state: AppState }) {
   const {
-    mode, settings, update, navigate, showStats, setShowStats,
+    mode, settings, update, navigate, showStats, setShowStats, closePreferences,
     listenOnly, toggleListenOnly, liveScores, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
     currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
@@ -25,7 +25,7 @@ export function MobileShell({ state }: { state: AppState }) {
 
 
   return (
-    <div className="flex h-[100dvh] flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {/* Background */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-[-18%] top-[-8%] h-72 w-72 rounded-full bg-[var(--accent-soft)]/35 blur-3xl" />
@@ -34,8 +34,8 @@ export function MobileShell({ state }: { state: AppState }) {
       </div>
 
       {/* Header */}
-      <header className="relative z-20 shrink-0 flex items-center gap-1.5 px-1 pt-1 pb-1">
-        <LanguagePicker compact label="" value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-1.5 px-1 pt-1 pb-1 [&>button]:shrink-0 [&>div]:shrink-0">
+        <LanguagePicker compact label={t(settings.interfaceLang, 'learnLanguage')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
         <div className="flex-1" />
 
         {isPracticeMode && (
@@ -110,6 +110,9 @@ export function MobileShell({ state }: { state: AppState }) {
         {isWordPracticeMode && !characterDeckActive && (
           <button
             className={`flex h-7 w-7 items-center justify-center rounded-full ${listenOnly ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'text-[var(--muted)]'}`}
+            aria-label={t(settings.interfaceLang, 'listenOnly')}
+            title={t(settings.interfaceLang, 'listenOnly')}
+            aria-pressed={listenOnly}
             onClick={toggleListenOnly}
           >
             <Headphones className="h-4 w-4" strokeWidth={2} />
@@ -129,6 +132,8 @@ export function MobileShell({ state }: { state: AppState }) {
 
         <button
           className={`flex h-7 w-7 items-center justify-center rounded-full ${mode === 'preferences' ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}
+          aria-label={t(settings.interfaceLang, 'preferences')}
+          title={t(settings.interfaceLang, 'preferences')}
           onClick={() => { navigate('preferences'); setShowStats(false) }}
         >
           <Settings2 className="h-4 w-4" strokeWidth={2} />
@@ -143,13 +148,14 @@ export function MobileShell({ state }: { state: AppState }) {
           listenOnly={listenOnly} showStats={showStats} setShowStats={setShowStats}
           alphabetActive={alphabetActive} syllablesActive={syllablesActive}
           sentenceLengthFilter={sentenceLengthFilter}
+          onClosePreferences={closePreferences}
           handleSentenceLengthFilterChange={handleSentenceLengthFilterChange}
           prefsWrapper="overflow-y-auto p-2"
         />
       </main>
 
       {/* Bottom dock — practice modes only */}
-      <nav className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--dock)]/92 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur-2xl">
+      <nav className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--dock)] px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1">
         <div className="mx-auto grid max-w-md grid-cols-4">
           {(['flashcards', 'spelling', 'cloze', 'sentences'] as Mode[]).map((m) => (
             <button

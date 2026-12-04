@@ -15,7 +15,7 @@ afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
 
 it('retries a wrong Russian letter and advances after a correct letter name', async () => {
   vi.useFakeTimers()
-  const { container, unmount } = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled rate={0.9} inputMode="speak" />)
+  const { container, unmount } = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled rate={0.9} inputMode="speak" correctDelay={600} />)
   await act(async () => { await Promise.resolve() })
   fireEvent.click(screen.getByRole('button', { name: 'Next card' }))
   await act(async () => { await Promise.resolve() })

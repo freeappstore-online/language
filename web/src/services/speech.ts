@@ -105,8 +105,9 @@ class SpeechService {
       }
       const transcript = final.concat(interim).join(' ')
       this.updateState({ transcript })
-      if (final.length) onResult(final.join(' '))
-      if (interim.length) options.onInterim?.(transcript)
+      // A finalized prefix is incomplete while newer words are still interim.
+      if (final.length && !interim.length) onResult(final.join(' '))
+      if (interim.length || !final.length) options.onInterim?.(transcript)
     }
 
     recognition.onerror = (e) => {

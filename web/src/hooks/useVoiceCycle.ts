@@ -20,6 +20,7 @@ interface UseVoiceCycleOptions {
   active: boolean // true when speak mode is on and not showing stats
   transitioning: boolean
   expectedTarget?: string
+  fastMatch?: boolean
   onAnswer: (correct: boolean) => void
 }
 
@@ -34,6 +35,7 @@ export function useVoiceCycle({
   active,
   transitioning,
   expectedTarget,
+  fastMatch = false,
   onAnswer,
 }: UseVoiceCycleOptions) {
   const [status, setStatus] = useState<SpeakStatus>('idle')
@@ -47,6 +49,7 @@ export function useVoiceCycle({
 
     let cancelled = false
     let speakTimer: number | undefined
+    let matchTimer: number | undefined
     let startOnPress: (() => void) | null = null
     let stopOnRelease: (() => void) | null = null
     const displayText = getCardDisplay(round.card, targetLang).text
@@ -86,16 +89,24 @@ export function useVoiceCycle({
         let held = micMode === 'hold'
         let ended = false
         let finalText = ''
+        let interimText = ''
+        const expected = stage === 'listening-answer' ? answerText : expectedTarget ?? displayText
+        const clearMatchTimer = () => {
+          window.clearTimeout(matchTimer)
+          matchTimer = undefined
+        }
         const settle = () => {
           if (settled || cancelled) return false
           settled = true
+          clearMatchTimer()
           stopOnRelease = null
           return true
         }
-        const submit = (text: string) => {
+        const submit = (text: string, abort = false) => {
           if (!settle()) return
           setStatus('waiting')
-          if (micMode === 'auto') speech.stopListening()
+          if (abort) speech.cancelListening()
+          else if (micMode === 'auto') speech.stopListening()
           onResult(text)
         }
         const finishCapture = () => {
@@ -105,24 +116,40 @@ export function useVoiceCycle({
         if (held) {
           stopOnRelease = () => {
             held = false
-            if (ended) finishCapture()
+            if (fastMatch && interimText && isSpeechMatch(expected, interimText)) submit(interimText, true)
+            else if (ended) finishCapture()
             else speech.stopListening()
           }
         }
         setStatus('waiting')
         speech.startListening(lang, (text) => {
-          if (cancelled || settled || !text) return
+          if (cancelled || settled) return
+          clearMatchTimer()
+          interimText = ''
+          if (!text) return
           finalText = text
           setTranscript({ round, lang, text })
           if (micMode === 'auto') submit(text)
         }, {
           continuous: micMode === 'hold',
-          onInterim: (text) => { if (!cancelled && !settled && text.trim()) setTranscript({ round, lang, text: text.trim() }) },
+          onInterim: (text) => {
+            if (cancelled || settled) return
+            const candidate = text.trim()
+            if (candidate) setTranscript({ round, lang, text: candidate })
+            if (candidate === interimText) return
+            interimText = candidate
+            clearMatchTimer()
+            if (fastMatch && micMode === 'auto' && isSpeechMatch(expected, candidate)) {
+              matchTimer = window.setTimeout(() => submit(candidate, true), 180)
+            }
+          },
           onStart: () => { if (!cancelled && !settled) setStatus(stage) },
           onEnd: () => {
             if (cancelled || settled) return
+            clearMatchTimer()
             ended = true
             if (held) setStatus('waiting')
+            else if (fastMatch && interimText && isSpeechMatch(expected, interimText)) submit(interimText, true)
             else finishCapture()
           },
           onError: (error) => { if (settle()) handleRecognitionError(error, retry) },
@@ -173,10 +200,11 @@ export function useVoiceCycle({
       cancelled = true
       micControls.current = null
       window.clearTimeout(speakTimer)
+      window.clearTimeout(matchTimer)
       speech.cancelListening()
       speech.stopSpeaking()
     }
-  }, [active, audioEnabled, exercise, expectedTarget, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
+  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, micMode, nativeLang, restart, round, speechRate, targetLang, transitioning])
 
   return {
     status: active && !transitioning ? status : 'idle',

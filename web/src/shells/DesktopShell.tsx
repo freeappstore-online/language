@@ -14,7 +14,7 @@ type AppState = ReturnType<typeof useAppState>
 
 export function DesktopShell({ state }: { state: AppState }) {
   const {
-    mode, settings, update, navigate, showStats, setShowStats,
+    mode, settings, update, navigate, closePreferences, showStats, setShowStats,
     listenOnly, sentenceLengthFilter, handleSentenceLengthFilterChange,
     isPracticeMode, isWordPracticeMode, currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
   } = state
@@ -25,7 +25,7 @@ export function DesktopShell({ state }: { state: AppState }) {
 
 
   return (
-    <div className="relative h-[100dvh] overflow-hidden">
+    <div className="relative h-full overflow-hidden">
       {/* Background */}
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-[-18%] top-[-8%] h-[34rem] w-[34rem] rounded-full bg-[var(--accent-soft)]/35 blur-3xl" />
@@ -38,8 +38,8 @@ export function DesktopShell({ state }: { state: AppState }) {
           {/* Sidebar */}
           <aside className="flex flex-col gap-5 overflow-y-auto rounded-[2rem] border border-[var(--line)] bg-[var(--glass-strong)] p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl">
             <div className="grid gap-3">
-              <LanguagePicker label={tt('native')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
-              <LanguagePicker label={tt('target')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
+              <LanguagePicker label={tt('answerLanguage')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
+              <LanguagePicker label={tt('learnLanguage')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
             </div>
 
             {/* Practice modes */}
@@ -153,6 +153,7 @@ export function DesktopShell({ state }: { state: AppState }) {
               sentenceLengthFilter={sentenceLengthFilter}
               handleSentenceLengthFilterChange={handleSentenceLengthFilterChange}
               prefsWrapper="overflow-y-auto rounded-[1.5rem] bg-[var(--panel-quiet)] p-5"
+              onClosePreferences={closePreferences}
             />
           </main>
         </div>

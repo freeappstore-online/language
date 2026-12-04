@@ -25,12 +25,13 @@ interface TabContentProps {
   sentenceLengthFilter: SentenceLengthFilter
   handleSentenceLengthFilterChange: (f: SentenceLengthFilter) => void
   prefsWrapper?: string
+  onClosePreferences: () => void
 }
 
 export function TabContent({
   mode, settings, update, currentLevel, currentLevelLabel, listenOnly, alphabetActive, syllablesActive,
   showStats, setShowStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
-  prefsWrapper,
+  prefsWrapper, onClosePreferences,
 }: TabContentProps) {
   const deckKey = `${currentLevel}:${settings.nativeLang}:${settings.targetLang}`
   const content = (() => {
@@ -40,6 +41,7 @@ export function TabContent({
           return <AlphabetTab key={`${settings.flashcardDeck}:${settings.targetLang}:${settings.flashcardInputMode}`} targetLang={settings.targetLang} uiLang={settings.interfaceLang}
             deckType={syllablesActive ? 'syllables' : 'alphabet'}
             audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
+            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
             inputMode={settings.flashcardInputMode} micMode={settings.flashcardMicMode} />
         }
         return (
@@ -92,7 +94,7 @@ export function TabContent({
       case 'preferences':
         return (
           <div className={prefsWrapper}>
-            <PreferencesTab settings={settings} update={update} />
+            <PreferencesTab settings={settings} update={update} onClose={onClosePreferences} />
           </div>
         )
     }

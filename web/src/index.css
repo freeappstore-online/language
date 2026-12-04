@@ -103,6 +103,7 @@
 
 html {
   height: 100dvh;
+  background-color: var(--dock);
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;

@@ -160,7 +160,7 @@ export function FlashcardsTab({
   const promptVisible = !listenOnly || result !== null
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden lg:h-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:h-auto">
       <section
         className="flex flex-1 flex-col p-2 sm:p-3 lg:p-4"
         style={{ background: 'var(--warm-gradient)' }}
@@ -179,7 +179,7 @@ export function FlashcardsTab({
           ) : (
             <>
               {/* Card */}
-              <div className="flex flex-1 items-center justify-center overflow-hidden">
+              <div className="flex flex-1 shrink-0 items-center justify-center py-2">
                 <div
                   ref={cardRef}
                   tabIndex={inputMode === 'speak' ? -1 : undefined}

@@ -4,24 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Language Practice" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#ffffff" id="theme-color" />
+    <meta name="theme-color" content="#f7f7f7" id="theme-color" />
+    <meta name="color-scheme" content="light dark" id="color-scheme" />
     <meta name="darkreader-lock" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <script>
       // Apply theme before render to prevent flash
+      var theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       try {
-        var s = JSON.parse(localStorage.getItem('freelang-settings') || '{}');
-        var theme = s.theme || 'system';
-        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        if (theme === 'dark') {
-          document.documentElement.dataset.theme = 'dark';
-          document.getElementById('theme-color').content = '#000000';
-        }
+        var s = JSON.parse(localStorage.getItem('freelang-settings') || localStorage.getItem('lango-settings') || '{}');
+        if (s.theme === 'light' || s.theme === 'dark') theme = s.theme;
       } catch(e) {}
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      document.getElementById('theme-color').content = theme === 'dark' ? '#0a0a0a' : '#f7f7f7';
+      document.getElementById('color-scheme').content = theme;
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
 import { CardAppearanceControls } from './CardAppearanceControls.tsx'
@@ -8,9 +9,11 @@ import type { Settings, ThemePreference, FontSizePreference, MotionPreference, S
 export function PreferencesTab({
   settings,
   update,
+  onClose,
 }: {
   settings: Settings
   update: (patch: Partial<Settings>) => void
+  onClose: () => void
 }) {
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
 
@@ -19,10 +22,14 @@ export function PreferencesTab({
       <section className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--glass-strong)] p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="space-y-5">
           {/* Interface language — first so non-English speakers can find it immediately */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <InterfaceLanguagePicker value={settings.interfaceLang} onChange={(interfaceLang) => update({ interfaceLang })} />
-            <div className="text-[0.6rem] font-bold uppercase tracking-[0.15em] text-[var(--muted)]">
-              v{__BUILD_TIME__} ({__BUILD_HASH__})
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <div className="hidden text-[0.6rem] font-bold uppercase tracking-[0.15em] text-[var(--muted)] sm:block">
+                v{__BUILD_TIME__} ({__BUILD_HASH__})
+              </div>
+              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)]"
+                aria-label={tt('closePreferences')} onClick={onClose}><X className="size-5" /></button>
             </div>
           </div>
 
@@ -43,8 +50,8 @@ export function PreferencesTab({
             </div>
             <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
               <div className="grid gap-3">
-                <LanguagePicker label={tt('nativeLanguage')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
-                <LanguagePicker label={tt('targetLanguage')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
+                <LanguagePicker label={tt('answerLanguage')} help={tt('answerLanguageHelp')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
+                <LanguagePicker label={tt('learnLanguage')} help={tt('learnLanguageHelp')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
               </div>
             </SettingsPanel>
 
