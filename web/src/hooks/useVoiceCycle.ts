@@ -7,7 +7,7 @@ import type { FlashcardMicMode, FlashcardSpeechExercise } from '../services/sett
 import type { FlashCardRound } from '../types.ts'
 
 type ListeningStage = 'listening-repeat' | 'listening-answer'
-type SpeakStatus = 'idle' | 'prompting' | 'waiting' | 'retry-repeat' | 'ready-repeat' | 'ready-answer' | ListeningStage | 'blocked' | 'unsupported' | 'failed'
+type SpeakStatus = 'idle' | 'prompting' | 'waiting' | 'ready-repeat' | 'ready-answer' | ListeningStage | 'blocked' | 'unsupported' | 'failed'
 
 interface UseVoiceCycleOptions {
   round: FlashCardRound | null
@@ -88,7 +88,6 @@ export function useVoiceCycle({
         let held = micMode === 'hold'
         let ended = false
         let finalText = ''
-        let acceptedText: string | null = null
         const expected = stage === 'listening-answer' ? answerText : expectedTarget ?? displayText
         const settle = () => {
           if (settled || cancelled) return false
@@ -106,15 +105,8 @@ export function useVoiceCycle({
         const acceptPrefix = (text: string) => {
           const prefix = fastMatch ? findMatchingSpeechPrefix(expected, text) : null
           if (prefix === null) return false
-          acceptedText = prefix
           setTranscript({ round, lang, text: prefix, matches: true })
-          if (held) {
-            ended = true
-            setStatus('waiting')
-            speech.cancelListening()
-          } else {
-            submit(prefix, true)
-          }
+          submit(prefix, true)
           return true
         }
         const finishCapture = () => {
@@ -124,14 +116,13 @@ export function useVoiceCycle({
         if (held) {
           stopOnRelease = () => {
             held = false
-            if (acceptedText !== null) submit(acceptedText)
-            else if (ended) finishCapture()
+            if (ended) finishCapture()
             else speech.stopListening()
           }
         }
         setStatus('waiting')
         speech.startListening(lang, (text) => {
-          if (cancelled || settled || acceptedText !== null) return
+          if (cancelled || settled) return
           finalText = text.trim()
           if (acceptPrefix(finalText)) return
           setTranscript(finalText ? { round, lang, text: finalText, matches: isSpeechMatch(expected, finalText) } : null)
@@ -139,20 +130,20 @@ export function useVoiceCycle({
         }, {
           continuous: micMode === 'hold',
           onInterim: (text) => {
-            if (cancelled || settled || acceptedText !== null) return
+            if (cancelled || settled) return
             const candidate = text.trim()
             if (acceptPrefix(candidate)) return
             setTranscript(candidate ? { round, lang, text: candidate, matches: isSpeechMatch(expected, candidate) } : null)
           },
-          onStart: () => { if (!cancelled && !settled && acceptedText === null) setStatus(stage) },
+          onStart: () => { if (!cancelled && !settled) setStatus(stage) },
           onEnd: () => {
-            if (cancelled || settled || acceptedText !== null) return
+            if (cancelled || settled) return
             ended = true
             if (held) setStatus('waiting')
             else finishCapture()
           },
           onError: (error) => {
-            if (acceptedText === null && settle()) {
+            if (settle()) {
               handleRecognitionError(error, retry)
             }
           },
@@ -178,11 +169,7 @@ export function useVoiceCycle({
 
     const startRepeatListening = () => {
       listen(targetLang, 'listening-repeat', heardTarget => {
-        const correct = isSpeechMatch(expectedTarget ?? displayText, heardTarget)
-        if (exercise === 'pronunciation') { grade(correct); return }
-        const toneDuration = audioEnabled ? playSpeechFeedback(correct) : 0
-        setStatus(correct ? 'waiting' : 'retry-repeat')
-        speakTimer = window.setTimeout(correct ? startAnswerListening : startRepeatListening, Math.max(700, toneDuration + 80))
+        grade(isSpeechMatch(expectedTarget ?? displayText, heardTarget))
       }, startRepeatListening)
     }
 

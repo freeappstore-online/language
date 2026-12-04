@@ -11,34 +11,24 @@ vi.mock('../services/speech.ts', () => ({ speech: {
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
 
-it('retries Russian until matched, then switches only the meaning step to English', async () => {
+it('grades target pronunciation without waiting for a source-language meaning', async () => {
   vi.useFakeTimers()
   const round: FlashCardRound = {
     card: { word: 'window', emoji: '🪟', translations: { ru: 'окно', en: 'window' } },
     correctSide: 'left', leftOption: 'window', rightOption: 'door',
   }
   const onAnswer = vi.fn()
-  const { result, unmount } = renderHook(() => useVoiceCycle({
+  const { unmount } = renderHook(() => useVoiceCycle({
     round, targetLang: 'ru', nativeLang: 'en', audioEnabled: false, micMode: 'auto',
-    exercise: 'repeat-and-meaning', speechRate: 0.9, active: true, transitioning: false, onAnswer,
+    exercise: 'pronunciation', speechRate: 0.9, active: true, transitioning: false, onAnswer,
   }))
   const listen = vi.mocked(speech.startListening)
   expect(listen.mock.calls[0][0]).toBe('ru')
-  act(() => listen.mock.calls[0][1]('window'))
-  await act(async () => { await vi.advanceTimersByTimeAsync(700) })
-  expect(listen.mock.calls[1][0]).toBe('ru')
-  expect(onAnswer).not.toHaveBeenCalled()
-
-  act(() => listen.mock.calls[1][1]('Окно окно'))
-  await act(async () => { await vi.advanceTimersByTimeAsync(700) })
-  expect(listen.mock.calls[2][0]).toBe('en')
-  act(() => listen.mock.calls[2][2]?.onStart?.())
-  expect(result.current.recognitionLang).toBe('en')
-  act(() => listen.mock.calls[2][1]('WINDOW window'))
+  act(() => listen.mock.calls[0][1]('Окно окно'))
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
-
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+  expect(listen).toHaveBeenCalledTimes(1)
   unmount()
-  expect(speech.cancelListening).toHaveBeenCalled()
   act(() => listen.mock.calls[0][1]('late callback'))
   expect(onAnswer).toHaveBeenCalledTimes(1)
 })
@@ -84,22 +74,23 @@ it.each(['interim', 'final'])('accepts the first correct prefix from %s immediat
   unmount()
 })
 
-it('latches a held correct prefix, stops capture, and grades only on release', async () => {
+it('grades a held correct prefix immediately without requiring microphone release', async () => {
   const { capture, onAnswer, result, unmount } = renderFastCapture('hold')
   act(() => capture[2]?.onInterim?.('бэ banana'))
   expect(speech.cancelListening).toHaveBeenCalledTimes(1)
-  expect(onAnswer).not.toHaveBeenCalled()
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(result.current.transcript).toMatchObject({ text: 'бэ', matches: true })
   act(() => {
     capture[2]?.onInterim?.('неверно')
     capture[1]('неверно')
     capture[2]?.onError?.('network')
     capture[2]?.onEnd?.()
+    result.current.releaseMic()
+    result.current.releaseMic()
   })
   await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-  expect(onAnswer).not.toHaveBeenCalled()
-  expect(result.current.transcript).toMatchObject({ text: 'бэ', matches: true })
-  act(() => { result.current.releaseMic(); result.current.releaseMic() })
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onAnswer).toHaveBeenCalledTimes(1)
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
   expect(speech.stopListening).not.toHaveBeenCalled()
   unmount()
 })
@@ -153,9 +144,11 @@ it('keeps final-result behavior for a wrong held interim and when fast matching 
 })
 
 it.each([
-  { exercise: 'pronunciation', expected: 'окно', lang: 'ru' },
-  { exercise: 'meaning', expected: 'window', lang: 'en' },
-] as const)('accepts matching $exercise words before any final result', ({ exercise, expected, lang }) => {
+  { exercise: 'pronunciation', expected: 'окно', lang: 'ru', micMode: 'auto' },
+  { exercise: 'pronunciation', expected: 'окно', lang: 'ru', micMode: 'hold' },
+  { exercise: 'meaning', expected: 'window', lang: 'en', micMode: 'auto' },
+  { exercise: 'meaning', expected: 'window', lang: 'en', micMode: 'hold' },
+] as const)('submits $exercise in $micMode mode on the first correct prefix', async ({ exercise, expected, lang, micMode }) => {
   vi.useFakeTimers()
   const round: FlashCardRound = {
     card: { word: 'window', emoji: '🪟', translations: { ru: 'окно', en: 'window' } },
@@ -163,37 +156,23 @@ it.each([
   }
   const onAnswer = vi.fn()
   const { result, unmount } = renderHook(() => useVoiceCycle({
-    round, targetLang: 'ru', nativeLang: 'en', audioEnabled: false, micMode: 'auto',
+    round, targetLang: 'ru', nativeLang: 'en', audioEnabled: false, micMode,
     exercise, fastMatch: true, speechRate: 0.9, active: true, transitioning: false, onAnswer,
   }))
-  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  if (micMode === 'hold') act(() => result.current.pressMic())
+  const listen = vi.mocked(speech.startListening)
+  const capture = listen.mock.lastCall!
   expect(capture[0]).toBe(lang)
   act(() => capture[2]?.onInterim?.(`${expected.toUpperCase()} banana`))
   expect(result.current.transcript).toMatchObject({ lang, text: expected, matches: true })
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
-  unmount()
-})
-
-it('matches each combined step independently and switches language only after the target prefix', async () => {
-  vi.useFakeTimers()
-  const round: FlashCardRound = {
-    card: { word: 'ice cream', emoji: '', translations: { ru: 'мороженое', en: 'ice cream' } },
-    correctSide: 'left', leftOption: 'ice cream', rightOption: 'door',
-  }
-  const onAnswer = vi.fn()
-  const { unmount } = renderHook(() => useVoiceCycle({
-    round, targetLang: 'ru', nativeLang: 'en', audioEnabled: false, micMode: 'auto',
-    exercise: 'repeat-and-meaning', fastMatch: true, speechRate: 0.9, active: true, transitioning: false, onAnswer,
-  }))
-  const listen = vi.mocked(speech.startListening)
-  act(() => listen.mock.lastCall![2]?.onInterim?.('мороженое неверно'))
-  expect(onAnswer).not.toHaveBeenCalled()
-  await act(async () => { await vi.advanceTimersByTimeAsync(700) })
-  const meaning = listen.mock.lastCall!
-  expect(meaning[0]).toBe('en')
-  act(() => meaning[2]?.onInterim?.('ice'))
-  expect(onAnswer).not.toHaveBeenCalled()
-  act(() => meaning[2]?.onInterim?.('ice cream blah'))
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  act(() => {
+    capture[1]('wrong late words')
+    capture[2]?.onEnd?.()
+    result.current.releaseMic()
+  })
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+  expect(onAnswer).toHaveBeenCalledTimes(1)
+  expect(listen).toHaveBeenCalledTimes(1)
   unmount()
 })

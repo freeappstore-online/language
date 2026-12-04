@@ -9,7 +9,7 @@ export type MotionPreference = 'full' | 'reduced'
 export type SurfacePreference = 'soft' | 'bold'
 export type PracticeInputMode = 'keyboard' | 'speak'
 export type FlashcardMicMode = 'auto' | 'hold'
-export type FlashcardSpeechExercise = 'repeat-and-meaning' | 'meaning' | 'pronunciation'
+export type FlashcardSpeechExercise = 'meaning' | 'pronunciation'
 export type DictionaryViewPreference = 'dictionary' | 'thesaurus' | 'translation'
 export type SpeechSpeedPreference = 'slow' | 'normal' | 'fast'
 export type CardDelayPreference = 'none' | 'short' | 'medium' | 'long'
@@ -63,7 +63,7 @@ const defaults: Settings = {
   flashcardListenFirst: false,
   flashcardInputMode: 'keyboard',
   flashcardMicMode: 'auto',
-  flashcardSpeechExercise: 'repeat-and-meaning',
+  flashcardSpeechExercise: 'pronunciation',
   sentenceInputMode: 'keyboard',
   dictionaryDefaultView: 'dictionary',
   cardLevel: 1,
@@ -80,6 +80,10 @@ export function loadSettings(): Settings {
       ?? localStorage.getItem('lango-settings') // migrate old key
     if (raw) {
       const parsed = JSON.parse(raw)
+      // Replace the old two-answer default with one correct pronunciation per card.
+      if (parsed.flashcardSpeechExercise === 'repeat-and-meaning') {
+        parsed.flashcardSpeechExercise = 'pronunciation'
+      }
       // migrate old fontSize to new split
       if (parsed.fontSize && !parsed.labelSize) {
         parsed.labelSize = parsed.fontSize

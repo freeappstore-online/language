@@ -21,7 +21,9 @@ export function loadScores(scope: ScoreScope = 'flashcards'): FlashCardScore {
 }
 
 function saveScores(scores: FlashCardScore, scope: ScoreScope) {
-  localStorage.setItem(getScoresKey(scope), JSON.stringify(scores))
+  try {
+    localStorage.setItem(getScoresKey(scope), JSON.stringify(scores))
+  } catch { /* Continue practice with in-memory scores if storage is full or blocked. */ }
 }
 
 export function recordAnswer(scores: FlashCardScore, correct: boolean, scope: ScoreScope = 'flashcards'): FlashCardScore {
@@ -56,7 +58,9 @@ export function loadWordStats(): WordStatsMap {
 }
 
 function saveWordStats(stats: WordStatsMap) {
-  localStorage.setItem(WORD_STATS_KEY, JSON.stringify(stats))
+  try {
+    localStorage.setItem(WORD_STATS_KEY, JSON.stringify(stats))
+  } catch { /* Persistence must not interrupt grading or card advancement. */ }
 }
 
 export function recordWordAnswer(stats: WordStatsMap, word: string, correct: boolean): WordStatsMap {

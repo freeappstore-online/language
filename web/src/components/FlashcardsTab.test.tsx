@@ -185,3 +185,82 @@ it.each([
     vi.unstubAllGlobals()
   }
 })
+
+it.each(['freelang-flashcard-scores', 'freelang-word-stats'])(
+  'advances a correctly spoken word when saving %s fails',
+  async (blockedKey) => {
+    class Utterance {
+      onend?: () => void
+    }
+    const start = vi.fn<() => void>()
+    const stop = vi.fn<() => void>()
+    class Recognition {
+      onstart?: () => void
+      onend?: () => void
+      onerror?: (event: { error: string }) => void
+      onresult?: (event: { results: { 0: { transcript: string }; isFinal: boolean }[] }) => void
+      start = start
+      stop = stop
+      abort = stop
+    }
+    const speak = vi.mocked(window.speechSynthesis.speak)
+    speak.mockClear()
+    vi.mocked(playSpeechFeedback).mockClear()
+    vi.stubGlobal('SpeechSynthesisUtterance', Utterance)
+    vi.stubGlobal('SpeechRecognition', Recognition)
+    let save: ReturnType<typeof vi.spyOn> | undefined
+
+    try {
+      const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+      const { container, unmount } = render(<FlashcardsTab
+        nativeLang="en" targetLang="ru" uiLang="en" level={1} levelLabel="Level 1"
+        dictionaryDefaultView="dictionary" audioEnabled inputMode="speak" micMode="auto"
+        correctDelay={400}
+        listenOnly={false} showStats={false} onShowStatsChange={vi.fn()}
+      />)
+      const replay = await screen.findByRole('button', { name: 'Speaker' })
+      if (!speak.mock.calls.length) fireEvent.click(replay)
+      await waitFor(() => expect(speak).toHaveBeenCalled())
+      await act(async () => { speak.mock.lastCall?.[0].onend?.(new Event('end') as SpeechSynthesisEvent) })
+      await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+      const recognition = start.mock.contexts[0] as Recognition
+      const firstWord = container.querySelector('.card-text-prompt')!.textContent!
+      const setItem = Storage.prototype.setItem
+      save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+        if (key === blockedKey) throw new DOMException('Storage is full', 'QuotaExceededError')
+        setItem.call(this, key, value)
+      })
+      vi.useFakeTimers()
+
+      expect(() => act(() => {
+        recognition.onstart?.()
+        recognition.onresult?.({ results: [{ 0: { transcript: `${firstWord} extra words` }, isFinal: false }] })
+      })).not.toThrow()
+      expect(save).toHaveBeenCalledWith(blockedKey, expect.any(String))
+      expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(true)
+      expect(container.querySelector('[data-result="correct"]')).toBeVisible()
+
+      act(() => { vi.advanceTimersByTime(399) })
+      expect(container.querySelector('.card-text-prompt')).toHaveTextContent(firstWord)
+      act(() => { vi.advanceTimersByTime(1) })
+      const nextWord = container.querySelector('.card-text-prompt')!.textContent!
+      expect(nextWord).not.toBe(firstWord)
+      expect(container.querySelector('[data-result]')).toBeNull()
+
+      act(() => {
+        recognition.onresult?.({ results: [{ 0: { transcript: 'wrong late result' }, isFinal: true }] })
+        recognition.onerror?.({ error: 'no-speech' })
+        recognition.onend?.()
+        vi.advanceTimersByTime(1100)
+      })
+      expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(true)
+      expect(container.querySelector('.card-text-prompt')).toHaveTextContent(nextWord)
+      expect(container.querySelector('[data-result]')).toBeNull()
+      unmount()
+    } finally {
+      save?.mockRestore()
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+  },
+)

@@ -21,7 +21,7 @@ describe('settings service', () => {
       flashcardListenFirst: false,
       flashcardInputMode: 'keyboard',
       flashcardMicMode: 'auto',
-      flashcardSpeechExercise: 'repeat-and-meaning',
+      flashcardSpeechExercise: 'pronunciation',
       sentenceInputMode: 'keyboard',
       dictionaryDefaultView: 'dictionary',
       cardLevel: 1,
@@ -100,5 +100,12 @@ describe('settings service', () => {
 
     expect(JSON.parse(localStorage.getItem('freelang-settings') ?? 'null')).toEqual(next)
     expect(loadSettings()).toEqual(next)
+  })
+
+  it('migrates the old two-answer exercise without changing a separately selected exercise', () => {
+    localStorage.setItem('freelang-settings', JSON.stringify({ flashcardSpeechExercise: 'repeat-and-meaning' }))
+    expect(loadSettings().flashcardSpeechExercise).toBe('pronunciation')
+    localStorage.setItem('freelang-settings', JSON.stringify({ flashcardSpeechExercise: 'meaning' }))
+    expect(loadSettings().flashcardSpeechExercise).toBe('meaning')
   })
 })

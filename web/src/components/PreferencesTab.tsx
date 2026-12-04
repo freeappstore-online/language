@@ -173,7 +173,6 @@ export function PreferencesTab({
                 options={[
                   { value: 'meaning', label: tt('meaningExercise'), detail: tt('meaningExerciseDetail') },
                   { value: 'pronunciation', label: tt('pronunciationExercise'), detail: tt('pronunciationExerciseDetail') },
-                  { value: 'repeat-and-meaning', label: tt('combinedSpeechExercise'), detail: tt('combinedSpeechExerciseDetail') },
                 ]}
               />
             </SettingsPanel>

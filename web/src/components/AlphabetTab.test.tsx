@@ -37,7 +37,7 @@ it('retries a wrong Russian letter and advances after a correct letter name', as
   unmount()
 })
 
-it('waits for hold release, accepts a glyph, and cancels pending advancement on navigation', async () => {
+it('accepts a held glyph without waiting for release and cancels pending advancement on navigation', async () => {
   vi.useFakeTimers()
   const { container, unmount } = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled={false} rate={0.9} inputMode="speak" micMode="hold" />)
   const listen = vi.mocked(speech.startListening)
@@ -53,7 +53,7 @@ it('waits for hold release, accepts a glyph, and cancels pending advancement on 
   expect(screen.getByLabelText('Recognized speech')).toHaveTextContent('а')
   expect(screen.getByRole('button', { name: 'Flip card: А' })).toContainElement(screen.getByLabelText('Recognized speech'))
   expect(screen.getByLabelText('Recognized speech')).toHaveAttribute('data-matched', 'true')
-  expect(container.querySelector('[data-result]')).toBeNull()
+  expect(container.querySelector('[data-result="correct"]')).toBeInTheDocument()
   fireEvent.keyUp(mic, { key: ' ' })
   act(() => listen.mock.lastCall?.[2]?.onEnd?.())
   expect(container.querySelector('[data-result="correct"]')).toBeInTheDocument()

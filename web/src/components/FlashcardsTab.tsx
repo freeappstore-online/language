@@ -23,7 +23,7 @@ export function FlashcardsTab({
   audioEnabled,
   inputMode,
   micMode = 'auto',
-  speechExercise = 'repeat-and-meaning',
+  speechExercise = 'pronunciation',
   dictionaryDefaultView,
   uiLang,
   level,
@@ -306,7 +306,6 @@ export function FlashcardsTab({
                         {{
                           idle: '',
                           waiting: '',
-                          'retry-repeat': t(uiLang, 'repeatWord'),
                           'ready-repeat': t(uiLang, 'holdToSpeak'),
                           'ready-answer': t(uiLang, 'sayMeaning'),
                           prompting: playingPrompt ? t(uiLang, 'playingWordPrompt') : '',
