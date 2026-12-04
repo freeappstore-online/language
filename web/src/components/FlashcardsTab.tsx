@@ -6,13 +6,12 @@ import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
 
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
-import { evaluateVoiceAttempt } from '../services/flashcardsVoice.ts'
 import { t } from '../services/i18n.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useCardRound } from '../hooks/useCardRound.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { useSpeech } from '../useSpeech.ts'
-import type { PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
+import type { PracticeInputMode, DictionaryViewPreference, FlashcardMicMode, FlashcardSpeechExercise } from '../services/settings.ts'
 
 const speechCue = 'relative flex size-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'
 const speechPulse = 'pulse-ring pointer-events-none absolute inset-0 rounded-full border border-current motion-reduce:hidden'
@@ -22,6 +21,8 @@ export function FlashcardsTab({
   targetLang,
   audioEnabled,
   inputMode,
+  micMode = 'auto',
+  speechExercise = 'repeat-and-meaning',
   dictionaryDefaultView,
   uiLang,
   level,
@@ -37,6 +38,8 @@ export function FlashcardsTab({
   targetLang: string
   audioEnabled: boolean
   inputMode: PracticeInputMode
+  micMode?: FlashcardMicMode
+  speechExercise?: FlashcardSpeechExercise
   dictionaryDefaultView: DictionaryViewPreference
   uiLang: string
   level: number
@@ -83,18 +86,18 @@ export function FlashcardsTab({
   })
 
   // --- Voice recognition cycle (speak mode) ---
-  const handleVoiceAnswer = useCallback((heardTarget: string, heardAnswer: string) => {
+  const handleVoiceAnswer = useCallback((correct: boolean) => {
     if (transitioning || !round) return
-    const evaluation = evaluateVoiceAttempt(displayText, heardTarget, correctAnswer, heardAnswer)
-    // Voice answers always use left/right based on correctness for scoring
-    answer(evaluation.answerMatched ? round.correctSide : (round.correctSide === 'left' ? 'right' : 'left'))
-  }, [answer, correctAnswer, displayText, round, transitioning])
+    answer(correct ? round.correctSide : (round.correctSide === 'left' ? 'right' : 'left'))
+  }, [answer, round, transitioning])
 
   const voice = useVoiceCycle({
     round,
     targetLang,
     nativeLang,
     audioEnabled,
+    micMode,
+    exercise: speechExercise,
     speechRate,
     active: inputMode === 'speak' && !showStats && !result,
     transitioning,
@@ -103,6 +106,8 @@ export function FlashcardsTab({
   const { isSpeaking } = useSpeech()
   const playingPrompt = voice.status === 'prompting' && isSpeaking
   const micLive = voice.status === 'listening-repeat' || voice.status === 'listening-answer'
+  const micReady = voice.status === 'ready-repeat' || voice.status === 'ready-answer'
+  const holdToSpeak = micMode === 'hold' && !result && !transitioning
   const micRetry = voice.status === 'blocked' || voice.status === 'failed'
   const micUnavailable = micRetry || voice.status === 'unsupported'
   const cardRef = useRef<HTMLDivElement>(null)
@@ -179,17 +184,19 @@ export function FlashcardsTab({
                   ref={cardRef}
                   tabIndex={inputMode === 'speak' ? -1 : undefined}
                   aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
-                  className={`relative flex w-full max-w-[24rem] flex-col items-center justify-center gap-2 rounded-[1.25rem] border px-3 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none transition-colors duration-200 sm:gap-3 sm:rounded-[2rem] sm:px-5 sm:py-8 ${
+                  data-result={result ?? undefined}
+                  className={`relative flex w-full max-w-[24rem] flex-col items-center justify-center gap-2 rounded-[1.25rem] border px-3 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none transition-colors duration-200 motion-reduce:transition-none! sm:gap-3 sm:rounded-[2rem] sm:px-5 sm:py-8 ${
                     result === 'correct'
                       ? 'border-[var(--success)] bg-[var(--mint-soft)]'
                       : result === 'wrong'
-                        ? 'border-[var(--error)] bg-[var(--error)]/10'
+                        ? 'border-[var(--error)] bg-[var(--error)]/10 ring-2 ring-[var(--error)] ring-inset'
                         : 'border-[var(--line-strong)]'
                   } ${inputMode === 'keyboard' && !result ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   style={{
                     background: result ? undefined : 'var(--card-gradient)',
                     transform: inputMode === 'keyboard' ? `translateX(${swipe.dragX}px) rotate(${swipe.dragX * 0.08}deg)` : 'none',
-                    transition: transitioning ? 'transform 0.35s ease-out, opacity 0.35s ease-out' : 'none',
+                    transition: transitioning ? 'transform 0.35s ease-out, opacity 0.35s ease-out'
+                      : result === 'wrong' && inputMode === 'keyboard' ? 'transform 0.19s cubic-bezier(0.28, 1.5, 0.55, 1)' : 'none',
                     opacity: transitioning ? 0 : 1,
                   }}
                   onPointerDown={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerDown : undefined}
@@ -243,21 +250,46 @@ export function FlashcardsTab({
                       )}
                       <button
                         type="button"
-                        aria-hidden={!micRetry}
-                        aria-label={t(uiLang, 'restartCard')}
-                        disabled={!micRetry}
-                        className={`${speechCue} data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
+                        aria-hidden={!micRetry && !holdToSpeak}
+                        aria-label={t(uiLang, micRetry ? 'restartCard' : 'holdToSpeak')}
+                        disabled={!micRetry && !holdToSpeak}
+                        className={`${speechCue} data-[ready=true]:border-[var(--mint)] data-[ready=true]:text-[var(--mint-deep)] data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
+                        data-ready={micReady}
                         data-live={micLive}
                         data-unavailable={micUnavailable}
+                        onPointerDown={(event) => {
+                          if (!micReady || event.button !== 0 || !event.isPrimary) return
+                          event.currentTarget.setPointerCapture?.(event.pointerId)
+                          voice.pressMic()
+                        }}
+                        onPointerUp={voice.releaseMic}
+                        onPointerCancel={voice.releaseMic}
+                        onLostPointerCapture={voice.releaseMic}
+                        onBlur={voice.releaseMic}
+                        onKeyDown={(event) => {
+                          if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
+                          event.preventDefault()
+                          if (!event.repeat) voice.pressMic()
+                        }}
+                        onKeyUp={(event) => {
+                          if (!holdToSpeak || micRetry || (event.key !== ' ' && event.key !== 'Enter')) return
+                          event.preventDefault()
+                          voice.releaseMic()
+                        }}
                         onClick={(event) => {
                           event.stopPropagation()
-                          voice.replay()
-                          cardRef.current?.focus({ preventScroll: true })
+                          if (micRetry) {
+                            voice.replay()
+                            cardRef.current?.focus({ preventScroll: true })
+                          } else if (holdToSpeak && event.detail === 0) {
+                            if (micReady) voice.pressMic()
+                            else voice.releaseMic()
+                          }
                         }}
                       >
                         {micLive && <span className={speechPulse} />}
                         {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-                        {voice.status === 'listening-answer' && (
+                        {(voice.status === 'listening-answer' || voice.status === 'ready-answer') && (
                           <Languages className="absolute -right-1 -top-1 size-5 rounded-full border border-[var(--mint)] bg-[var(--mint-soft)] p-0.5" />
                         )}
                       </button>
@@ -265,6 +297,8 @@ export function FlashcardsTab({
                         {{
                           idle: '',
                           waiting: '',
+                          'ready-repeat': t(uiLang, 'holdToSpeak'),
+                          'ready-answer': t(uiLang, 'sayMeaning'),
                           prompting: playingPrompt ? t(uiLang, 'playingWordPrompt') : '',
                           'listening-repeat': t(uiLang, listenOnly ? 'listenAndRepeat' : 'repeatWord'),
                           'listening-answer': t(uiLang, 'sayMeaning'),
@@ -318,6 +352,17 @@ export function FlashcardsTab({
 
               {/* Feedback below card */}
               <div className="shrink-0 text-center text-sm font-semibold" style={{ minHeight: '1.5em' }}>
+                {inputMode === 'speak' && voice.transcript?.text && (
+                  <blockquote
+                    className="card-text-feedback mx-auto mb-1 w-fit max-w-full break-words rounded-xl bg-[var(--glass)] px-3 py-1 text-[var(--ink)]"
+                    style={cardTextStyle('feedback', 0.875)}
+                    lang={voice.transcript.lang}
+                    dir="auto"
+                    aria-label={t(uiLang, 'recognizedSpeech')}
+                  >
+                    {voice.transcript.text}
+                  </blockquote>
+                )}
                 {feedback && (
                   <span className="card-text-feedback" style={{ ...cardTextStyle('feedback', 0.875), color: feedback.correct ? 'var(--success)' : 'var(--error)' }}>
                     {feedback.nativeWord} = {feedback.correctAnswer}

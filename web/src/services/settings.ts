@@ -8,6 +8,8 @@ export type FontSizePreference = 'small' | 'medium' | 'large' | 'xlarge'
 export type MotionPreference = 'full' | 'reduced'
 export type SurfacePreference = 'soft' | 'bold'
 export type PracticeInputMode = 'keyboard' | 'speak'
+export type FlashcardMicMode = 'auto' | 'hold'
+export type FlashcardSpeechExercise = 'repeat-and-meaning' | 'meaning' | 'pronunciation'
 export type DictionaryViewPreference = 'dictionary' | 'thesaurus' | 'translation'
 export type SpeechSpeedPreference = 'slow' | 'normal' | 'fast'
 export type CardDelayPreference = 'none' | 'short' | 'medium' | 'long'
@@ -36,6 +38,8 @@ export interface Settings {
   surface: SurfacePreference
   flashcardAudio: boolean
   flashcardInputMode: PracticeInputMode
+  flashcardMicMode: FlashcardMicMode
+  flashcardSpeechExercise: FlashcardSpeechExercise
   sentenceInputMode: PracticeInputMode
   dictionaryDefaultView: DictionaryViewPreference
   cardLevel: number
@@ -56,6 +60,8 @@ const defaults: Settings = {
   surface: 'soft',
   flashcardAudio: true,
   flashcardInputMode: 'keyboard',
+  flashcardMicMode: 'auto',
+  flashcardSpeechExercise: 'repeat-and-meaning',
   sentenceInputMode: 'keyboard',
   dictionaryDefaultView: 'dictionary',
   cardLevel: 1,

@@ -1,6 +1,6 @@
 {
-  "name": "FreeLanguageApp",
-  "short_name": "FreeLang",
+  "name": "Language Practice",
+  "short_name": "Practice",
   "description": "Language practice with flashcards, voice, and translation",
   "id": "/",
   "start_url": "/cards",

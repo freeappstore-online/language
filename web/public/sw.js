@@ -1,4 +1,4 @@
-const CACHE = 'freelang-v7'
+const CACHE = 'freelang-v8'
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()

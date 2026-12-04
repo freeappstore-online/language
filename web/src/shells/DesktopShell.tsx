@@ -37,11 +37,6 @@ export function DesktopShell({ state }: { state: AppState }) {
         <div className="grid h-full grid-cols-[17rem_minmax(0,1fr)] gap-7">
           {/* Sidebar */}
           <aside className="flex flex-col gap-5 overflow-y-auto rounded-[2rem] border border-[var(--line)] bg-[var(--glass-strong)] p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--glass)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.22em] text-[var(--accent-deep)]">
-              <img src="/logo.svg" alt="" className="h-4 w-4 rounded-[0.35rem]" />
-              Free Language App
-            </div>
-
             <div className="grid gap-3">
               <LanguagePicker label={tt('native')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />
               <LanguagePicker label={tt('target')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />

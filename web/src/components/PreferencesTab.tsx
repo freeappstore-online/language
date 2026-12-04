@@ -155,6 +155,29 @@ export function PreferencesTab({
               />
             </SettingsPanel>
 
+            <SettingsPanel title={tt('flashcardSpeechExercise')} description={tt('flashcardSpeechExerciseDesc')}>
+              <ChoiceGrid<Settings['flashcardSpeechExercise']>
+                value={settings.flashcardSpeechExercise}
+                onChange={(flashcardSpeechExercise) => update({ flashcardSpeechExercise })}
+                options={[
+                  { value: 'meaning', label: tt('meaningExercise'), detail: tt('meaningExerciseDetail') },
+                  { value: 'pronunciation', label: tt('pronunciationExercise'), detail: tt('pronunciationExerciseDetail') },
+                  { value: 'repeat-and-meaning', label: tt('combinedSpeechExercise'), detail: tt('combinedSpeechExerciseDetail') },
+                ]}
+              />
+            </SettingsPanel>
+
+            <SettingsPanel title={tt('flashcardMicrophone')} description={tt('flashcardMicrophoneDesc')}>
+              <ChoiceGrid<Settings['flashcardMicMode']>
+                value={settings.flashcardMicMode}
+                onChange={(flashcardMicMode) => update({ flashcardMicMode })}
+                options={[
+                  { value: 'auto', label: tt('auto'), detail: tt('autoCaptureDetail') },
+                  { value: 'hold', label: tt('holdToSpeak'), detail: tt('holdToSpeakDetail') },
+                ]}
+              />
+            </SettingsPanel>
+
             <SettingsPanel title={tt('sentenceMode')} description={tt('sentenceModeDesc')}>
               <ChoiceGrid<PracticeInputMode>
                 value={settings.sentenceInputMode}

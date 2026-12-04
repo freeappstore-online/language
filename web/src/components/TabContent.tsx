@@ -44,6 +44,8 @@ export function TabContent({
             key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
+            micMode={settings.flashcardMicMode}
+            speechExercise={settings.flashcardSpeechExercise}
             dictionaryDefaultView={settings.dictionaryDefaultView} uiLang={settings.interfaceLang}
             level={currentLevel} levelLabel={currentLevelLabel} listenOnly={listenOnly}
             showStats={showStats} onShowStatsChange={setShowStats}

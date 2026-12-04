@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { playSpeechFeedback } from '../services/speechFeedback.ts'
+
+vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
 
 it('shows live speech cues and skips unscored cards in Speak mode', async () => {
   class Utterance {
@@ -100,6 +103,74 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
       utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
     })
     expect(start).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each([
+  { exercise: 'meaning', mode: 'hold', language: 'en', correct: false },
+  { exercise: 'pronunciation', mode: 'auto', language: 'ru', correct: true },
+] as const)('recognizes and scores $exercise with $mode capture', async ({ exercise, mode, language, correct }) => {
+  class Utterance {
+    onend?: () => void
+  }
+  const start = vi.fn<() => void>()
+  const stop = vi.fn<() => void>()
+  class Recognition {
+    lang = ''
+    onstart?: () => void
+    onend?: () => void
+    onresult?: (event: { results: { 0: { transcript: string }; isFinal: boolean }[] }) => void
+    start = start
+    stop = stop
+  }
+  const speak = vi.mocked(window.speechSynthesis.speak)
+  speak.mockClear()
+  vi.mocked(playSpeechFeedback).mockClear()
+  vi.stubGlobal('SpeechSynthesisUtterance', Utterance)
+  vi.stubGlobal('SpeechRecognition', Recognition)
+
+  try {
+    const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+    const { container, unmount } = render(<FlashcardsTab
+      nativeLang="en" targetLang="ru" uiLang="en" level={1} levelLabel="Level 1"
+      dictionaryDefaultView="dictionary" audioEnabled inputMode="speak" micMode={mode}
+      speechExercise={exercise} listenOnly={false} showStats={false} onShowStatsChange={vi.fn()}
+    />)
+    const replay = await screen.findByRole('button', { name: 'Speaker' })
+    if (!speak.mock.calls.length) fireEvent.click(replay)
+    await waitFor(() => expect(speak).toHaveBeenCalled())
+    await act(async () => { speak.mock.lastCall?.[0].onend?.(new Event('end') as SpeechSynthesisEvent) })
+
+    const mic = mode === 'hold' ? screen.getByRole('button', { name: 'Hold to speak' }) : null
+    if (mic) {
+      expect(start).not.toHaveBeenCalled()
+      expect(mic).toHaveAttribute('data-ready', 'true')
+      fireEvent.keyDown(mic, { key: ' ' })
+    }
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+    const recognition = start.mock.contexts[0] as Recognition
+    expect(recognition.lang).toBe(language)
+    act(() => {
+      recognition.onstart?.()
+      recognition.onresult?.({ results: [{ 0: { transcript: 'partial speech' }, isFinal: false }] })
+    })
+    const transcript = screen.getByLabelText('Recognized speech')
+    expect(transcript).toHaveTextContent('partial speech')
+
+    const heard = correct ? container.querySelector('.card-text-prompt')!.textContent! : 'deliberately incorrect answer'
+    act(() => { recognition.onresult?.({ results: [{ 0: { transcript: heard }, isFinal: true }] }) })
+    expect(transcript).toHaveTextContent(heard)
+    if (mic) {
+      expect(playSpeechFeedback).not.toHaveBeenCalled()
+      fireEvent.keyUp(mic, { key: ' ' })
+      expect(stop).toHaveBeenCalledTimes(1)
+      act(() => recognition.onend?.())
+    }
+    expect(playSpeechFeedback).toHaveBeenCalledExactlyOnceWith(correct)
+    expect(container.querySelector('[data-result]')).toHaveAttribute('data-result', correct ? 'correct' : 'wrong')
+    unmount()
   } finally {
     vi.unstubAllGlobals()
   }

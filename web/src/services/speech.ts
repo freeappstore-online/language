@@ -90,19 +90,17 @@ class SpeechService {
 
     recognition.onresult = (e) => {
       if (this.recognition !== recognition) return
-      let final = ''
-      let interim = ''
+      const final: string[] = []
+      const interim: string[] = []
       for (let i = 0; i < e.results.length; i++) {
         const result = e.results[i]
-        if (result.isFinal) {
-          final += result[0].transcript
-        } else {
-          interim += result[0].transcript
-        }
+        const text = result[0].transcript.trim()
+        if (text) (result.isFinal ? final : interim).push(text)
       }
-      this.updateState({ transcript: final || interim })
-      if (interim) options.onInterim?.(interim)
-      if (final) onResult(final.trim())
+      const transcript = final.concat(interim).join(' ')
+      this.updateState({ transcript })
+      if (final.length) onResult(final.join(' '))
+      if (interim.length) options.onInterim?.(transcript)
     }
 
     recognition.onerror = (e) => {
