@@ -3,7 +3,8 @@ import { speech } from '../services/speech.ts'
 import { getCardDisplay } from '../services/vocabulary.ts'
 import type { FlashCardRound } from '../types.ts'
 
-type SpeakStatus = 'idle' | 'prompting' | 'listening-repeat' | 'listening-answer' | 'blocked' | 'unsupported'
+type ListeningStage = 'listening-repeat' | 'listening-answer'
+type SpeakStatus = 'idle' | 'prompting' | 'waiting' | ListeningStage | 'blocked' | 'unsupported'
 
 interface UseVoiceCycleOptions {
   round: FlashCardRound | null
@@ -47,31 +48,34 @@ export function useVoiceCycle({
         setStatus('unsupported')
         return
       }
+      setStatus('waiting')
       if (error === 'no-speech') {
         speakTimer = window.setTimeout(retry, 250)
       }
     }
 
-    const startAnswerListening = (heardTarget: string) => {
+    const listen = (lang: string, stage: ListeningStage, onResult: (text: string) => void, retry: () => void) => {
       if (cancelled) return
-      setStatus('listening-answer')
-      speech.startListening(nativeLang, (heardAnswer) => {
+      setStatus('waiting')
+      speech.startListening(lang, (text) => {
         if (cancelled) return
-        submitAnswer(heardTarget, heardAnswer)
+        setStatus('waiting')
+        onResult(text)
       }, {
-        onError: (error) => handleRecognitionError(error, () => startAnswerListening(heardTarget)),
+        onStart: () => { if (!cancelled) setStatus(stage) },
+        onEnd: () => { if (!cancelled) setStatus(current => current === stage ? 'waiting' : current) },
+        onError: (error) => handleRecognitionError(error, retry),
       })
     }
 
+    const startAnswerListening = (heardTarget: string) => {
+      listen(nativeLang, 'listening-answer', heardAnswer => submitAnswer(heardTarget, heardAnswer), () => startAnswerListening(heardTarget))
+    }
+
     const startRepeatListening = () => {
-      if (cancelled) return
-      setStatus('listening-repeat')
-      speech.startListening(targetLang, (heardTarget) => {
-        if (cancelled) return
+      listen(targetLang, 'listening-repeat', heardTarget => {
         speakTimer = window.setTimeout(() => startAnswerListening(heardTarget), 160)
-      }, {
-        onError: (error) => handleRecognitionError(error, startRepeatListening),
-      })
+      }, startRepeatListening)
     }
 
     const runSpeakCycle = async () => {

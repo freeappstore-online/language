@@ -1,7 +1,7 @@
 import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { CardDictionary } from './practice/CardDictionary.tsx'
-import { useCallback, useEffect } from 'react'
-import { Volume2 } from 'lucide-react'
+import { useCallback, useEffect, useRef } from 'react'
+import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
 
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -10,7 +10,11 @@ import { t } from '../services/i18n.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useCardRound } from '../hooks/useCardRound.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { useSpeech } from '../useSpeech.ts'
 import type { PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
+
+const speechCue = 'relative flex size-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'
+const speechPulse = 'pulse-ring pointer-events-none absolute inset-0 rounded-full border border-current motion-reduce:hidden'
 
 export function FlashcardsTab({
   nativeLang,
@@ -45,7 +49,7 @@ export function FlashcardsTab({
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, result, transitioning, feedback, wordStats, display, correctAnswer, answer, focusCard,
+    words, round, result, transitioning, feedback, wordStats, display, correctAnswer, answer, skip, focusCard,
   } = useCardRound({
     level,
     nativeLang,
@@ -95,23 +99,40 @@ export function FlashcardsTab({
     transitioning,
     onAnswer: handleVoiceAnswer,
   })
+  const { isSpeaking } = useSpeech()
+  const playingPrompt = voice.status === 'prompting' && isSpeaking
+  const micLive = voice.status === 'listening-repeat' || voice.status === 'listening-answer'
+  const micUnavailable = voice.status === 'blocked' || voice.status === 'unsupported'
+  const cardRef = useRef<HTMLDivElement>(null)
+  const cardVisible = Boolean(round) && !showStats
+
+  useEffect(() => {
+    if (inputMode === 'speak' && cardVisible) cardRef.current?.focus({ preventScroll: true })
+  }, [inputMode, cardVisible])
 
   // --- Keyboard shortcuts ---
   useEffect(() => {
-    if (inputMode !== 'keyboard') return
+    if (showStats) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (transitioning || result) return
-      const tag = (event.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (transitioning || result || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable]')) return
+      const activationKey = event.key === 'Enter' || event.key === ' '
+      if (inputMode === 'speak') {
+        if (!activationKey || target?.closest('button, a, [role="button"], [role="dialog"]')) return
+        event.preventDefault()
+        if (!event.repeat) skip()
+        return
+      }
       if (event.key === 'ArrowLeft') { event.preventDefault(); answer('left') }
       if (event.key === 'ArrowRight') { event.preventDefault(); answer('right') }
       if (event.key === 'ArrowUp' && round) { event.preventDefault(); void speech.speak(round.leftOption, nativeLang, speechRate) }
       if (event.key === 'ArrowDown' && round) { event.preventDefault(); void speech.speak(round.rightOption, nativeLang, speechRate) }
-      if ((event.key === 'Enter' || event.key === ' ') && displayText) { event.preventDefault(); void speech.speak(displayText, targetLang, speechRate) }
+      if (activationKey && displayText) { event.preventDefault(); void speech.speak(displayText, targetLang, speechRate) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [answer, displayText, inputMode, nativeLang, result, round, speechRate, targetLang, transitioning])
+  }, [answer, displayText, inputMode, nativeLang, result, round, showStats, skip, speechRate, targetLang, transitioning])
 
   // --- Cleanup ---
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
@@ -153,6 +174,9 @@ export function FlashcardsTab({
               {/* Card */}
               <div className="flex flex-1 items-center justify-center overflow-hidden">
                 <div
+                  ref={cardRef}
+                  tabIndex={inputMode === 'speak' ? -1 : undefined}
+                  aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
                   className={`relative flex w-full max-w-[24rem] flex-col items-center justify-center gap-2 rounded-[1.25rem] border px-3 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none transition-colors duration-200 sm:gap-3 sm:rounded-[2rem] sm:px-5 sm:py-8 ${
                     result === 'correct'
                       ? 'border-[var(--success)] bg-[var(--mint-soft)]'
@@ -197,21 +221,37 @@ export function FlashcardsTab({
                     </div>
                   )}
                   {inputMode === 'speak' && (
-                    <div className="mt-2 flex items-center gap-2 text-xs text-[var(--muted)]">
-                      {audioEnabled && !result && !transitioning && (
+                    <div className="mt-2 flex items-center gap-4">
+                      {audioEnabled && (
                         <button
                           type="button"
-                          className="rounded-full border border-[var(--line)] p-2"
+                          className={`${speechCue} data-[playing=true]:border-[var(--sky)] data-[playing=true]:bg-[var(--sky-soft)] data-[playing=true]:text-[var(--sky-deep)]`}
+                          data-playing={playingPrompt}
+                          disabled={!!result || transitioning}
                           aria-label={t(uiLang, 'speaker')}
                           onClick={(event) => { event.stopPropagation(); voice.replay() }}
                         >
-                          <Volume2 className="h-4 w-4" />
+                          {playingPrompt && <span className={speechPulse} aria-hidden="true" />}
+                          <Volume2 className="size-5" aria-hidden="true" />
                         </button>
                       )}
-                      <span role="status">
+                      <span
+                        aria-hidden="true"
+                        className={`${speechCue} data-[live=true]:border-[var(--mint)] data-[live=true]:bg-[var(--mint-soft)] data-[live=true]:text-[var(--mint-deep)] data-[unavailable=true]:text-[var(--error)]`}
+                        data-live={micLive}
+                        data-unavailable={micUnavailable}
+                      >
+                        {micLive && <span className={speechPulse} />}
+                        {micUnavailable ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+                        {voice.status === 'listening-answer' && (
+                          <Languages className="absolute -right-1 -top-1 size-5 rounded-full border border-[var(--mint)] bg-[var(--mint-soft)] p-0.5" />
+                        )}
+                      </span>
+                      <span role="status" className="sr-only">
                         {{
                           idle: '',
-                          prompting: t(uiLang, 'playingWordPrompt'),
+                          waiting: '',
+                          prompting: playingPrompt ? t(uiLang, 'playingWordPrompt') : '',
                           'listening-repeat': t(uiLang, listenOnly ? 'listenAndRepeat' : 'repeatWord'),
                           'listening-answer': t(uiLang, 'sayMeaning'),
                           blocked: 'Microphone permission is blocked in this browser.',

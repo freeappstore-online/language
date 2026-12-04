@@ -58,6 +58,13 @@ export function useCardRound({ level, nativeLang, targetLang, correctDelay = 400
     setTransitioning(false)
   }, [nativeLang, targetLang, words])
 
+  const skip = useCallback(() => {
+    if (result || transitioning || !round || words.length < 2) return
+    window.clearTimeout(feedbackTimer.current)
+    setFeedback(null)
+    advanceToNext(round.card)
+  }, [advanceToNext, result, round, transitioning, words.length])
+
   const answer = useCallback((side: 'left' | 'right') => {
     if (result || transitioning || !round || words.length === 0) return false
     const correct = side === round.correctSide
@@ -121,6 +128,7 @@ export function useCardRound({ level, nativeLang, targetLang, correctDelay = 400
     display,
     correctAnswer,
     answer,
+    skip,
     focusCard,
   }
 }
