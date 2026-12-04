@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
+import { CardAppearanceControls } from './CardAppearanceControls.tsx'
 import { t } from '../services/i18n.ts'
 import type { Settings, ThemePreference, FontSizePreference, MotionPreference, SurfacePreference, PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
 
@@ -34,6 +35,12 @@ export function PreferencesTab({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2">
+              <SettingsPanel title={tt('cardAppearance')} description={tt('cardAppearanceDesc')}>
+                <CardAppearanceControls value={settings.cardAppearance} uiLang={settings.interfaceLang}
+                  onChange={cardAppearance => update({ cardAppearance })} />
+              </SettingsPanel>
+            </div>
             <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
               <div className="grid gap-3">
                 <LanguagePicker label={tt('nativeLanguage')} value={settings.nativeLang} onChange={(code) => update({ nativeLang: code })} />

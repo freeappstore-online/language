@@ -1,3 +1,4 @@
+import { cardImageSize } from '../../services/cardAppearance.ts'
 import { useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import { DictionarySheet } from './DictionarySheet.tsx'
@@ -36,7 +37,7 @@ export function CardDictionary({ englishWord, emoji, ...sheet }: Props) {
     <>
       <button
         className="drop-shadow-sm"
-        style={{ fontSize: 'calc(4.5rem * var(--content-scale))' }}
+        style={{ fontSize: cardImageSize(4.5) }}
         onClick={(event) => { event.stopPropagation(); void openDictionary() }}
       >
         {emoji}

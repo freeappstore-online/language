@@ -1,4 +1,8 @@
 {
+  "alphabet": "Alfabet",
+  "flipCard": "Odwróć kartę",
+  "nextCard": "Następna karta",
+  "previousCard": "Poprzednia karta",
   "cards": "Karty",
   "spelling": "Pisownia",
   "cloze": "Luki",

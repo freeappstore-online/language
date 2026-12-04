@@ -1,3 +1,4 @@
+import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadLevel, getLoadedWords } from '../services/vocabulary.ts'
 import { createMissingLetterRound, type MissingLetterRound } from '../services/missingLetters.ts'
@@ -334,9 +335,9 @@ export function MissingLetterTab({
                     </div>
                   )}
 
-                  <div className="drop-shadow-sm" style={{ fontSize: `calc(4.5rem * var(--content-scale))` }}>{round.card.emoji}</div>
-                  <div className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">{meaning}</div>
-                  <div className="display-font leading-none text-[var(--ink)]" style={{ fontSize: `calc(2.4rem * var(--content-scale))` }}>
+                  <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(4.5) }}>{round.card.emoji}</div>
+                  <div className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
+                  <div className="display-font leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>
                     {round.maskedText}
                   </div>
                   {inputMode === 'keyboard' ? (
@@ -346,14 +347,14 @@ export function MissingLetterTab({
                         onClick={() => handleAnswer('left')}
                         disabled={transitioning}
                       >
-                        <div className="font-semibold text-[var(--ink)]" style={{ fontSize: 'calc(0.875rem * var(--content-scale))' }}>← {round.leftOption}</div>
+                        <div className="font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</div>
                       </button>
                       <button
                         className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                         onClick={() => handleAnswer('right')}
                         disabled={transitioning}
                       >
-                        <div className="font-semibold text-[var(--ink)]" style={{ fontSize: 'calc(0.875rem * var(--content-scale))' }}>{round.rightOption} →</div>
+                        <div className="font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</div>
                       </button>
                     </div>
                   ) : (
@@ -363,12 +364,12 @@ export function MissingLetterTab({
                   )}
                   {result && lastFeedback && (
                     <div className="mt-1 w-full rounded-[1rem] border border-[var(--line)] bg-[var(--glass)] px-3 py-2">
-                      <div className="text-sm font-semibold" style={{ color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
+                      <div className="text-sm font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>
                         {lastFeedback.maskedWord} → {lastFeedback.correctWord}
                       </div>
                       {voiceAttempt && result === 'wrong' && (
                         <div className="mt-1 text-xs text-[var(--muted)]">
-                          {t(uiLang, 'answer')}: <span className="text-[var(--error)]">{voiceAttempt}</span>
+                          {t(uiLang, 'answer')}: <span className="text-[var(--error)]" style={cardTextStyle('feedback', 0.75)}>{voiceAttempt}</span>
                         </div>
                       )}
                     </div>

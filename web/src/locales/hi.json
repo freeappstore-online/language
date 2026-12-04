@@ -1,4 +1,8 @@
 {
+  "alphabet": "वर्णमाला",
+  "flipCard": "कार्ड पलटें",
+  "nextCard": "अगला कार्ड",
+  "previousCard": "पिछला कार्ड",
   "cards": "शब्द",
   "spelling": "वर्तनी",
   "cloze": "रिक्त स्थान",

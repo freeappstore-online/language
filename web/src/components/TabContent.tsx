@@ -5,6 +5,7 @@ import type { SentenceLengthFilter } from '../services/practiceContent.ts'
 import type { Mode } from '../types.ts'
 
 const FlashcardsTab = lazy(async () => ({ default: (await loadFlashcardsTab()).FlashcardsTab }))
+const AlphabetTab = lazy(async () => ({ default: (await import('./AlphabetTab.tsx')).AlphabetTab }))
 const MissingLetterTab = lazy(async () => ({ default: (await loadMissingLetterTab()).MissingLetterTab }))
 const ClozeTab = lazy(async () => ({ default: (await loadClozeTab()).ClozeTab }))
 const SentencesTab = lazy(async () => ({ default: (await loadSentencesTab()).SentencesTab }))
@@ -17,6 +18,7 @@ interface TabContentProps {
   currentLevel: number
   currentLevelLabel: string
   listenOnly: boolean
+  alphabetActive: boolean
   showStats: boolean
   setShowStats: (v: boolean) => void
   sentenceLengthFilter: SentenceLengthFilter
@@ -25,7 +27,7 @@ interface TabContentProps {
 }
 
 export function TabContent({
-  mode, settings, update, currentLevel, currentLevelLabel, listenOnly,
+  mode, settings, update, currentLevel, currentLevelLabel, listenOnly, alphabetActive,
   showStats, setShowStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
   prefsWrapper,
 }: TabContentProps) {
@@ -33,6 +35,10 @@ export function TabContent({
   const content = (() => {
     switch (mode) {
       case 'flashcards':
+        if (alphabetActive) {
+          return <AlphabetTab key={settings.targetLang} targetLang={settings.targetLang} uiLang={settings.interfaceLang}
+            audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]} />
+        }
         return (
           <FlashcardsTab
             key={deckKey}

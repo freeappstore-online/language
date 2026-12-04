@@ -16,7 +16,7 @@ export function DesktopShell({ state }: { state: AppState }) {
   const {
     mode, settings, update, navigate, showStats, setShowStats,
     listenOnly, sentenceLengthFilter, handleSentenceLengthFilterChange,
-    isPracticeMode, isWordPracticeMode, currentLevel, levelOptions, activeInputMode,
+    isPracticeMode, isWordPracticeMode, currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive,
   } = state
 
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
@@ -68,7 +68,7 @@ export function DesktopShell({ state }: { state: AppState }) {
 
             {/* Stats & Settings — visually separated */}
             <div className="mt-auto space-y-1 border-t border-[var(--line)] pt-3">
-              <button
+              {!alphabetActive && <button
                 className={`flex w-full items-center gap-2 rounded-[1rem] px-4 py-3 text-sm font-semibold transition duration-200 ${
                   showStats
                     ? 'border border-[var(--sky-soft)] bg-[var(--cool-gradient)] text-[var(--ink)] shadow-[var(--shadow-card)]'
@@ -78,7 +78,7 @@ export function DesktopShell({ state }: { state: AppState }) {
               >
                 <BarChart3 className="h-4 w-4" strokeWidth={1.7} />
                 {tt('stats')}
-              </button>
+              </button>}
               <button
                 className={`flex w-full items-center gap-2 rounded-[1rem] px-4 py-3 text-sm font-semibold transition duration-200 ${
                   mode === 'preferences'
@@ -98,19 +98,26 @@ export function DesktopShell({ state }: { state: AppState }) {
                 <div className="rounded-[1rem] border border-[var(--line)] bg-[var(--glass-soft)] p-3">
                   <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.15em] text-[var(--muted)]">Level</div>
                   <div className="rounded-[0.9rem] border border-[var(--line)] bg-[var(--glass)] px-3 py-2">
-                    <div className="text-sm font-semibold text-[var(--ink)]">Level {currentLevel}</div>
-                    <div className="text-xs text-[var(--muted)]">{currentLevelLabel}</div>
+                    <div className="text-sm font-semibold text-[var(--ink)]">{alphabetActive ? tt('alphabet') : `Level ${currentLevel}`}</div>
+                    {!alphabetActive && <div className="text-xs text-[var(--muted)]">{currentLevelLabel}</div>}
                   </div>
                   <div className="mt-3 grid max-h-52 grid-cols-2 gap-1 overflow-y-auto rounded-[0.9rem] border border-[var(--line)] bg-[var(--glass)] p-1">
+                    {alphabetAvailable && (
+                      <button type="button" aria-pressed={alphabetActive}
+                        className="col-span-2 rounded-[0.75rem] px-2 py-2 text-left text-xs font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
+                        onClick={() => { update({ flashcardDeck: 'alphabet' }); setShowStats(false) }}>
+                        {tt('alphabet')}
+                      </button>
+                    )}
                     {levelOptions.map((l) => (
                       <button
                         key={l}
                         className={`rounded-[0.75rem] px-2 py-2 text-left ${
-                          l === currentLevel
+                          !alphabetActive && l === currentLevel
                             ? 'bg-[var(--accent-gradient)] font-semibold text-[var(--ink)]'
                             : 'text-[var(--muted)] hover:bg-[var(--glass-hover)] hover:text-[var(--ink)]'
                         }`}
-                        onClick={() => update({ cardLevel: l })}
+                        onClick={() => update(mode === 'flashcards' ? { cardLevel: l, flashcardDeck: 'words' } : { cardLevel: l })}
                       >
                         <div className="text-[0.7rem] font-bold uppercase tracking-[0.12em]">Lv {l}</div>
                         <div className="mt-0.5 text-[0.7rem]">{LEVEL_LABELS[l]}</div>
@@ -119,7 +126,7 @@ export function DesktopShell({ state }: { state: AppState }) {
                   </div>
                 </div>
 
-                <div className="rounded-[1rem] border border-[var(--line)] bg-[var(--glass-soft)] p-3">
+                {!alphabetActive && <div className="rounded-[1rem] border border-[var(--line)] bg-[var(--glass-soft)] p-3">
                   <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.15em] text-[var(--muted)]">{inputTitle}</div>
                   <FlashcardModeSwitch
                     value={activeInputMode}
@@ -129,7 +136,7 @@ export function DesktopShell({ state }: { state: AppState }) {
                       else update({ sentenceInputMode: nextMode })
                     }}
                   />
-                </div>
+                </div>}
               </div>
             )}
           </aside>
@@ -140,6 +147,7 @@ export function DesktopShell({ state }: { state: AppState }) {
               mode={mode} settings={settings} update={update}
               currentLevel={currentLevel} currentLevelLabel={currentLevelLabel}
               listenOnly={listenOnly} showStats={showStats} setShowStats={setShowStats}
+              alphabetActive={alphabetActive}
               sentenceLengthFilter={sentenceLengthFilter}
               handleSentenceLengthFilterChange={handleSentenceLengthFilterChange}
               prefsWrapper="overflow-y-auto rounded-[1.5rem] bg-[var(--panel-quiet)] p-5"

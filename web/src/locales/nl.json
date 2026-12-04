@@ -1,4 +1,8 @@
 {
+  "alphabet": "Alfabet",
+  "flipCard": "Kaart omdraaien",
+  "nextCard": "Volgende kaart",
+  "previousCard": "Vorige kaart",
   "cards": "Woorden",
   "spelling": "Spelling",
   "cloze": "Invullen",

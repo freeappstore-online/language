@@ -1,4 +1,8 @@
 {
+  "alphabet": "한글",
+  "flipCard": "카드 뒤집기",
+  "nextCard": "다음 카드",
+  "previousCard": "이전 카드",
   "cards": "단어",
   "spelling": "맞춤법",
   "cloze": "빈칸 채우기",

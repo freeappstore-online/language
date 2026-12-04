@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { loadSettings, saveSettings, type Settings } from './services/settings.ts'
+import { CARD_FONTS, CARD_TEXT_ROLES } from './services/cardAppearance.ts'
 
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>(loadSettings)
@@ -38,6 +39,12 @@ export function useApplySettings(settings: Settings) {
 
     root.style.fontSize = labelScale[settings.labelSize]
     root.style.setProperty('--content-scale', contentScale[settings.contentSize])
+    for (const role of CARD_TEXT_ROLES) {
+      const { font, size } = settings.cardAppearance[role]
+      root.style.setProperty(`--card-${role}-font`, CARD_FONTS[font])
+      root.style.setProperty(`--card-${role}-scale`, String(size / 100))
+    }
+    root.style.setProperty('--card-image-scale', String(settings.cardAppearance.imageSize / 100))
 
     media.addEventListener('change', applyTheme)
     return () => media.removeEventListener('change', applyTheme)

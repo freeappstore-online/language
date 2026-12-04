@@ -1,4 +1,8 @@
 {
+  "alphabet": "Alfabe",
+  "flipCard": "Kartı çevir",
+  "nextCard": "Sonraki kart",
+  "previousCard": "Önceki kart",
   "cards": "Kelimeler",
   "spelling": "Yazım",
   "cloze": "Boşluk",

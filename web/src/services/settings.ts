@@ -1,4 +1,5 @@
 import type { UiLocale } from './i18n.ts'
+import { CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearance } from './cardAppearance.ts'
 
 const STORAGE_KEY = 'freelang-settings'
 
@@ -38,6 +39,8 @@ export interface Settings {
   sentenceInputMode: PracticeInputMode
   dictionaryDefaultView: DictionaryViewPreference
   cardLevel: number
+  flashcardDeck: 'words' | 'alphabet'
+  cardAppearance: CardAppearance
   speechSpeed: SpeechSpeedPreference
   cardDelay: CardDelayPreference
 }
@@ -56,6 +59,8 @@ const defaults: Settings = {
   sentenceInputMode: 'keyboard',
   dictionaryDefaultView: 'dictionary',
   cardLevel: 1,
+  flashcardDeck: 'words',
+  cardAppearance: DEFAULT_CARD_APPEARANCE,
   speechSpeed: 'normal',
   cardDelay: 'short',
 }
@@ -72,7 +77,11 @@ export function loadSettings(): Settings {
         parsed.contentSize = parsed.fontSize
         delete parsed.fontSize
       }
-      return { ...defaults, ...parsed }
+      const cardAppearance = { ...DEFAULT_CARD_APPEARANCE, ...parsed.cardAppearance }
+      for (const role of CARD_TEXT_ROLES) {
+        cardAppearance[role] = { ...DEFAULT_CARD_APPEARANCE[role], ...parsed.cardAppearance?.[role] }
+      }
+      return { ...defaults, ...parsed, cardAppearance }
     }
   } catch { /* ignore */ }
   return defaults

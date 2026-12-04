@@ -1,4 +1,8 @@
 {
+  "alphabet": "かな",
+  "flipCard": "カードをめくる",
+  "nextCard": "次のカード",
+  "previousCard": "前のカード",
   "cards": "カード",
   "spelling": "スペル",
   "cloze": "穴埋め",

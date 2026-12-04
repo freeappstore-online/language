@@ -1,4 +1,8 @@
 {
+  "alphabet": "Alphabet",
+  "flipCard": "Retourner la carte",
+  "nextCard": "Carte suivante",
+  "previousCard": "Carte précédente",
   "cards": "Cartes",
   "spelling": "Orthographe",
   "cloze": "Texte à trous",

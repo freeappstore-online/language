@@ -1,4 +1,8 @@
 {
+  "alphabet": "字母",
+  "flipCard": "翻转卡片",
+  "nextCard": "下一张",
+  "previousCard": "上一张",
   "cards": "单词",
   "spelling": "拼写",
   "cloze": "填空",

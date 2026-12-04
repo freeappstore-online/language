@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadSettings, saveSettings } from './settings.ts'
+import { DEFAULT_CARD_APPEARANCE } from './cardAppearance.ts'
 
 describe('settings service', () => {
   beforeEach(() => {
@@ -21,6 +22,8 @@ describe('settings service', () => {
       sentenceInputMode: 'keyboard',
       dictionaryDefaultView: 'dictionary',
       cardLevel: 1,
+      flashcardDeck: 'words',
+      cardAppearance: DEFAULT_CARD_APPEARANCE,
       speechSpeed: 'normal',
       cardDelay: 'short',
     })
@@ -65,6 +68,8 @@ describe('settings service', () => {
       sentenceInputMode: 'speak' as const,
       dictionaryDefaultView: 'translation' as const,
       cardLevel: 7,
+      flashcardDeck: 'alphabet' as const,
+      cardAppearance: { ...DEFAULT_CARD_APPEARANCE, prompt: { size: 130, font: 'mono' as const }, imageSize: 80 },
       speechSpeed: 'fast' as const,
       cardDelay: 'long' as const,
     }

@@ -5,6 +5,7 @@ import { TabContent } from '../components/TabContent.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
 import { LEVEL_LABELS } from '../services/levelMetadata.ts'
 import { preloadMode } from '../useAppState.ts'
+import { t } from '../services/i18n.ts'
 import type { useAppState } from '../useAppState.ts'
 import type { Mode } from '../types.ts'
 
@@ -15,11 +16,12 @@ export function MobileShell({ state }: { state: AppState }) {
     mode, settings, update, navigate, showStats, setShowStats,
     listenOnly, toggleListenOnly, liveScores, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
-    currentLevel, levelOptions, activeInputMode,
+    currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive,
   } = state
 
   const [levelOpen, setLevelOpen] = useState(false)
   const currentLevelLabel = LEVEL_LABELS[currentLevel] ?? `Level ${currentLevel}`
+  const alphabetLabel = t(settings.interfaceLang, 'alphabet')
 
 
   return (
@@ -32,7 +34,7 @@ export function MobileShell({ state }: { state: AppState }) {
       </div>
 
       {/* Header */}
-      <header className="relative z-10 shrink-0 flex items-center gap-1.5 px-1 pt-1 pb-1">
+      <header className="relative z-20 shrink-0 flex items-center gap-1.5 px-1 pt-1 pb-1">
         <LanguagePicker compact label="" value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
         <div className="flex-1" />
 
@@ -41,23 +43,31 @@ export function MobileShell({ state }: { state: AppState }) {
             <button
               className="flex items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--glass)] px-1.5 py-1 text-[0.65rem] font-bold text-[var(--muted)]"
               onClick={() => setLevelOpen(!levelOpen)}
+              aria-expanded={levelOpen}
             >
-              {currentLevel}
+              {alphabetActive ? alphabetLabel : currentLevel}
               <ChevronDown className={`h-2.5 w-2.5 transition-transform ${levelOpen ? 'rotate-180' : ''}`} strokeWidth={2.5} />
             </button>
             {levelOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLevelOpen(false)} />
                 <div className="absolute right-0 top-full z-50 mt-1 max-h-72 w-44 overflow-y-auto rounded-[1rem] border border-[var(--line-strong)] bg-[var(--panel-strong)] p-1 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+                  {alphabetAvailable && (
+                    <button type="button" aria-pressed={alphabetActive}
+                      className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
+                      onClick={() => { update({ flashcardDeck: 'alphabet' }); setShowStats(false); setLevelOpen(false) }}>
+                      {alphabetLabel}
+                    </button>
+                  )}
                   {levelOptions.map((l) => (
                     <button
                       key={l}
                       className={`flex w-full items-center gap-2 rounded-[0.75rem] px-3 py-2 text-left text-sm ${
-                        l === currentLevel
+                        !alphabetActive && l === currentLevel
                           ? 'bg-[var(--accent-gradient)] font-semibold text-[var(--ink)]'
                           : 'text-[var(--muted)] hover:bg-[var(--glass-hover)] hover:text-[var(--ink)]'
                       }`}
-                      onClick={() => { update({ cardLevel: l }); setLevelOpen(false) }}
+                      onClick={() => { update(mode === 'flashcards' ? { cardLevel: l, flashcardDeck: 'words' } : { cardLevel: l }); setLevelOpen(false) }}
                     >
                       <span className="font-bold">{l}</span>
                       <span>{LEVEL_LABELS[l]}</span>
@@ -69,7 +79,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </div>
         )}
 
-        {isPracticeMode && (
+        {isPracticeMode && !alphabetActive && (
           <FlashcardModeSwitch
             value={activeInputMode}
             uiLang={settings.interfaceLang}
@@ -90,7 +100,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </button>
         )}
 
-        {isWordPracticeMode && (
+        {isWordPracticeMode && !alphabetActive && (
           <button
             className={`flex h-7 w-7 items-center justify-center rounded-full ${listenOnly ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'text-[var(--muted)]'}`}
             onClick={toggleListenOnly}
@@ -99,7 +109,7 @@ export function MobileShell({ state }: { state: AppState }) {
           </button>
         )}
 
-        {isPracticeMode && (
+        {isPracticeMode && !alphabetActive && (
           <button
             className="flex items-center gap-1 rounded-full px-1.5 py-1 text-[0.6rem] font-bold"
             onClick={() => setShowStats(!showStats)}
@@ -124,6 +134,7 @@ export function MobileShell({ state }: { state: AppState }) {
           mode={mode} settings={settings} update={update}
           currentLevel={currentLevel} currentLevelLabel={currentLevelLabel}
           listenOnly={listenOnly} showStats={showStats} setShowStats={setShowStats}
+          alphabetActive={alphabetActive}
           sentenceLengthFilter={sentenceLengthFilter}
           handleSentenceLengthFilterChange={handleSentenceLengthFilterChange}
           prefsWrapper="overflow-y-auto p-2"
