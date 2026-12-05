@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Aciertos para dominar",
+  "masteryThresholdDesc": "Deja de repetir una tarjeta tras este número de aciertos. Hablar y deslizar tienen progreso separado para cada ejercicio y par de idiomas. Se guarda en este navegador.",
+  "masteryComplete": "Has dominado este mazo",
+  "masteryCompleteDesc": "Aumenta la meta en Preferencias o reinicia el progreso del ejercicio para practicar de nuevo.",
+  "resetMastery": "Reiniciar el progreso del ejercicio",
   "chooseTranscription": "Desliza o toca la lectura correcta.",
   "syllableWordHelp": "Di la palabra de ejemplo. Solo se comprueba el inicio resaltado.",
   "tapSpeakerToStart": "Toca el altavoz para escuchar y luego el micrófono para responder.",

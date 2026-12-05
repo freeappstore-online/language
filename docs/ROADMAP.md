@@ -11,6 +11,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Spelling and Missing word exercises with touch and speech input; recognized Cloze text fills the actual missing-word gap.
 - Inside-card choices and swipe-from-answer support; larger Touch surfaces for Words, Alphabet, and Syllables.
 - One/two/three attempts, consistent Skip visibility, and terminal-turn daily points (+1 success / −1 exhausted attempts).
+- Configurable one-to-five successful answers for mastery (default two), with local retirement progress separate by exercise, input mode, and language pair.
 - Dedicated Stats page with daily totals/history and detailed word/sentence views.
 - Independent choices font/size and other card appearance controls; language, theme, motion, timing, and input preferences.
 - Shared FAS recording lookup and ready-clip preloading for Words, with browser-speech fallback and visible retry/diagnostic controls.

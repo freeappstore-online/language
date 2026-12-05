@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Öğrenmek için doğru cevap sayısı",
+  "masteryThresholdDesc": "Bu sayıda doğru cevaptan sonra kartı tekrar gösterme. Konuşma ve kaydırma ilerlemesi her alıştırma ve dil çifti için ayrı tutulur ve bu tarayıcıda saklanır.",
+  "masteryComplete": "Bu desteyi öğrendiniz",
+  "masteryCompleteDesc": "Yeniden çalışmak için Tercihler’de hedefi artırın veya bu alıştırmanın ilerlemesini sıfırlayın.",
+  "resetMastery": "Bu alıştırmanın ilerlemesini sıfırla",
   "chooseTranscription": "Kaydırın veya doğru okunuşa dokunun.",
   "syllableWordHelp": "Örnek kelimeyi söyle. Yalnızca vurgulanan başlangıç kontrol edilir.",
   "tapSpeakerToStart": "Dinlemek için hoparlöre, ardından yanıtlamak için mikrofona dokun.",

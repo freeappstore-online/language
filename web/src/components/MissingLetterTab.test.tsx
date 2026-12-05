@@ -5,6 +5,7 @@ import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
+import { masteryScope, recordMasterySuccess, loadMastery } from '../services/mastery.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined),
@@ -149,5 +150,31 @@ it.each(['auto', 'hold'] as const)('retries a wrong letter on the same card befo
   expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
   await act(async () => vi.advanceTimersByTimeAsync(400))
   expect(view.container.querySelector('.card-text-prompt')).not.toHaveTextContent('о▢но')
+  view.unmount()
+})
+
+
+it('retires the final unmastered Spelling word, resets this exercise, and resumes at a higher goal', async () => {
+  const scope = masteryScope({ exercise: 'spelling', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  recordMasterySuccess(scope, 'window')
+  recordMasterySuccess(scope, 'door')
+  recordMasterySuccess(scope, 'door')
+  const props = { nativeLang: 'en', targetLang: 'ru', audioEnabled: false, inputMode: 'keyboard' as const, uiLang: 'en', level: 1 }
+  const view = render(<MissingLetterTab {...props} masteryThreshold={2} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-answer')).toHaveTextContent('window')
+  fireEvent.click(view.container.querySelector('.card-text-choices')!.closest('button')!)
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(screen.getByRole('status')).toHaveTextContent('mastered this deck')
+  expect(loadMastery(scope)).toEqual({ window: 2, door: 2 })
+  view.rerender(<MissingLetterTab {...props} masteryThreshold={3} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-choices')).toBeInTheDocument()
+  view.rerender(<MissingLetterTab {...props} masteryThreshold={2} />)
+  await act(async () => {})
+  fireEvent.click(screen.getByRole('button', { name: 'Reset this exercise progress' }))
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-choices')).toBeInTheDocument()
+  expect(loadMastery(scope)).toEqual({})
   view.unmount()
 })

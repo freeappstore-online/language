@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Richtige Antworten bis zur Beherrschung",
+  "masteryThresholdDesc": "Nach so vielen richtigen Antworten wird eine Karte nicht mehr wiederholt. Sprechen und Wischen haben je Übung und Sprachpaar einen eigenen Fortschritt, der in diesem Browser gespeichert wird.",
+  "masteryComplete": "Du beherrschst diesen Kartensatz",
+  "masteryCompleteDesc": "Erhöhe das Ziel in den Einstellungen oder setze den Fortschritt dieser Übung zurück, um erneut zu üben.",
+  "resetMastery": "Fortschritt dieser Übung zurücksetzen",
   "chooseTranscription": "Wische oder tippe auf die richtige Lesung.",
   "syllableWordHelp": "Sprich das Beispielwort. Nur der markierte Anfang wird geprüft.",
   "tapSpeakerToStart": "Tippe zum Anhören auf den Lautsprecher und zum Antworten auf das Mikrofon.",

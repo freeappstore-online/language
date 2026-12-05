@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Bonnes réponses pour maîtriser",
+  "masteryThresholdDesc": "Arrête de répéter une carte après ce nombre de bonnes réponses. La parole et le balayage ont une progression distincte par exercice et paire de langues, enregistrée dans ce navigateur.",
+  "masteryComplete": "Vous maîtrisez ce jeu de cartes",
+  "masteryCompleteDesc": "Augmentez l’objectif dans Préférences ou réinitialisez la progression de cet exercice pour recommencer.",
+  "resetMastery": "Réinitialiser la progression de cet exercice",
   "chooseTranscription": "Balayez ou touchez la bonne transcription.",
   "syllableWordHelp": "Dites le mot donné en exemple. Seul le début surligné est vérifié.",
   "tapSpeakerToStart": "Appuyez sur le haut-parleur pour écouter, puis sur le micro pour répondre.",

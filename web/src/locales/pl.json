@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Poprawne odpowiedzi do opanowania",
+  "masteryThresholdDesc": "Po tylu poprawnych odpowiedziach karta nie jest już powtarzana. Mówienie i przesuwanie mają osobne postępy dla każdego ćwiczenia i pary języków, zapisane w tej przeglądarce.",
+  "masteryComplete": "Ten zestaw jest opanowany",
+  "masteryCompleteDesc": "Zwiększ cel w Preferencjach lub wyzeruj postępy tego ćwiczenia, aby ćwiczyć ponownie.",
+  "resetMastery": "Wyzeruj postępy tego ćwiczenia",
   "chooseTranscription": "Przesuń lub wybierz poprawną transkrypcję.",
   "syllableWordHelp": "Powiedz przykładowe słowo. Sprawdzany jest tylko wyróżniony początek.",
   "tapSpeakerToStart": "Dotknij głośnika, aby posłuchać, a potem mikrofonu, aby odpowiedzieć.",

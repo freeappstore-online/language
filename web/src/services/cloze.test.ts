@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createClozeRound } from './cloze.ts'
+import { createClozeRound, hasEligibleClozeWord } from './cloze.ts'
 import type { Sentence } from '../types.ts'
 
 const sentences: Sentence[] = [
@@ -9,6 +9,31 @@ const sentences: Sentence[] = [
 ]
 
 describe('cloze rounds', () => {
+  it('masks only eligible words while retaining the whole deck for distractors', () => {
+    const round = createClozeRound({ sentences, targetLang: 'es', prePickedSentence: sentences[0], isWordEligible: word => word === 'manzana' })
+    expect(round?.sentence.id).toBe('1')
+    expect(round?.missingWord).toBe('manzana')
+    expect(round?.maskedText).toBe('Yo como una ▢▢▢▢▢▢▢')
+    expect([round?.leftOption, round?.rightOption]).not.toContain('?')
+    expect(hasEligibleClozeWord(sentences[0], 'es', word => word === 'manzana')).toBe(true)
+  })
+
+  it('never revives mastered gaps through a preferred or excluded sentence fallback', () => {
+    const options = { sentences, targetLang: 'es', prePickedSentence: sentences[0], exclude: sentences[1] }
+    const round = createClozeRound({ ...options, isWordEligible: word => word === 'cafe' })
+    expect(round?.sentence.id).toBe('2')
+    expect(round?.missingWord).toBe('cafe')
+    expect(createClozeRound({ ...options, isWordEligible: () => false })).toBeNull()
+    expect(hasEligibleClozeWord(sentences[0], 'es', () => false)).toBe(false)
+  })
+
+  it('keeps a single-word translation eligible instead of incorrectly treating it as mastered', () => {
+    const sentence = { id: 'thanks', emoji: '', text: { en: 'Thank you', zh: '谢谢' } }
+    expect(hasEligibleClozeWord(sentence, 'zh', () => true)).toBe(true)
+    const round = createClozeRound({ sentences: [sentence], targetLang: 'zh', isWordEligible: () => true })
+    expect(round?.missingWord).toBe('谢谢')
+  })
+
   it('creates a masked sentence with a distractor from outside the active sentence', () => {
     const randomSpy = vi.spyOn(Math, 'random')
     randomSpy

@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "掌握所需答对次数",
+  "masteryThresholdDesc": "答对达到此次数后不再重复出题。口语和滑动的进度按练习类型和语言组合分别保存在此浏览器中。",
+  "masteryComplete": "你已掌握这组卡片",
+  "masteryCompleteDesc": "如需再次练习，请在偏好设置中提高目标，或重置此练习的进度。",
+  "resetMastery": "重置此练习进度",
   "chooseTranscription": "滑动或点击正确读法。",
   "syllableWordHelp": "说出示例单词。只检查突出显示的开头。",
   "tapSpeakerToStart": "点按扬声器听题，再点按麦克风回答。",

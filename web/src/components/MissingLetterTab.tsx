@@ -21,17 +21,23 @@ import type { MissingLetterRound } from '../services/missingLetters.ts'
 import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 import { useCardAttempts } from '../hooks/useCardAttempts.ts'
 import { recordDailyTurn } from '../services/dailyStats.ts'
+import { useMastery } from '../hooks/useMastery.ts'
+import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
+import { MasteryComplete } from './practice/MasteryComplete.tsx'
 
 type SwipeResult = 'correct' | 'wrong' | null
 
-function nextMissingLetterRound({ words, targetLang, wordStats, exclude, prePickedCard }: {
+function nextMissingLetterRound({ words, targetLang, wordStats, exclude, prePickedCard, isMastered }: {
   words: FlashCard[]
   targetLang: string
   wordStats: WordStatsMap
   exclude?: FlashCard
   prePickedCard?: FlashCard
+  isMastered: (item: string) => boolean
 }) {
-  const pickedCard = prePickedCard ?? pickWeightedCard(words, wordStats, exclude)
+  const eligible = words.filter(card => !isMastered(card.word))
+  if (!eligible.length) return null
+  const pickedCard = prePickedCard && !isMastered(prePickedCard.word) ? prePickedCard : pickWeightedCard(eligible, wordStats, exclude)
   return createMissingLetterRound({ words, targetLang, exclude, prePickedCard: pickedCard })
 }
 
@@ -39,7 +45,7 @@ export function MissingLetterTab({
   showSkipButton = true,
   nativeLang, targetLang, audioEnabled, inputMode, uiLang, level,
   initialItem, micMode = 'auto', speechRate = 0.9,
-  correctDelay = 400, wrongDelay = 1100, attemptLimit = 1,
+  correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, masteryThreshold = 2,
 }: {
   nativeLang: string
   targetLang: string
@@ -54,7 +60,11 @@ export function MissingLetterTab({
   wrongDelay?: number
   showSkipButton?: boolean
   attemptLimit?: CardAttemptLimit
+  masteryThreshold?: MasteryThreshold
 }) {
+  const scope = masteryScope({ exercise: 'spelling', nativeLang, targetLang, inputMode })
+  const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
+  const [loaded, setLoaded] = useState(false)
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<MissingLetterRound | null>(null)
   const scores = useRef<FlashCardScore>(loadScores('spelling'))
@@ -77,15 +87,16 @@ export function MissingLetterTab({
     loadLevel(level).then((loadedWords) => {
       if (cancelled) return
       setWords(loadedWords)
+      setLoaded(true)
       setResult(null)
       setRetrying(false)
       resetAttempts()
       settledRound.current = null
       setTransitioning(false)
-      setRound(nextMissingLetterRound({ words: loadedWords, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
+      setRound(nextMissingLetterRound({ isMastered, words: loadedWords, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
     })
     return () => { cancelled = true }
-  }, [initialItem, level, targetLang, resetAttempts])
+  }, [initialItem, isMastered, level, targetLang, resetAttempts, resetVersion])
 
   useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled, transitioning, {
     promptId: round?.card.word, rate: speechRate,
@@ -106,6 +117,7 @@ export function MissingLetterTab({
     let nextWordStats = wordStatsRef.current
     if (!retry) {
       recordDailyTurn('spelling', correct)
+      if (correct) recordSuccess(round.card.word)
       scores.current = recordAnswer(scores.current, correct, 'spelling')
       nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
       wordStatsRef.current = nextWordStats
@@ -118,13 +130,13 @@ export function MissingLetterTab({
       if (retry) settledRound.current = null
       else {
         resetAttempts()
-        setRound(nextMissingLetterRound({ words, targetLang, wordStats: nextWordStats, exclude: round.card }))
+        setRound(nextMissingLetterRound({ isMastered, words, targetLang, wordStats: nextWordStats, exclude: round.card }))
       }
       setResult(null)
       setRetrying(false)
       setTransitioning(false)
     }, correct ? correctDelay : wrongDelay)
-  }, [correctDelay, resetAttempts, round, shouldRetry, targetLang, words, wrongDelay])
+  }, [correctDelay, isMastered, recordSuccess, resetAttempts, round, shouldRetry, targetLang, words, wrongDelay])
 
   const handleAnswer = useCallback((side: 'left' | 'right') => {
     if (!round || transitioning || result) return
@@ -163,10 +175,10 @@ export function MissingLetterTab({
     resetAttempts()
     setTransitioning(false)
     setRound(nextMissingLetterRound({
-      words, targetLang, wordStats: wordStatsRef.current,
+      isMastered, words, targetLang, wordStats: wordStatsRef.current,
       prePickedCard: card, exclude: card ? undefined : round?.card,
     }))
-  }, [resetAttempts, round?.card, targetLang, words])
+  }, [isMastered, resetAttempts, round?.card, targetLang, words])
 
   const cardVisible = Boolean(round)
   useEffect(() => {
@@ -196,6 +208,7 @@ export function MissingLetterTab({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [audioEnabled, chooseCard, handleAnswer, inputMode, result, round, speechRate, targetLang, transitioning])
 
+  if (loaded && !round && words.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
 
   const meaning = round.card.translations[nativeLang] ?? round.card.word

@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "習得に必要な正解数",
+  "masteryThresholdDesc": "この回数正解したカードは出題しません。発話とスワイプの進捗は、練習と学習言語の組み合わせごとに分けて、このブラウザーに保存します。",
+  "masteryComplete": "このデッキを習得しました",
+  "masteryCompleteDesc": "もう一度練習するには、設定で目標を増やすか、この練習の進捗をリセットしてください。",
+  "resetMastery": "この練習の進捗をリセット",
   "chooseTranscription": "スワイプするか、正しい読みをタップしてください。",
   "syllableWordHelp": "例の単語を発音してください。強調された語頭だけを確認します。",
   "tapSpeakerToStart": "スピーカーをタップして聞いた後、マイクをタップして答えてください。",

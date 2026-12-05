@@ -21,6 +21,9 @@ import type { FlashCardRound, Sentence } from '../types.ts'
 import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 import { useCardAttempts } from '../hooks/useCardAttempts.ts'
 import { recordDailyTurn } from '../services/dailyStats.ts'
+import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
+import { useMastery } from '../hooks/useMastery.ts'
+import { MasteryComplete } from './practice/MasteryComplete.tsx'
 
 function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
   const filtered = exclude ? pool.filter(s => s.id !== exclude.id) : pool
@@ -68,7 +71,7 @@ export function SentencesTab({
   uiLang,
   initialItem,
   onLengthFilterChange,
-  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1,
+  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, masteryThreshold = 2,
 }: {
   audioEnabled?: boolean
   micMode?: FlashcardMicMode
@@ -77,6 +80,7 @@ export function SentencesTab({
   wrongDelay?: number
   showSkipButton?: boolean
   attemptLimit?: CardAttemptLimit
+  masteryThreshold?: MasteryThreshold
   nativeLang: string
   targetLang: string
   level: number
@@ -86,8 +90,11 @@ export function SentencesTab({
   initialItem?: string
   onLengthFilterChange: (filter: SentenceLengthFilter) => void
 }) {
+  const scope = masteryScope({ exercise: 'sentences', nativeLang, targetLang, inputMode })
+  const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
   const sp = useSpeech()
   const [allSentences, setAllSentences] = useState<Sentence[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [sentence, setSentence] = useState<Sentence | null>(null)
   const [attempt, setAttempt] = useState<AttemptResult | null>(null)
   const [sentenceStats, setSentenceStats] = useState<SentenceStatsMap>(loadSentenceStats)
@@ -116,6 +123,9 @@ export function SentencesTab({
   useEffect(() => {
     let cancelled = false
     window.clearTimeout(advanceTimer.current)
+    manualCaptureEpoch.current++
+    speech.cancelListening()
+    speech.stopSpeaking()
     loadPracticeDeck(level).then((s) => {
       if (cancelled) return
       const nextShort = filterSentencesByLength(s, 'short')
@@ -129,14 +139,17 @@ export function SentencesTab({
         return
       }
       const nextPool = lengthFilter === 'short' ? nextShort : nextLong
+      const eligible = nextPool.filter(sentence => !isMastered(sentence.id))
       setAllSentences(s)
-      setSentence(nextPool.length > 0 ? nextPool.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(nextPool, sentenceStatsRef.current) : null)
+      setLoaded(true)
+      setSentence(eligible.length > 0 ? eligible.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(eligible, sentenceStatsRef.current) : null)
       setAttempt(null)
+      setTransitioning(false)
       answerPending.current = false
       resetAttempts()
     })
     return () => { cancelled = true }
-  }, [initialItem, lengthFilter, level, onLengthFilterChange, resetAttempts])
+  }, [initialItem, isMastered, lengthFilter, level, onLengthFilterChange, resetAttempts, resetVersion, scope])
 
   const targetText = sentence?.text[targetLang] ?? sentence?.text.en ?? ''
   const nativeText = sentence?.text[nativeLang] ?? sentence?.text.en ?? ''
@@ -156,13 +169,14 @@ export function SentencesTab({
     if (sentences.length === 0) return
     manualCaptureEpoch.current++
     speech.cancelListening()
-    setSentence(pickWeightedSentence(sentences, statsOverride, exclude))
+    const eligible = sentences.filter(sentence => !isMastered(sentence.id))
+    setSentence(eligible.length ? pickWeightedSentence(eligible, statsOverride, exclude) : null)
     setAttempt(null)
     answerPending.current = false
     resetAttempts()
     setDragX(0)
     setTransitioning(false)
-  }, [sentences, resetAttempts])
+  }, [isMastered, sentences, resetAttempts])
 
   const commitAttempt = useCallback((currentSentence: Sentence, result: AttemptResult) => {
     if (answerPending.current) return
@@ -170,6 +184,7 @@ export function SentencesTab({
     const retry = shouldRetry(result.score >= SENTENCE_PASS_SCORE)
     let nextSentenceStats = sentenceStatsRef.current
     if (!retry) {
+      if (result.score >= SENTENCE_PASS_SCORE) recordSuccess(currentSentence.id)
       recordDailyTurn('sentences', result.score >= SENTENCE_PASS_SCORE)
       nextSentenceStats = recordSentenceAttempt(sentenceStatsRef.current, currentSentence.id, result.score)
       sentenceStatsRef.current = nextSentenceStats
@@ -185,7 +200,7 @@ export function SentencesTab({
         setAttempt(null)
       } else selectNextSentence(currentSentence, nextSentenceStats)
     }, result.score >= SENTENCE_PASS_SCORE ? correctDelay : wrongDelay)
-  }, [correctDelay, selectNextSentence, shouldRetry, wrongDelay])
+  }, [correctDelay, recordSuccess, selectNextSentence, shouldRetry, wrongDelay])
 
   const startRecording = useCallback(() => {
     if (inputMode !== 'keyboard' || transitioning || answerPending.current || !sentence) return
@@ -295,6 +310,7 @@ export function SentencesTab({
     speech.cancelListening()
   }, [])
 
+  if (!sentence && loaded && sentences.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!sentence) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
 
   return (

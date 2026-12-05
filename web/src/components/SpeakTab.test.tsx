@@ -5,6 +5,7 @@ import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { loadSentenceStats } from '../services/sentenceStats.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
+import { loadMastery, masteryScope, recordMasterySuccess } from '../services/mastery.ts'
 
 vi.mock('../services/practiceContent.ts', () => ({
   loadPracticeDeck: vi.fn().mockResolvedValue([
@@ -33,6 +34,46 @@ const props = {
   uiLang: 'en', lengthFilter: 'long' as const,
   onLengthFilterChange: vi.fn(),
 }
+
+it('completes the sentence deck after the last scoped success and can resume with a higher goal', async () => {
+  const scope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak' })
+  recordMasterySuccess(scope, 'book')
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} masteryThreshold={1} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу большую собаку.'))
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(screen.getByRole('status')).toHaveTextContent('You’ve mastered this deck')
+  expect(loadMastery(scope)).toEqual({ book: 1, dog: 1 })
+  expect(dailyTotals(loadDailyStats()).correct).toBe(1)
+  view.rerender(<SentencesTab {...props} inputMode="speak" audioEnabled={false} masteryThreshold={2} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+})
+
+it('keeps sentence mastery separate by input mode and does not count skips or failed attempts', async () => {
+  const scope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak' })
+  const touchScope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  recordMasterySuccess(touchScope, 'dog')
+  recordMasterySuccess(touchScope, 'book')
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} masteryThreshold={1} attemptLimit={2} />)
+  await act(async () => {})
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(loadMastery(scope)).toEqual({})
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('wrong'))
+  await act(async () => vi.advanceTimersByTimeAsync(1100))
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('wrong'))
+  await act(async () => vi.advanceTimersByTimeAsync(1100))
+  expect(loadMastery(scope)).toEqual({})
+  view.rerender(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} masteryThreshold={1} />)
+  await act(async () => {})
+  expect(screen.getByRole('status')).toHaveTextContent('You’ve mastered this deck')
+  fireEvent.click(screen.getByRole('button', { name: 'Reset this exercise progress' }))
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toBeInTheDocument()
+  expect(loadMastery(touchScope)).toEqual({})
+})
 
 it.each(['Enter', ' '])('preserves focused sentence button activation for %j without skipping or recording', async key => {
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled />)

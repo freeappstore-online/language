@@ -1,6 +1,7 @@
 import type { UiLocale } from './i18n.ts'
 import { CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearance } from './cardAppearance.ts'
 import { normalizeCardAttemptLimit, type CardAttemptLimit } from './cardAttempts.ts'
+import { normalizeMasteryThreshold, type MasteryThreshold } from './mastery.ts'
 
 const STORAGE_KEY = 'freelang-settings'
 
@@ -51,6 +52,7 @@ export interface Settings {
   cardDelay: CardDelayPreference
   showSkipButton: boolean
   cardAttemptLimit: CardAttemptLimit
+  masteryThreshold: MasteryThreshold
 }
 
 const defaults: Settings = {
@@ -76,6 +78,7 @@ const defaults: Settings = {
   cardDelay: 'short',
   showSkipButton: true,
   cardAttemptLimit: 1,
+  masteryThreshold: 2,
 }
 
 export function loadSettings(): Settings {
@@ -106,6 +109,7 @@ export function loadSettings(): Settings {
       const settings = { ...defaults, flashcardListenFirst: legacyListenFirst, ...parsed, cardAppearance }
       settings.showSkipButton = typeof parsed.showSkipButton === 'boolean' ? parsed.showSkipButton : defaults.showSkipButton
       settings.cardAttemptLimit = normalizeCardAttemptLimit(settings.cardAttemptLimit)
+      settings.masteryThreshold = normalizeMasteryThreshold(settings.masteryThreshold)
       if (!settings.flashcardAudio) settings.flashcardListenFirst = false
       return settings
     }

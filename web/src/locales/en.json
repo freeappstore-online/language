@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Correct answers to master",
+  "masteryThresholdDesc": "Stop repeating an item after this many correct answers. Speaking and swiping have separate progress for each exercise and language pair. Saved in this browser.",
+  "masteryComplete": "You’ve mastered this deck",
+  "masteryCompleteDesc": "Increase the goal in Preferences or reset this exercise to practice again.",
+  "resetMastery": "Reset this exercise progress",
   "chooseTranscription": "Swipe or tap the correct reading.",
   "syllableWordHelp": "Say the example word. Only the highlighted beginning is checked.",
   "tapSpeakerToStart": "Tap the speaker to hear the prompt, then tap the mic to answer.",

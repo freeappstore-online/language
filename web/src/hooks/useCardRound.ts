@@ -6,6 +6,9 @@ import type { FlashCard, FlashCardRound } from '../types.ts'
 import { useCardAttempts } from './useCardAttempts.ts'
 import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 import { recordDailyTurn } from '../services/dailyStats.ts'
+import { useMastery } from './useMastery.ts'
+import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
+import type { PracticeInputMode, FlashcardSpeechExercise } from '../services/settings.ts'
 
 export type AnswerResult = 'correct' | 'wrong' | null
 export interface Feedback { nativeWord: string; correctAnswer: string; correct: boolean }
@@ -18,10 +21,16 @@ interface UseCardRoundOptions {
   correctDelay?: number
   wrongDelay?: number
   attemptLimit?: CardAttemptLimit
+  masteryThreshold?: MasteryThreshold
+  inputMode?: PracticeInputMode
+  speechExercise?: FlashcardSpeechExercise
   onTransitionStart?: (correct: boolean, side: 'left' | 'right') => void
 }
 
-export function useCardRound({ initialItem, level, nativeLang, targetLang, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, onTransitionStart }: UseCardRoundOptions) {
+export function useCardRound({ initialItem, level, nativeLang, targetLang, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, masteryThreshold = 2, inputMode = 'keyboard', speechExercise = 'pronunciation', onTransitionStart }: UseCardRoundOptions) {
+  const scope = masteryScope({ exercise: 'words', nativeLang, targetLang, inputMode, variant: inputMode === 'speak' ? speechExercise : '' })
+  const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
+  const [loaded, setLoaded] = useState(false)
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<FlashCardRound | null>(null)
   const [initialScores] = useState(loadScores)
@@ -46,8 +55,10 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     loadLevel(level).then((w) => {
       if (cancelled) return
       setWords(w)
-      const card = w.find(card => card.word === initialItem) ?? pickWeightedCard(w, wordStatsRef.current)
-      setRound(getFlashCardRound(nativeLang, targetLang, w, undefined, card))
+      const eligible = w.filter(card => !isMastered(card.word))
+      const card = eligible.find(card => card.word === initialItem) ?? (eligible.length ? pickWeightedCard(eligible, wordStatsRef.current) : undefined)
+      setRound(card ? getFlashCardRound(nativeLang, targetLang, w, undefined, card) : null)
+      setLoaded(true)
       setResult(null)
       setRetrying(false)
       settled.current = false
@@ -55,7 +66,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
       setTransitioning(false)
     })
     return () => { cancelled = true }
-  }, [initialItem, level, nativeLang, targetLang, resetAttempts])
+  }, [initialItem, isMastered, level, nativeLang, targetLang, resetAttempts, resetVersion])
 
   // Cleanup all timers on unmount
   useEffect(() => () => {
@@ -65,14 +76,15 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
 
   const advanceToNext = useCallback((excludeCard?: FlashCard, statsOverride?: WordStatsMap) => {
     const stats = statsOverride ?? wordStatsRef.current
-    const nextCard = pickWeightedCard(words, stats, excludeCard)
+    const eligible = words.filter(card => !isMastered(card.word))
+    const nextCard = eligible.length ? pickWeightedCard(eligible, stats, excludeCard) : undefined
     setResult(null)
     setRetrying(false)
     settled.current = false
     resetAttempts()
-    setRound(getFlashCardRound(nativeLang, targetLang, words, excludeCard, nextCard))
+    setRound(nextCard ? getFlashCardRound(nativeLang, targetLang, words, excludeCard, nextCard) : null)
     setTransitioning(false)
-  }, [nativeLang, targetLang, words, resetAttempts])
+  }, [isMastered, nativeLang, targetLang, words, resetAttempts])
 
   const skip = useCallback(() => {
     if (result || transitioning || !round || words.length < 2) return
@@ -95,6 +107,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     setFeedback(retry ? null : { nativeWord: cardDisplay.text, correctAnswer, correct })
     if (!retry) {
       recordDailyTurn('flashcards', correct)
+      if (correct) recordSuccess(round.card.word)
       scoresRef.current = recordAnswer(scoresRef.current, correct)
       nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
       wordStatsRef.current = nextWordStats
@@ -130,9 +143,10 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     feedbackTimer.current = window.setTimeout(() => setFeedback(null), 3500)
 
     return correct
-  }, [advanceToNext, correctDelay, onTransitionStart, result, round, shouldRetry, targetLang, transitioning, words, wrongDelay])
+  }, [advanceToNext, correctDelay, onTransitionStart, recordSuccess, result, round, shouldRetry, targetLang, transitioning, words, wrongDelay])
 
   const focusCard = useCallback((card: FlashCard) => {
+    if (isMastered(card.word)) return
     advanceTimers.current.forEach(t => window.clearTimeout(t))
     advanceTimers.current = []
     window.clearTimeout(feedbackTimer.current)
@@ -143,13 +157,15 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     setFeedback(null)
     setTransitioning(false)
     setRound(getFlashCardRound(nativeLang, targetLang, words, undefined, card))
-  }, [nativeLang, targetLang, words, resetAttempts])
+  }, [isMastered, nativeLang, targetLang, words, resetAttempts])
 
   const display = useMemo(() => round ? getCardDisplay(round.card, targetLang) : null, [round, targetLang])
   const correctAnswer = round ? (round.card.translations[nativeLang] ?? round.card.word) : ''
 
   return {
     words,
+    completed: loaded && !round && words.length > 0,
+    resetMastery: resetProgress,
     round,
     result,
     transitioning,

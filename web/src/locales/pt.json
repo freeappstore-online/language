@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Acertos para dominar",
+  "masteryThresholdDesc": "Deixa de repetir um cartão após este número de acertos. Fala e deslize têm progresso separado por exercício e par de idiomas, guardado neste navegador.",
+  "masteryComplete": "Dominaste este conjunto",
+  "masteryCompleteDesc": "Aumenta a meta nas Preferências ou repõe o progresso deste exercício para praticar de novo.",
+  "resetMastery": "Repor o progresso deste exercício",
   "chooseTranscription": "Deslize ou toque na leitura correta.",
   "syllableWordHelp": "Diga a palavra de exemplo. Apenas o início destacado é verificado.",
   "tapSpeakerToStart": "Toque no alto-falante para ouvir e depois no microfone para responder.",

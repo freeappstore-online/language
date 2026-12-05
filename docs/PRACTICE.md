@@ -13,6 +13,8 @@
 
 Words, Alphabet, and Syllables use larger Touch cards with the choices inside the card bottom. Answer buttons also support starting a swipe. Spelling and Cloze keep their existing inside-card choices. A drag suppresses its resulting button click, while a tap still chooses an answer.
 
+Alphabet and Syllables omit the redundant heading/counter above the card and use compact mobile spacing. Touch gestures on the card are reserved for answering; scroll the surrounding area when needed. Spoken Syllables show the Latin reading immediately beside recognized speech, with the highlighted example word below.
+
 Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. In the manual Sentences control, press and hold Enter/Space on the microphone to record, then release to stop; this still requires speech and is not a touch-only sentence builder.
 
 Alphabet decks are offered only for supported target languages. Their readings use conventional Latin spellings, not a complete phonetic conversion into every possible native language. Russian Syllables show context such as **МЕ**нять: an STT result beginning with `ме`, including `меня`, passes; `не`, Latin `ne`, `поменять`, and `это меня` do not. This is a check of recognized text, not a measurement of pronunciation acoustics. The matcher preserves the distinction between `е` and `ё`.
@@ -31,6 +33,7 @@ Preferences has one set of learning, answer, and interface language controls. Pr
 - **Word audio / speech speed:** enable card prompts and choose a playback speed. Independent English and learning-language audio tests are available in the speech-speed panel, even when card audio is off.
 - **Listen first:** hides the Words target text and reading until answering; enabling it also enables word audio.
 - **Attempts per card:** one, two, or three attempts; the default is one. A failed attempt retries the same card while attempts remain. This applies to all scored practice, including Alphabet and Syllables.
+- **Correct answers to master:** one to five, default two. Successful turns accumulate; wrong answers do not reset mastery progress. Once the goal is reached, the item is no longer selected in that exercise. Speaking and swiping, language pairs, and the two spoken Words exercises have separate progress.
 - **Show skip button:** shows or hides Skip across practice sections. Skips do not award or deduct daily points.
 - **Microphone mode:** Auto or Hold. iOS Chrome uses an explicit **Tap to speak** start in Auto mode to avoid automatically restarting capture on every card. The browser owns its native microphone indicators and permission UI.
 - **Card delay, theme, motion, and surface style:** control feedback timing and presentation.
@@ -42,6 +45,8 @@ Statistics live on the dedicated Stats page, opened from the toolbar. Practice c
 A completed successful turn earns **+1 point**. A turn that uses all allowed attempts without success earns **−1 point**. Intermediate failures and skips score zero. Sentence turns use the existing 70% transcript-match pass threshold. Daily totals include Words, Spelling, Cloze, Sentences, Alphabet, and Syllables and follow the device's local calendar date.
 
 Daily history and settings are saved in this browser's localStorage. Per-word/per-sentence statistics and anonymous cloud reporting are separate from the daily-points ledger; daily points are not a cross-device account balance. The detailed Stats mode selector covers Words, Spelling, Cloze, and Sentences; Alphabet and Syllables contribute to the daily totals without separate word-stat rows.
+
+Mastery is a separate local ledger. It counts only successful completed turns, not failed attempts or skips, and starts independently of older aggregate statistics. Words and Spelling track the word across levels; Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
 
 ## Mobile and offline limits
 

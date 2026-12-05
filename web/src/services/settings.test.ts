@@ -30,6 +30,7 @@ describe('settings service', () => {
       speechSpeed: 'normal',
       cardDelay: 'short',
       cardAttemptLimit: 1,
+      masteryThreshold: 2,
       showSkipButton: true,
     })
   })
@@ -97,6 +98,7 @@ describe('settings service', () => {
       speechSpeed: 'fast' as const,
       cardDelay: 'long' as const,
       cardAttemptLimit: 3 as const,
+      masteryThreshold: 5 as const,
       showSkipButton: false,
     }
 
@@ -147,6 +149,19 @@ describe('settings service', () => {
     for (const cardAttemptLimit of [0, 4, -1, '3', null]) {
       localStorage.setItem('freelang-settings', JSON.stringify({ cardAttemptLimit }))
       expect(loadSettings().cardAttemptLimit).toBe(1)
+    }
+  })
+
+  it('defaults old settings to two correct answers and persists goals from one to five', () => {
+    localStorage.setItem('freelang-settings', JSON.stringify({ theme: 'dark' }))
+    expect(loadSettings().masteryThreshold).toBe(2)
+    for (const masteryThreshold of [1, 2, 3, 4, 5] as const) {
+      saveSettings({ ...loadSettings(), masteryThreshold })
+      expect(loadSettings().masteryThreshold).toBe(masteryThreshold)
+    }
+    for (const masteryThreshold of [0, 6, -1, 2.5, '3', null]) {
+      localStorage.setItem('freelang-settings', JSON.stringify({ masteryThreshold }))
+      expect(loadSettings().masteryThreshold).toBe(2)
     }
   })
 })

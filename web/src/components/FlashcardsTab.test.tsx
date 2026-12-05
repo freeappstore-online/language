@@ -68,7 +68,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     }
     const { container, rerender, unmount } = render(<FlashcardsTab {...props} inputMode="keyboard" />)
     await screen.findAllByText('←')
-    rerender(<FlashcardsTab {...props} inputMode="speak" />)
+    await act(async () => { rerender(<FlashcardsTab {...props} inputMode="speak" />) })
     const status = screen.getByRole('status')
     const replay = screen.getByRole('button', { name: 'Speaker' })
     const mic = container.querySelector('[data-live]')

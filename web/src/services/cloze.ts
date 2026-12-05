@@ -51,6 +51,11 @@ function isSuitableSentence(sentence: Sentence, targetLang: string) {
   return segmentWords(text).length > 1
 }
 
+export function hasEligibleClozeWord(sentence: Sentence, targetLang: string, isWordEligible: (word: string) => boolean) {
+  const words = segmentWords(sentence.text[targetLang] ?? sentence.text.en ?? '')
+  return words.some(word => isWordEligible(word.segment))
+}
+
 function getScriptBucket(segment: string) {
   const codePoint = segment.codePointAt(0)
   if (codePoint == null) return 'other'
@@ -67,18 +72,19 @@ function getScriptBucket(segment: string) {
   return 'other'
 }
 
-function pickSentence(sentences: Sentence[], targetLang: string, exclude?: Sentence, prePickedSentence?: Sentence) {
-  const suitable = sentences.filter((sentence) => sentence.id !== exclude?.id && isSuitableSentence(sentence, targetLang))
-  if (prePickedSentence && isSuitableSentence(prePickedSentence, targetLang)) return prePickedSentence
-  if (suitable.length === 0) return sentences[0]
+function pickSentence(sentences: Sentence[], targetLang: string, exclude?: Sentence, prePickedSentence?: Sentence, isWordEligible?: (word: string) => boolean) {
+  const eligible = isWordEligible ? sentences.filter(sentence => hasEligibleClozeWord(sentence, targetLang, isWordEligible)) : sentences
+  const suitable = eligible.filter((sentence) => sentence.id !== exclude?.id && isSuitableSentence(sentence, targetLang))
+  if (prePickedSentence && (!isWordEligible || eligible.includes(prePickedSentence)) && isSuitableSentence(prePickedSentence, targetLang)) return prePickedSentence
+  if (suitable.length === 0) return eligible[0]
   return suitable[Math.floor(Math.random() * suitable.length)]
 }
 
-function pickMaskIndex(words: WordSegment[]) {
-  const preferred = words
-    .map((word, index) => ({ ...word, index }))
+function pickMaskIndex(words: WordSegment[], isWordEligible?: (word: string) => boolean) {
+  const candidates = words.map((word, index) => ({ ...word, index })).filter(word => !isWordEligible || isWordEligible(word.segment))
+  const preferred = candidates
     .filter(({ segment, index }) => segment.length > 1 && index > 0 && index < words.length - 1)
-  const pool = preferred.length > 0 ? preferred : words.map((word, index) => ({ ...word, index }))
+  const pool = preferred.length > 0 ? preferred : candidates
   return pool[Math.floor(Math.random() * pool.length)]?.index ?? 0
 }
 
@@ -107,18 +113,24 @@ function pickDistractor({
   return candidates[Math.floor(Math.random() * candidates.length)] ?? '?'
 }
 
+interface ClozeRoundOptions {
+  sentences: Sentence[]
+  targetLang: string
+  exclude?: Sentence
+  prePickedSentence?: Sentence
+}
+
+export function createClozeRound(options: ClozeRoundOptions & { isWordEligible: (word: string) => boolean }): ClozeRound | null
+export function createClozeRound(options: ClozeRoundOptions): ClozeRound
 export function createClozeRound({
   sentences,
   targetLang,
   exclude,
   prePickedSentence,
-}: {
-  sentences: Sentence[]
-  targetLang: string
-  exclude?: Sentence
-  prePickedSentence?: Sentence
-}): ClozeRound {
+  isWordEligible,
+}: ClozeRoundOptions & { isWordEligible?: (word: string) => boolean }): ClozeRound | null {
   if (sentences.length === 0) {
+    if (isWordEligible) return null
     return {
       sentence: { id: '', emoji: '', text: {} },
       fullText: '',
@@ -132,10 +144,11 @@ export function createClozeRound({
     }
   }
 
-  const sentence = pickSentence(sentences, targetLang, exclude, prePickedSentence)
+  const sentence = pickSentence(sentences, targetLang, exclude, prePickedSentence, isWordEligible)
+  if (!sentence) return null
   const fullText = sentence.text[targetLang] ?? sentence.text.en ?? ''
   const words = segmentWords(fullText)
-  const maskWordIndex = pickMaskIndex(words)
+  const maskWordIndex = pickMaskIndex(words, isWordEligible)
   const maskedWord = words[maskWordIndex] ?? { segment: '', index: 0 }
   const missingWord = maskedWord.segment
   const gapLength = countGraphemes(missingWord)

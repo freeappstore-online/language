@@ -4,6 +4,8 @@ import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { useCallback, useEffect, useRef } from 'react'
 import { SpeechControls } from './practice/SpeechControls.tsx'
 import { SkipButton } from './practice/SkipButton.tsx'
+import { MasteryComplete } from './practice/MasteryComplete.tsx'
+import type { MasteryThreshold } from '../services/mastery.ts'
 
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -33,6 +35,7 @@ export function FlashcardsTab({
   correctDelay = 400,
   wrongDelay = 1100,
   attemptLimit = 1,
+  masteryThreshold = 2,
 }: {
   nativeLang: string
   targetLang: string
@@ -49,11 +52,12 @@ export function FlashcardsTab({
   correctDelay?: number
   wrongDelay?: number
   showSkipButton?: boolean
+  masteryThreshold?: MasteryThreshold
   attemptLimit?: CardAttemptLimit
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
+    words, round, completed, resetMastery, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
   } = useCardRound({
     level,
     initialItem,
@@ -61,7 +65,7 @@ export function FlashcardsTab({
     targetLang,
     correctDelay,
     wrongDelay,
-    attemptLimit,
+    attemptLimit, masteryThreshold, inputMode, speechExercise,
     onTransitionStart: (correct, side) => {
       if (correct) swipe.flyOff(side)
       else swipe.resetDrag()
@@ -143,6 +147,7 @@ export function FlashcardsTab({
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
 
   // --- Render ---
+  if (completed) return <MasteryComplete uiLang={uiLang} onReset={resetMastery} />
   if (!round || !display) {
     return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   }

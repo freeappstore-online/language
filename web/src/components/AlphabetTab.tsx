@@ -17,14 +17,19 @@ import { findSyllableSpeechPrefix } from '../services/syllableSpeech.ts'
 import { createAlphabetQuiz } from '../services/alphabetQuiz.ts'
 import { recordDailyTurn } from '../services/dailyStats.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import { useMastery } from '../hooks/useMastery.ts'
+import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
+import { MasteryComplete } from './practice/MasteryComplete.tsx'
 import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCardRound } from '../types.ts'
 
 const control = 'relative grid size-11 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--glass)] text-[var(--ink)] hover:bg-[var(--glass-hover)]'
 
-export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400, wrongDelay = 600, showSkipButton = true, attemptLimit = 1 }: {
+interface AlphabetTabProps {
   targetLang: string
+  nativeLang?: string
+  masteryThreshold?: MasteryThreshold
   uiLang: string
   audioEnabled: boolean
   rate: number
@@ -35,9 +40,19 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
   wrongDelay?: number
   showSkipButton?: boolean
   attemptLimit?: CardAttemptLimit
-}) {
+}
+
+export function AlphabetTab(props: AlphabetTabProps) {
+  const identity = JSON.stringify([props.deckType, props.nativeLang, props.targetLang, props.inputMode, props.masteryThreshold])
+  return <AlphabetPractice key={identity} {...props} />
+}
+
+function AlphabetPractice({ targetLang, nativeLang = targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400, wrongDelay = 600, showSkipButton = true, attemptLimit = 1, masteryThreshold = 2 }: AlphabetTabProps) {
   const deck = deckType === 'syllables' ? getSyllables(targetLang) : getAlphabet(targetLang)
-  const [index, setIndex] = useState(0)
+  const scope = masteryScope({ exercise: deckType, nativeLang, targetLang, inputMode })
+  const { isMastered, recordSuccess, resetProgress } = useMastery(scope, masteryThreshold)
+  const [index, setIndex] = useState(() => Math.max(0, deck.findIndex(card => !isMastered(card.letter))))
+  const [completed, setCompleted] = useState(() => deck.every(card => isMastered(card.letter)))
   const [revealed, setRevealed] = useState(false)
   const [result, setResult] = useState<boolean | null>(null)
   const [retrying, setRetrying] = useState(false)
@@ -62,7 +77,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
     correctSide: 'left', leftOption: card.pronunciation, rightOption: '',
   }), [card, targetLang])
 
-  useCardAudio(card.pronunciation, targetLang, audioEnabled && inputMode === 'keyboard', result !== null, { promptId: card.letter, rate })
+  useCardAudio(card.pronunciation, targetLang, audioEnabled && inputMode === 'keyboard' && !completed, result !== null, { promptId: card.letter, rate })
   useEffect(() => () => {
     window.clearTimeout(advanceTimer.current)
     speech.cancelListening()
@@ -80,8 +95,17 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
     settled.current = false
     resetAttempts()
     resetDrag()
-    setIndex(current => (current + direction + deck.length) % deck.length)
-  }, [deck.length, resetAttempts, resetDrag])
+    const eligible = deck.map((card, candidate) => ({ card, candidate })).filter(({ card }) => !isMastered(card.letter))
+    setCompleted(eligible.length === 0)
+    if (eligible.length) setIndex(current => {
+      for (let offset = 1; offset <= deck.length; offset++) {
+        const candidate = (current + direction * offset + deck.length * 2) % deck.length
+        if (eligible.some(entry => entry.candidate === candidate)) return candidate
+      }
+      return current
+    })
+  }, [deck, isMastered, resetAttempts, resetDrag])
+
 
   const settleAnswer = useCallback((correct: boolean) => {
     if (settled.current) return
@@ -89,7 +113,10 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
     const retry = shouldRetry(correct)
     setRetrying(retry)
     setResult(correct)
-    if (!retry) recordDailyTurn(deckType, correct)
+    if (!retry) {
+      recordDailyTurn(deckType, correct)
+      if (correct) recordSuccess(card.letter)
+    }
     if (inputMode === 'keyboard' && audioEnabled) playSpeechFeedback(correct)
     resetDrag()
     window.clearTimeout(advanceTimer.current)
@@ -101,7 +128,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
         setSelectedSide(null)
       } else move(1)
     }, correct ? correctDelay : wrongDelay)
-  }, [audioEnabled, correctDelay, deckType, inputMode, move, resetDrag, shouldRetry, wrongDelay])
+  }, [audioEnabled, card.letter, correctDelay, deckType, inputMode, move, recordSuccess, resetDrag, shouldRetry, wrongDelay])
 
   function answer(side: 'left' | 'right') {
     if (!quiz || settled.current || result !== null) return
@@ -115,12 +142,16 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
     expectedTarget: [card.pronunciation, ...card.letter.split(' ')].join(' / '),
     fastMatch: true,
     matchPronunciation,
-    active: inputMode === 'speak' && result === null,
+    active: inputMode === 'speak' && result === null && !completed,
     transitioning: false,
     onAnswer: settleAnswer,
   })
 
-  const CardSurface = inputMode === 'speak' ? 'button' : 'div'
+  const spokenSyllable = inputMode === 'speak' && deckType === 'syllables'
+  const canFlip = inputMode === 'speak' && !spokenSyllable
+  const CardSurface = canFlip ? 'button' : 'div'
+
+  if (completed) return <MasteryComplete uiLang={uiLang} onReset={() => { resetProgress(); move(1) }} />
 
   return (
     <section
@@ -134,17 +165,13 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
         else move(event.key === 'ArrowLeft' ? -1 : 1)
       }}
     >
-      <div className="m-auto flex w-full max-w-sm flex-col items-center gap-4">
-        <div className="flex w-full items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
-          <h2 className="font-semibold">{t(uiLang, deckType)}</h2>
-          <span className="tabular-nums">{index + 1} / {deck.length}</span>
-        </div>
+      <div className="m-auto flex w-full max-w-sm flex-col items-center gap-2">
         <CardSurface
-          type={inputMode === 'speak' ? 'button' : undefined}
-          role={inputMode === 'keyboard' ? 'group' : undefined}
+          type={canFlip ? 'button' : undefined}
+          role={!canFlip ? 'group' : undefined}
           tabIndex={inputMode === 'keyboard' ? 0 : undefined}
-          className={`flex w-full flex-col items-center justify-center gap-2 rounded-[1.5rem] border border-[var(--line-strong)] p-2 shadow-[var(--shadow-soft)] sm:px-4 sm:py-6 data-[result=correct]:border-[var(--success)] data-[result=correct]:bg-[var(--mint-soft)] data-[result=wrong]:border-[var(--error)] data-[result=wrong]:ring-2 data-[result=wrong]:ring-[var(--error)] data-[result=wrong]:ring-inset ${inputMode === 'keyboard' ? 'min-h-[min(28rem,60dvh)] cursor-grab active:cursor-grabbing' : 'min-h-44'}`}
-          style={{ background: result === true ? undefined : 'var(--card-gradient)', transform: inputMode === 'keyboard' ? `translateX(${swipe.dragX}px)` : undefined, touchAction: inputMode === 'keyboard' ? 'pan-y' : undefined }}
+          className={`flex w-full flex-col items-center justify-center gap-2 rounded-[1.5rem] border border-[var(--line-strong)] p-2 shadow-[var(--shadow-soft)] sm:px-4 sm:py-6 data-[result=correct]:border-[var(--success)] data-[result=correct]:bg-[var(--mint-soft)] data-[result=wrong]:border-[var(--error)] data-[result=wrong]:ring-2 data-[result=wrong]:ring-[var(--error)] data-[result=wrong]:ring-inset ${inputMode === 'keyboard' ? 'min-h-[min(22rem,45dvh)] cursor-grab active:cursor-grabbing' : 'min-h-44'}`}
+          style={{ background: result === true ? undefined : 'var(--card-gradient)', transform: inputMode === 'keyboard' ? `translateX(${swipe.dragX}px)` : undefined, touchAction: inputMode === 'keyboard' ? 'none' : undefined }}
           data-swipe-card
           data-result={result === null ? undefined : result ? 'correct' : 'wrong'}
           onPointerDown={inputMode === 'keyboard' ? swipe.handlers.onPointerDown : undefined}
@@ -153,24 +180,31 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
           onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
           onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
           onClick={() => {
-            if (inputMode === 'speak') setRevealed(value => !value)
+            if (canFlip) setRevealed(value => !value)
           }}
-          aria-label={`${t(uiLang, inputMode === 'speak' ? 'flipCard' : deckType)}: ${card.letter}${card.exampleWord ? ` · ${card.exampleWord}` : ''}`}
-          aria-pressed={inputMode === 'speak' ? revealed : undefined}
+          aria-label={`${t(uiLang, canFlip ? 'flipCard' : deckType)}: ${card.letter}${card.exampleWord ? ` · ${card.exampleWord}` : ''}`}
+          aria-pressed={canFlip ? revealed : undefined}
         >
           <span className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-2">
             <span className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
               <span className="card-text-prompt min-w-0 max-w-full break-words leading-none text-[var(--ink)]" lang={targetLang} dir="auto" style={cardTextStyle('prompt', 4)}>{card.letter}</span>
-              {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
+              {canFlip && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
             </span>
+            {spokenSyllable && (
+              <span className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                <span data-syllable-reading className="card-text-reading min-w-0 max-w-full break-words text-[var(--muted)]"
+                  lang={`${targetLang}-Latn`} dir="auto" style={cardTextStyle('reading', 1.25)}>{card.reading}</span>
+                <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />
+              </span>
+            )}
             {card.exampleWord && (
               <span className="card-text-reading max-w-full break-words text-[var(--muted)]" lang={targetLang} dir="auto" style={cardTextStyle('reading', 1.5)}>
                 <mark className="rounded bg-[var(--accent-soft)] px-0.5 font-bold text-[var(--accent-deep)]">{card.letter.toLocaleUpperCase(targetLang)}</mark>{card.exampleWord.slice(card.letter.length)}
               </span>
             )}
-            {(inputMode === 'speak' ? revealed : result !== null && !retrying)
+            {!spokenSyllable && ((inputMode === 'speak' ? revealed : result !== null && !retrying)
               ? <span className="card-text-reading break-words text-[var(--muted)]" dir="auto" style={cardTextStyle('reading', 1.25)} aria-live="polite">{card.reading}</span>
-              : inputMode === 'speak' ? <RotateCw className="size-4 text-[var(--muted)]" aria-hidden="true" /> : null}
+              : inputMode === 'speak' ? <RotateCw className="size-4 text-[var(--muted)]" aria-hidden="true" /> : null)}
           </span>
           {inputMode === 'keyboard' && quiz && (
             <div className="mt-auto w-full space-y-2 pt-2">

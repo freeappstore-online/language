@@ -24,6 +24,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | --- | --- |
 | Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
 | Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
+| Per-exercise mastery, retirement, and completion | `services/mastery.ts`, `hooks/useMastery.ts`, `components/practice/MasteryComplete.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
 | Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
@@ -52,6 +53,8 @@ Vocabulary and sentence levels load on demand through dynamic imports and are ca
 ## Persistence and backend
 
 Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
+
+`freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
 
 `services/cloud.ts` calls the optional Worker at `https://freelang-api.serge-the-dev.workers.dev`. The frontend can register an anonymous device and report completed card/sentence results. The backend source and schema are in `worker/`.
 

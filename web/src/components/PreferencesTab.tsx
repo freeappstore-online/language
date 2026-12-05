@@ -155,6 +155,14 @@ export function PreferencesTab({
               />
             </SettingsPanel>
 
+            <SettingsPanel title={tt('masteryThreshold')} description={tt('masteryThresholdDesc')}>
+              <ChoiceGrid<'1' | '2' | '3' | '4' | '5'>
+                value={String(settings.masteryThreshold) as '1' | '2' | '3' | '4' | '5'}
+                onChange={value => update({ masteryThreshold: Number(value) as Settings['masteryThreshold'] })}
+                options={(['1', '2', '3', '4', '5'] as const).map(value => ({ value, label: value, detail: '' }))}
+              />
+            </SettingsPanel>
+
             <SettingsPanel title={tt('cardDelay')} description={tt('cardDelayDesc')}>
               <ChoiceGrid<Settings['cardDelay']>
                 value={settings.cardDelay}

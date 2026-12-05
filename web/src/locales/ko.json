@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "습득에 필요한 정답 수",
+  "masteryThresholdDesc": "이 횟수만큼 맞힌 카드는 다시 나오지 않습니다. 말하기와 스와이프의 진도는 연습 및 언어 조합별로 이 브라우저에 따로 저장됩니다.",
+  "masteryComplete": "이 카드 묶음을 습득했어요",
+  "masteryCompleteDesc": "다시 연습하려면 설정에서 목표를 높이거나 이 연습의 진도를 초기화하세요.",
+  "resetMastery": "이 연습의 진도 초기화",
   "chooseTranscription": "밀거나 올바른 읽기를 누르세요.",
   "syllableWordHelp": "예시 단어를 말하세요. 강조된 첫 부분만 확인합니다.",
   "tapSpeakerToStart": "스피커를 탭해 들은 다음 마이크를 탭해 답하세요.",

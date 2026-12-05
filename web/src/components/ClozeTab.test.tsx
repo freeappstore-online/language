@@ -6,6 +6,7 @@ import { loadClozeStats } from '../services/clozeStats.ts'
 import { loadPracticeDeck } from '../services/practiceContent.ts'
 import { ClozeTab } from './ClozeTab.tsx'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
+import { loadMastery, masteryScope, masteryWordKey, recordMasterySuccess } from '../services/mastery.ts'
 
 vi.mock('../services/practiceContent.ts', () => ({
   loadPracticeDeck: vi.fn().mockResolvedValue([
@@ -38,6 +39,43 @@ const props = {
   nativeLang: 'en', targetLang: 'ru', level: 1, levelLabel: 'Level 1',
   uiLang: 'en',
 }
+
+it('retires the last eligible word across sentences and resets only Cloze mastery', async () => {
+  const scope = masteryScope({ exercise: 'cloze', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  for (const word of ['Я', 'кота', 'Ты', 'любишь', 'собак']) recordMasterySuccess(scope, masteryWordKey(word))
+  const spokenScope = masteryScope({ exercise: 'cloze', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak' })
+  recordMasterySuccess(spokenScope, 'вижу')
+  const view = render(<ClozeTab {...props} inputMode="keyboard" audioEnabled={false} masteryThreshold={1} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я ▢▢▢▢ кота.')
+  fireEvent.click(screen.getByRole('button', { name: /вижу/ }))
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(screen.getByRole('status')).toHaveTextContent('You’ve mastered this deck')
+  expect(loadMastery(scope).вижу).toBe(1)
+  expect(dailyTotals(loadDailyStats()).correct).toBe(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Reset this exercise progress' }))
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toBeInTheDocument()
+  expect(loadMastery(scope)).toEqual({})
+  expect(loadMastery(spokenScope).вижу).toBe(1)
+  expect(dailyTotals(loadDailyStats()).correct).toBe(1)
+})
+
+it('resumes Cloze gaps when the mastery threshold is raised', async () => {
+  const scope = masteryScope({ exercise: 'cloze', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak' })
+  for (const word of ['Я', 'вижу', 'кота', 'Ты', 'любишь', 'собак']) {
+    recordMasterySuccess(scope, masteryWordKey(word))
+    recordMasterySuccess(scope, masteryWordKey(word))
+  }
+  const view = render(<ClozeTab {...props} inputMode="speak" audioEnabled={false} masteryThreshold={2} />)
+  await act(async () => {})
+  expect(screen.getByRole('status')).toHaveTextContent('You’ve mastered this deck')
+  expect(speech.startListening).not.toHaveBeenCalled()
+  view.rerender(<ClozeTab {...props} inputMode="speak" audioEnabled={false} masteryThreshold={3} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я ▢▢▢▢ кота.')
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+})
 
 it('keeps the same gap for a retry and reveals the solution only when attempts are exhausted', async () => {
   const view = render(<ClozeTab {...props} inputMode="speak" audioEnabled={false} attemptLimit={2} wrongDelay={700} />)

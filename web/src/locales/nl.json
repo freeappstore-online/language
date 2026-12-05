@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Goede antwoorden om te beheersen",
+  "masteryThresholdDesc": "Herhaal een kaart niet meer na dit aantal goede antwoorden. Spreken en vegen hebben aparte voortgang per oefening en talenpaar, opgeslagen in deze browser.",
+  "masteryComplete": "Je beheerst deze kaartenset",
+  "masteryCompleteDesc": "Verhoog het doel in Voorkeuren of wis de voortgang van deze oefening om opnieuw te oefenen.",
+  "resetMastery": "Voortgang van deze oefening wissen",
   "chooseTranscription": "Veeg of tik op de juiste uitspraak.",
   "syllableWordHelp": "Zeg het voorbeeldwoord. Alleen het gemarkeerde begin wordt gecontroleerd.",
   "tapSpeakerToStart": "Tik op de luidspreker om te luisteren en daarna op de microfoon om te antwoorden.",

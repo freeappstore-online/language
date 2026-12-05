@@ -5,6 +5,7 @@ import { loadScores, type WordStatsMap } from '../services/scores.ts'
 import type { FlashCard, FlashCardScore } from '../types.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
+import { masteryScope, recordMasterySuccess, loadMastery } from '../services/mastery.ts'
 
 vi.mock('../services/vocabulary.ts', () => ({
   getLoadedWords: () => [],
@@ -32,12 +33,7 @@ vi.mock('../services/scores.ts', () => ({
   loadWordStats: () => ({}),
   recordWordAnswer: (prev: WordStatsMap) => prev,
   pickWeightedCard: (_words: FlashCard[], _stats: WordStatsMap, exclude?: FlashCard) => {
-    const words = [
-      { word: 'cat', emoji: '🐱', translations: { en: 'cat', ru: 'кот' }, translit: {} },
-      { word: 'dog', emoji: '🐶', translations: { en: 'dog', ru: 'собака' }, translit: {} },
-      { word: 'bird', emoji: '🐦', translations: { en: 'bird', ru: 'птица' }, translit: {} },
-    ]
-    return words.find(w => w.word !== exclude?.word) ?? words[0]
+    return _words.find(w => w.word !== exclude?.word) ?? _words[0]
   },
 }))
 
@@ -50,6 +46,7 @@ describe('useCardRound', () => {
     vi.useFakeTimers()
     vi.clearAllMocks()
     localStorage.removeItem('freelang-daily-stats')
+    localStorage.removeItem('freelang-mastery-v1')
   })
 
   afterEach(() => {
@@ -305,4 +302,58 @@ describe('useCardRound', () => {
     expect(result.current.result).toBeNull()
     expect(dailyTotals(loadDailyStats()).points).toBe(0)
   })
+})
+
+it('retires mastered Words, completes the deck, resumes for a raised goal, and resets only this scope', async () => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  const scope = masteryScope({ exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  for (const word of ['cat', 'dog', 'bird']) recordMasterySuccess(scope, word)
+  const view = renderHook(({ goal }: { goal: 1 | 2 }) => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru', masteryThreshold: goal }), { initialProps: { goal: 1 } })
+  await act(async () => {})
+  expect(view.result.current.completed).toBe(true)
+  expect(view.result.current.round).toBeNull()
+  view.rerender({ goal: 2 })
+  await act(async () => {})
+  expect(view.result.current.completed).toBe(false)
+  expect(view.result.current.round?.card.word).toBe('cat')
+  act(() => view.result.current.answer('left'))
+  act(() => vi.advanceTimersByTime(400))
+  expect(view.result.current.round?.card.word).toBe('dog')
+  expect(loadMastery(scope).cat).toBe(2)
+  act(() => view.result.current.answer('left'))
+  act(() => vi.advanceTimersByTime(400))
+  act(() => view.result.current.answer('left'))
+  act(() => vi.advanceTimersByTime(400))
+  expect(view.result.current.completed).toBe(true)
+  act(() => view.result.current.resetMastery())
+  await act(async () => {})
+  expect(view.result.current.round?.card.word).toBe('cat')
+  expect(loadMastery(scope)).toEqual({})
+  view.unmount()
+  vi.useRealTimers()
+})
+
+it('does not count wrong attempts or skips and discards pending feedback when speech scope changes', async () => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  const view = renderHook(({ inputMode }: { inputMode: 'keyboard' | 'speak' }) => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru', inputMode, attemptLimit: 2, masteryThreshold: 1 }), { initialProps: { inputMode: 'keyboard' } })
+  await act(async () => {})
+  act(() => view.result.current.answer('right'))
+  act(() => vi.advanceTimersByTime(1100))
+  act(() => view.result.current.skip())
+  const touchScope = masteryScope({ exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  expect(loadMastery(touchScope)).toEqual({})
+  const answered = view.result.current.round!.card.word
+  act(() => view.result.current.answer('left'))
+  view.rerender({ inputMode: 'speak' })
+  await act(async () => {})
+  const spoken = view.result.current.round
+  act(() => vi.advanceTimersByTime(400))
+  expect(view.result.current.round).toBe(spoken)
+  expect(loadMastery(touchScope)[answered]).toBe(1)
+  const speakScope = masteryScope({ exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak', variant: 'pronunciation' })
+  expect(loadMastery(speakScope)).toEqual({})
+  view.unmount()
+  vi.useRealTimers()
 })

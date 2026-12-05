@@ -1,4 +1,9 @@
 {
+  "masteryThreshold": "Risposte corrette per imparare",
+  "masteryThresholdDesc": "Smetti di ripetere una carta dopo questo numero di risposte corrette. Voce e scorrimento hanno progressi separati per esercizio e coppia di lingue, salvati in questo browser.",
+  "masteryComplete": "Hai imparato questo mazzo",
+  "masteryCompleteDesc": "Aumenta l’obiettivo nelle Preferenze o azzera i progressi dell’esercizio per riprovare.",
+  "resetMastery": "Azzera i progressi di questo esercizio",
   "chooseTranscription": "Scorri o tocca la lettura corretta.",
   "syllableWordHelp": "Pronuncia la parola di esempio. Viene controllato solo l’inizio evidenziato.",
   "tapSpeakerToStart": "Tocca l’altoparlante per ascoltare, poi il microfono per rispondere.",
