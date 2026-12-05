@@ -35,6 +35,67 @@ const props = {
   onLengthFilterChange: vi.fn(),
 }
 
+it.each([-110, 110])('skips once from the sentence swipe release position (%ipx) without grading a pending recording', async distance => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold to speak' }))
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  const card = view.container.querySelector<HTMLElement>('[data-swipe-card]')!
+  card.setPointerCapture = vi.fn()
+  fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  // A fast gesture may release before React renders a pointermove.
+  fireEvent(card, new MouseEvent('pointerup', { clientX: 200 + distance, bubbles: true }))
+  act(() => capture[1]('Я вижу большую собаку.'))
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  expect(loadSentenceStats()).toEqual({})
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 0, points: 0 })
+  const scope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  expect(loadMastery(scope)).toEqual({})
+})
+
+it('resets cancelled sentence drags and ignores further events from that gesture', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const card = view.container.querySelector<HTMLElement>('[data-swipe-card]')!
+  card.setPointerCapture = vi.fn()
+  fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointermove', { clientX: 310, bubbles: true }))
+  expect(card.style.transform).toContain('translateX(110px)')
+  fireEvent.pointerCancel(card)
+  expect(card.style.transform).toContain('translateX(0px)')
+  fireEvent(card, new MouseEvent('pointermove', { clientX: 350, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointerup', { clientX: 350, bubbles: true }))
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(card.style.transform).toContain('translateX(0px)')
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointerup', { clientX: 90, bubbles: true }))
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+})
+
+it.each([30, 110])('suppresses pronunciation clicks after a %ipx sentence-button drag and preserves later taps', async distance => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled />)
+  await act(async () => {})
+  const prompt = view.container.querySelector<HTMLButtonElement>('.card-text-prompt')!
+  prompt.setPointerCapture = vi.fn()
+  vi.mocked(speech.speak).mockClear()
+  fireEvent(prompt, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(prompt, new MouseEvent('pointermove', { clientX: 200 + distance, bubbles: true }))
+  fireEvent(prompt, new MouseEvent('pointerup', { clientX: 200 + distance, bubbles: true }))
+  expect(fireEvent.click(prompt, { detail: 1 })).toBe(false)
+  expect(speech.speak).not.toHaveBeenCalled()
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  vi.mocked(speech.speak).mockClear()
+  const currentPrompt = view.container.querySelector<HTMLButtonElement>('.card-text-prompt')!
+  currentPrompt.setPointerCapture = vi.fn()
+  fireEvent(currentPrompt, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(currentPrompt, new MouseEvent('pointerup', { clientX: 200, bubbles: true }))
+  fireEvent.click(currentPrompt, { detail: 1 })
+  expect(speech.speak).toHaveBeenCalledExactlyOnceWith(currentPrompt.textContent, 'ru', 0.9)
+})
+
 it('completes the sentence deck after the last scoped success and can resume with a higher goal', async () => {
   const scope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak' })
   recordMasterySuccess(scope, 'book')

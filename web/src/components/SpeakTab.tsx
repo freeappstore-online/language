@@ -4,6 +4,7 @@ import { Mic, Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
 import { SkipButton } from './practice/SkipButton.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
@@ -98,11 +99,8 @@ export function SentencesTab({
   const [sentence, setSentence] = useState<Sentence | null>(null)
   const [attempt, setAttempt] = useState<AttemptResult | null>(null)
   const [sentenceStats, setSentenceStats] = useState<SentenceStatsMap>(loadSentenceStats)
-  const [dragX, setDragX] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
   const { shouldRetry, resetAttempts } = useCardAttempts(attemptLimit)
-  const startXRef = useRef(0)
-  const dragging = useRef(false)
   const advanceTimer = useRef<number>(0)
   const sentenceStatsRef = useRef(sentenceStats)
   const manualCaptureEpoch = useRef(0)
@@ -174,7 +172,6 @@ export function SentencesTab({
     setAttempt(null)
     answerPending.current = false
     resetAttempts()
-    setDragX(0)
     setTransitioning(false)
   }, [isMastered, sentences, resetAttempts])
 
@@ -227,26 +224,20 @@ export function SentencesTab({
     speech.cancelListening()
     speech.stopSpeaking()
     setTransitioning(true)
-    setDragX(300)
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
       selectNextSentence(sentence ?? undefined)
     }, 300)
   }, [attempt, inputMode, selectNextSentence, sentence, sentences.length, transitioning])
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if (transitioning || inputMode !== 'keyboard') return
-    dragging.current = true
-    startXRef.current = e.clientX
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-  }, [inputMode, transitioning])
-  const onPointerMove = useCallback((e: React.PointerEvent) => { if (dragging.current) setDragX(e.clientX - startXRef.current) }, [])
-  const onPointerUp = useCallback(() => {
-    if (!dragging.current) return
-    dragging.current = false
-    if (Math.abs(dragX) > 80) goNext()
-    else setDragX(0)
-  }, [dragX, goNext])
+  const swipe = useSwipeGesture({
+    disabled: transitioning || inputMode !== 'keyboard',
+    onSwipe: goNext,
+  })
+  const { resetDrag } = swipe
+  useEffect(() => {
+    if (!transitioning) resetDrag()
+  }, [resetDrag, sentence, transitioning])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -312,6 +303,7 @@ export function SentencesTab({
 
   if (!sentence && loaded && sentences.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!sentence) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
+  const cardDragX = transitioning ? 300 : swipe.dragX
 
   return (
     <div className="flex flex-1 flex-col gap-2 overflow-hidden lg:h-auto">
@@ -320,17 +312,20 @@ export function SentencesTab({
           <div className="flex flex-1 items-center justify-center overflow-hidden">
             <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
               aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
+              data-swipe-card
               data-result={attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'correct' : 'wrong' : undefined}
               className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] p-2 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
               style={{
                 background: attempt ? undefined : 'var(--card-gradient)',
-                transform: inputMode === 'keyboard' ? `translateX(${dragX}px) rotate(${dragX * 0.05}deg)` : 'none',
+                transform: inputMode === 'keyboard' ? `translateX(${cardDragX}px) rotate(${cardDragX * 0.05}deg)` : 'none',
                 transition: transitioning ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : 'none',
                 opacity: transitioning && inputMode === 'keyboard' ? 0 : 1,
               }}
-              onPointerDown={inputMode === 'keyboard' ? onPointerDown : undefined}
-              onPointerMove={inputMode === 'keyboard' ? onPointerMove : undefined}
-              onPointerUp={inputMode === 'keyboard' ? onPointerUp : undefined}
+              onPointerDown={inputMode === 'keyboard' ? swipe.handlers.onPointerDown : undefined}
+              onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
+              onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
+              onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
+              onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
               onClick={inputMode === 'speak' ? replay : undefined}
             >
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{sentence.emoji}</div>
