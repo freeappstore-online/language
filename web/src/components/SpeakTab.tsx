@@ -1,11 +1,11 @@
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
-import { SentenceStatsPanel } from './practice/SentenceStatsPanel.tsx'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { ArrowRight, Mic, Volume2 } from 'lucide-react'
+import { Mic, Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
+import { SkipButton } from './practice/SkipButton.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { useSpeech } from '../useSpeech.ts'
@@ -18,6 +18,9 @@ import { getTranslit } from '../services/translit.ts'
 import { tokensMatch } from '../services/numberWords.ts'
 import { isSpeechMatch, normalizeSpeech } from '../services/flashcardsVoice.ts'
 import type { FlashCardRound, Sentence } from '../types.ts'
+import type { CardAttemptLimit } from '../services/cardAttempts.ts'
+import { useCardAttempts } from '../hooks/useCardAttempts.ts'
+import { recordDailyTurn } from '../services/dailyStats.ts'
 
 function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
   const filtered = exclude ? pool.filter(s => s.id !== exclude.id) : pool
@@ -56,32 +59,31 @@ function scoreAttempt(expected: string, attempt: string): AttemptResult {
 }
 
 export function SentencesTab({
+  showSkipButton = true,
   nativeLang,
   targetLang,
   level,
-  levelLabel,
   lengthFilter,
   inputMode,
   uiLang,
-  showStats: showStatsExternal,
-  onShowStatsChange,
+  initialItem,
   onLengthFilterChange,
-  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100,
+  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1,
 }: {
   audioEnabled?: boolean
   micMode?: FlashcardMicMode
   speechRate?: number
   correctDelay?: number
   wrongDelay?: number
+  showSkipButton?: boolean
+  attemptLimit?: CardAttemptLimit
   nativeLang: string
   targetLang: string
   level: number
-  levelLabel: string
   lengthFilter: SentenceLengthFilter
   inputMode: PracticeInputMode
   uiLang: string
-  showStats: boolean
-  onShowStatsChange: (show: boolean) => void
+  initialItem?: string
   onLengthFilterChange: (filter: SentenceLengthFilter) => void
 }) {
   const sp = useSpeech()
@@ -89,14 +91,15 @@ export function SentencesTab({
   const [sentence, setSentence] = useState<Sentence | null>(null)
   const [attempt, setAttempt] = useState<AttemptResult | null>(null)
   const [sentenceStats, setSentenceStats] = useState<SentenceStatsMap>(loadSentenceStats)
-  const showStats = showStatsExternal
   const [dragX, setDragX] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
+  const { shouldRetry, resetAttempts } = useCardAttempts(attemptLimit)
   const startXRef = useRef(0)
   const dragging = useRef(false)
   const advanceTimer = useRef<number>(0)
   const sentenceStatsRef = useRef(sentenceStats)
   const manualCaptureEpoch = useRef(0)
+  const answerPending = useRef(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -112,6 +115,7 @@ export function SentencesTab({
 
   useEffect(() => {
     let cancelled = false
+    window.clearTimeout(advanceTimer.current)
     loadPracticeDeck(level).then((s) => {
       if (cancelled) return
       const nextShort = filterSentencesByLength(s, 'short')
@@ -126,11 +130,13 @@ export function SentencesTab({
       }
       const nextPool = lengthFilter === 'short' ? nextShort : nextLong
       setAllSentences(s)
-      setSentence(nextPool.length > 0 ? pickWeightedSentence(nextPool, sentenceStatsRef.current) : null)
+      setSentence(nextPool.length > 0 ? nextPool.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(nextPool, sentenceStatsRef.current) : null)
       setAttempt(null)
+      answerPending.current = false
+      resetAttempts()
     })
     return () => { cancelled = true }
-  }, [lengthFilter, level, onLengthFilterChange])
+  }, [initialItem, lengthFilter, level, onLengthFilterChange, resetAttempts])
 
   const targetText = sentence?.text[targetLang] ?? sentence?.text.en ?? ''
   const nativeText = sentence?.text[nativeLang] ?? sentence?.text.en ?? ''
@@ -142,7 +148,7 @@ export function SentencesTab({
     void speech.speak(targetText, targetLang, speechRate)
   }, [audioEnabled, speechRate, targetText, targetLang])
 
-  useCardAudio(targetText, targetLang, audioEnabled && inputMode === 'keyboard' && !showStats, transitioning, {
+  useCardAudio(targetText, targetLang, audioEnabled && inputMode === 'keyboard', transitioning, {
     promptId: sentence?.id, rate: speechRate,
   })
 
@@ -152,27 +158,37 @@ export function SentencesTab({
     speech.cancelListening()
     setSentence(pickWeightedSentence(sentences, statsOverride, exclude))
     setAttempt(null)
+    answerPending.current = false
+    resetAttempts()
     setDragX(0)
     setTransitioning(false)
-  }, [sentences])
+  }, [sentences, resetAttempts])
 
-  const commitAttempt = useCallback((currentSentence: Sentence, result: AttemptResult, autoAdvance: boolean) => {
-    const nextSentenceStats = recordSentenceAttempt(sentenceStatsRef.current, currentSentence.id, result.score)
-    sentenceStatsRef.current = nextSentenceStats
-    setAttempt(result)
-    setSentenceStats(nextSentenceStats)
-    void reportSentenceScore(currentSentence.id, result.score)
-
-    if (autoAdvance) {
-      window.clearTimeout(advanceTimer.current)
-      advanceTimer.current = window.setTimeout(() => {
-        selectNextSentence(currentSentence, nextSentenceStats)
-      }, result.score >= SENTENCE_PASS_SCORE ? correctDelay : wrongDelay)
+  const commitAttempt = useCallback((currentSentence: Sentence, result: AttemptResult) => {
+    if (answerPending.current) return
+    answerPending.current = true
+    const retry = shouldRetry(result.score >= SENTENCE_PASS_SCORE)
+    let nextSentenceStats = sentenceStatsRef.current
+    if (!retry) {
+      recordDailyTurn('sentences', result.score >= SENTENCE_PASS_SCORE)
+      nextSentenceStats = recordSentenceAttempt(sentenceStatsRef.current, currentSentence.id, result.score)
+      sentenceStatsRef.current = nextSentenceStats
+      setSentenceStats(nextSentenceStats)
+      void reportSentenceScore(currentSentence.id, result.score)
     }
-  }, [correctDelay, selectNextSentence, wrongDelay])
+    setAttempt(result)
+
+    window.clearTimeout(advanceTimer.current)
+    advanceTimer.current = window.setTimeout(() => {
+      if (retry) {
+        answerPending.current = false
+        setAttempt(null)
+      } else selectNextSentence(currentSentence, nextSentenceStats)
+    }, result.score >= SENTENCE_PASS_SCORE ? correctDelay : wrongDelay)
+  }, [correctDelay, selectNextSentence, shouldRetry, wrongDelay])
 
   const startRecording = useCallback(() => {
-    if (inputMode !== 'keyboard' || transitioning || showStats || !sentence) return
+    if (inputMode !== 'keyboard' || transitioning || answerPending.current || !sentence) return
     const epoch = ++manualCaptureEpoch.current
     speech.stopSpeaking()
     setAttempt(null)
@@ -183,24 +199,12 @@ export function SentencesTab({
       speech.cancelListening()
       const result = scoreAttempt(targetText, transcript)
       if (sentence) {
-        commitAttempt(sentence, result, false)
+        commitAttempt(sentence, result)
       }
     })
-  }, [commitAttempt, inputMode, targetLang, targetText, sentence, showStats, transitioning])
+  }, [commitAttempt, inputMode, targetLang, targetText, sentence, transitioning])
 
   const stopRecording = useCallback(() => { speech.stopListening() }, [])
-
-  const focusSentence = useCallback((nextSentence: Sentence) => {
-    manualCaptureEpoch.current++
-    speech.cancelListening()
-    speech.stopSpeaking()
-    window.clearTimeout(advanceTimer.current)
-    setAttempt(null)
-    setDragX(0)
-    setTransitioning(false)
-    setSentence(nextSentence)
-    onShowStatsChange(false)
-  }, [onShowStatsChange])
 
   const goNext = useCallback(() => {
     if (transitioning || sentences.length === 0 || (inputMode === 'speak' && attempt)) return
@@ -230,7 +234,6 @@ export function SentencesTab({
   }, [dragX, goNext])
 
   useEffect(() => {
-    if (showStats) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
       const target = e.target instanceof Element ? e.target : null
@@ -250,7 +253,7 @@ export function SentencesTab({
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
-  }, [goNext, inputMode, showStats, startRecording, stopRecording])
+  }, [goNext, inputMode, startRecording, stopRecording])
 
   const voiceRound = useMemo<FlashCardRound | null>(() => sentence ? {
     card: { word: sentence.id, emoji: sentence.emoji, translations: { [targetLang]: targetText } },
@@ -261,12 +264,12 @@ export function SentencesTab({
     round: voiceRound, targetLang, nativeLang, audioEnabled, micMode, speechRate,
     exercise: 'pronunciation', expectedTarget: targetText, promptText: targetText,
     fastMatch: true, feedbackEnabled: false,
-    active: inputMode === 'speak' && !showStats && !attempt, transitioning,
+    active: inputMode === 'speak' && !attempt, transitioning,
     onAnswer: (_correct, text) => {
       if (!sentence) return
       const scored = scoreAttempt(targetText, text)
       if (audioEnabled) playSpeechFeedback(scored.score >= SENTENCE_PASS_SCORE)
-      commitAttempt(sentence, scored, true)
+      commitAttempt(sentence, scored)
     },
   })
 
@@ -278,8 +281,8 @@ export function SentencesTab({
   }
 
   useEffect(() => {
-    if (inputMode === 'speak' && sentence && !showStats) cardRef.current?.focus({ preventScroll: true })
-  }, [inputMode, sentence, showStats])
+    if (inputMode === 'speak' && sentence) cardRef.current?.focus({ preventScroll: true })
+  }, [inputMode, sentence])
 
   useEffect(() => () => {
     manualCaptureEpoch.current++
@@ -292,19 +295,6 @@ export function SentencesTab({
 
   return (
     <div className="flex flex-1 flex-col gap-2 overflow-hidden lg:h-auto">
-      {showStats ? (
-        <SentenceStatsPanel
-          sentences={sentences}
-          stats={sentenceStats}
-          targetLang={targetLang}
-          nativeLang={nativeLang}
-          onPracticeSentence={focusSentence}
-          level={level}
-          levelLabel={levelLabel}
-          lengthFilter={lengthFilter}
-          uiLang={uiLang}
-        />
-      ) : (
         <>
           {/* Card */}
           <div className="flex flex-1 items-center justify-center overflow-hidden">
@@ -369,25 +359,25 @@ export function SentencesTab({
           </div>
 
           {/* Controls */}
-          {inputMode === 'keyboard' ? (
-            <div className="flex items-center justify-center gap-3 py-1">
+          <div className="flex items-center justify-center gap-3 py-1">
+            {inputMode === 'keyboard' && (
+              <>
               <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={playAudio} disabled={sp.isSpeaking || !audioEnabled} aria-label={t(uiLang, 'speaker')}>
                 <Volume2 className="h-5 w-5" strokeWidth={2} />
               </button>
               <button
                 className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${sp.isListening ? 'border-[var(--error)] bg-[var(--error)] text-white pulse-ring' : 'border-[var(--accent)] bg-[var(--accent)] text-white'}`}
                 aria-label={t(uiLang, 'holdToSpeak')}
+                disabled={!!attempt || transitioning}
                 onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); startRecording() }} onPointerUp={stopRecording} onPointerCancel={stopRecording} onLostPointerCapture={stopRecording} onBlur={stopRecording}
               >
                 <Mic className="h-6 w-6" strokeWidth={2.2} />
               </button>
-              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={goNext} aria-label={t(uiLang, 'nextCard')}>
-                <ArrowRight className="h-5 w-5" strokeWidth={2} />
-              </button>
-            </div>
-          ) : null}
+              </>
+            )}
+            {showSkipButton && <SkipButton uiLang={uiLang} onClick={goNext} disabled={transitioning || (inputMode === 'speak' && !!attempt)} />}
+          </div>
         </>
-      )}
     </div>
   )
 }

@@ -1,4 +1,6 @@
 {
+  "skipCard": "Overslaan",
+  "cardChoicesText": "Antwoordkeuzes",
   "alphabet": "Alfabet",
   "flipCard": "Kaart omdraaien",
   "nextCard": "Volgende kaart",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Veeg naar de ontbrekende letter.",
   "swipeForWord": "Veeg naar het ontbrekende woord.",
   "hearWordAgain": "Woord beluisteren",
-  "sayMissingLetterHelp": "Zeg het hele woord of alleen de ontbrekende letter.",
+  "sayMissingLetterHelp": "Zeg de ontbrekende letter of de naam ervan.",
   "sayMissingWordHelp": "Zeg het ontbrekende woord.",
   "playingWordPrompt": "Het woord wordt afgespeeld. Luister eerst, antwoord dan hardop.",
-  "sayFullWordOrLetter": "Zeg nu het hele woord of de ontbrekende letter.",
+  "sayMissingLetterNow": "Zeg de ontbrekende letter of de naam ervan.",
   "preparingWordPrompt": "Volgend woord wordt voorbereid...",
   "playingClozePrompt": "De zin wordt afgespeeld. Luister eerst, zeg dan het ontbrekende woord.",
   "sayMissingWordNow": "Zeg nu het ontbrekende woord.",
-  "preparingClozePrompt": "Volgende zin wordt voorbereid..."
+  "preparingClozePrompt": "Volgende zin wordt voorbereid...",
+  "cardAttemptLimit": "Pogingen per kaart",
+  "cardAttemptLimitDesc": "Probeer na een fout dezelfde kaart opnieuw tot deze limiet. Voor woorden, spelling, ontbrekende woorden en zinoefeningen. Het alfabet heeft onbeperkte pogingen.",
+  "oneAttempt": "1 poging",
+  "twoAttempts": "2 pogingen",
+  "threeAttempts": "3 pogingen",
+  "statsMode": "Oefening",
+  "statsLevel": "Niveau",
+  "statsAccuracy": "Nauwkeurigheid",
+  "statsStreak": "Reeks",
+  "statsBestStreak": "Beste reeks"
 }

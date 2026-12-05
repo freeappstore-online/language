@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, RotateCw, Volume2 } from 'lucide-react'
+import { ChevronLeft, RotateCw, Volume2 } from 'lucide-react'
 import { getAlphabet } from '../data/alphabet.ts'
 import { getSyllables } from '../data/syllables.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -10,12 +10,13 @@ import { useSpeech } from '../useSpeech.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
+import { SkipButton } from './practice/SkipButton.tsx'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCardRound } from '../types.ts'
 
 const control = 'relative grid size-11 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--glass)] text-[var(--ink)] hover:bg-[var(--glass-hover)]'
 
-export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400, wrongDelay = 600 }: {
+export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode = 'keyboard', micMode = 'auto', deckType = 'alphabet', correctDelay = 400, wrongDelay = 600, showSkipButton = true }: {
   targetLang: string
   uiLang: string
   audioEnabled: boolean
@@ -25,6 +26,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
   deckType?: 'alphabet' | 'syllables'
   correctDelay?: number
   wrongDelay?: number
+  showSkipButton?: boolean
 }) {
   const deck = deckType === 'syllables' ? getSyllables(targetLang) : getAlphabet(targetLang)
   const [index, setIndex] = useState(0)
@@ -117,9 +119,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
               <Volume2 className="size-5" aria-hidden="true" />
             </button>
           )}
-          <button type="button" className={control} onClick={() => move(1)} aria-label={t(uiLang, 'nextCard')}>
-            <ChevronRight className="size-5" aria-hidden="true" />
-          </button>
+          {showSkipButton && <SkipButton uiLang={uiLang} onClick={() => move(1)} />}
         </div>
       </div>
     </section>

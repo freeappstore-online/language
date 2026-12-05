@@ -24,7 +24,8 @@ describe('cloze rounds', () => {
     })
 
     expect(round.fullText).toBe('Yo como una manzana')
-    expect(round.maskedText).toContain('▢▢▢')
+    expect(round.maskedText).toContain('▢'.repeat(round.gapLength))
+    expect(round.gapLength).toBe(round.missingWord.length)
     expect([round.leftOption, round.rightOption]).toContain(round.missingWord)
     expect(round.maskedText.includes(round.missingWord)).toBe(false)
     const distractor = round.leftOption === round.missingWord ? round.rightOption : round.leftOption
@@ -48,9 +49,25 @@ describe('cloze rounds', () => {
     })
 
     expect(round.fullText).toBe('私はりんごを食べる')
-    expect(round.maskedText).toContain('▢▢▢')
+    expect(round.maskedText).toContain('▢'.repeat(round.gapLength))
     expect(round.missingWord.length).toBeGreaterThan(0)
 
     randomSpy.mockRestore()
+  })
+
+  it.each([
+    { text: 'cat cat cat.', word: 'cat', start: 4, length: 3, masked: 'cat ▢▢▢ cat.' },
+    { text: 'I see, cats!', word: 'see', start: 2, length: 3, masked: 'I ▢▢▢, cats!' },
+    { text: 'We cafe\u0301 now.', word: 'cafe\u0301', start: 3, length: 4, masked: 'We ▢▢▢▢ now.' },
+    { text: 'मैं खाना खाता हूँ', word: 'खाना', start: 4, length: 2, masked: 'मैं ▢▢ खाता हूँ' },
+    { text: 'أنا أقرأ كتابا.', word: 'أقرأ', start: 4, length: 4, masked: 'أنا ▢▢▢▢ كتابا.' },
+  ])('preserves the exact gap location and grapheme length in $text', ({ text, word, start, length, masked }) => {
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0)
+    try {
+      const sentence: Sentence = { id: 'word-gap', emoji: '', text: { en: text } }
+      const round = createClozeRound({ sentences: [sentence], targetLang: 'en' })
+      expect(round).toMatchObject({ missingWord: word, gapStart: start, gapLength: length, maskedText: masked })
+      expect(round.fullText.slice(0, round.gapStart) + round.missingWord + round.fullText.slice(round.gapStart + word.length)).toBe(text)
+    } finally { randomSpy.mockRestore() }
   })
 })

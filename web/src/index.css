@@ -189,6 +189,10 @@ input, textarea, [contenteditable] {
   font-family: var(--card-answer-font, inherit);
 }
 
+.card-text-choices {
+  font-family: var(--card-choices-font, inherit);
+}
+
 .card-text-feedback {
   font-family: var(--card-feedback-font, inherit);
 }

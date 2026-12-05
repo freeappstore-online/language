@@ -2,7 +2,7 @@ import { CARD_FONTS, CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearan
 import { t, type TranslationKey } from '../services/i18n.ts'
 
 const roleLabels: Record<typeof CARD_TEXT_ROLES[number], TranslationKey> = {
-  prompt: 'cardPromptText', reading: 'cardReadingText', answer: 'cardAnswerText', feedback: 'cardFeedbackText',
+  prompt: 'cardPromptText', reading: 'cardReadingText', choices: 'cardChoicesText', answer: 'cardAnswerText', feedback: 'cardFeedbackText',
 }
 
 const fontLabels: Record<CardFont, TranslationKey> = {

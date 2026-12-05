@@ -1,4 +1,6 @@
 {
+  "skipCard": "Passer",
+  "cardChoicesText": "Choix de réponse",
   "alphabet": "Alphabet",
   "flipCard": "Retourner la carte",
   "nextCard": "Carte suivante",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Glisse vers la lettre manquante.",
   "swipeForWord": "Glisse vers le mot manquant.",
   "hearWordAgain": "Écouter le mot",
-  "sayMissingLetterHelp": "Dis le mot entier ou juste la lettre manquante.",
+  "sayMissingLetterHelp": "Dis la lettre manquante ou son nom.",
   "sayMissingWordHelp": "Dis le mot manquant.",
   "playingWordPrompt": "Lecture du mot. Écoute d'abord, puis réponds.",
-  "sayFullWordOrLetter": "Dis le mot entier ou la lettre manquante.",
+  "sayMissingLetterNow": "Dis la lettre manquante ou son nom.",
   "preparingWordPrompt": "Préparation du mot suivant...",
   "playingClozePrompt": "Lecture de la phrase. Écoute d'abord, puis dis le mot manquant.",
   "sayMissingWordNow": "Dis le mot manquant maintenant.",
-  "preparingClozePrompt": "Préparation de la phrase suivante..."
+  "preparingClozePrompt": "Préparation de la phrase suivante...",
+  "cardAttemptLimit": "Essais par carte",
+  "cardAttemptLimitDesc": "Après une erreur, réessaie la même carte jusqu’à cette limite. Pour les mots, l’orthographe, les mots manquants et les phrases. L’alphabet garde des essais illimités.",
+  "oneAttempt": "1 essai",
+  "twoAttempts": "2 essais",
+  "threeAttempts": "3 essais",
+  "statsMode": "Exercice",
+  "statsLevel": "Niveau",
+  "statsAccuracy": "Précision",
+  "statsStreak": "Série",
+  "statsBestStreak": "Meilleure série"
 }

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { lookupSharedSpeech } from './sharedSpeech.ts'
+import { acquirePreloadedSpeech } from './speechPreload.ts'
 
 vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn() }))
+vi.mock('./speechPreload.ts', () => ({ acquirePreloadedSpeech: vi.fn().mockReturnValue(null) }))
 
 class FakeAudio {
   static instances: FakeAudio[] = []
@@ -29,6 +31,7 @@ beforeEach(() => {
   vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance)
   vi.mocked(lookupSharedSpeech).mockReset().mockResolvedValue(null)
+  vi.mocked(acquirePreloadedSpeech).mockReset().mockReturnValue(null)
   vi.mocked(window.speechSynthesis.speak).mockClear()
 })
 afterEach(async () => {
@@ -120,6 +123,34 @@ it('retries blocked speech on the next gesture and resumes paused speech after r
   }
 })
 
+
+it('plays preloaded audio without lookup and releases it only when playback finishes', async () => {
+  const release = vi.fn()
+  vi.mocked(acquirePreloadedSpeech).mockReturnValue({ clip: { url: 'blob:preloaded-recording', durationMs: 1000 }, release })
+  const { speech } = await import('./speech.ts')
+  window.dispatchEvent(new Event('click'))
+  const playback = speech.speak('你好', 'zh')
+  await Promise.resolve()
+  const audio = FakeAudio.instances.at(-1)!
+  expect(audio.src).toBe('blob:preloaded-recording')
+  expect(lookupSharedSpeech).not.toHaveBeenCalled()
+  expect(release).not.toHaveBeenCalled()
+  audio.onplaying?.()
+  expect(release).not.toHaveBeenCalled()
+  audio.onended?.()
+  await playback
+  expect(release).toHaveBeenCalledTimes(1)
+})
+
+it('releases preloaded audio if the card is cancelled before playback starts', async () => {
+  const release = vi.fn()
+  vi.mocked(acquirePreloadedSpeech).mockReturnValue({ clip: { url: 'blob:cancelled-recording' }, release })
+  const { speech } = await import('./speech.ts')
+  const playback = speech.speak('你好', 'zh')
+  speech.stopSpeaking()
+  await playback
+  expect(release).toHaveBeenCalledTimes(1)
+})
 
 it('plays ready shared audio at the selected speed and resolves only after playback ends', async () => {
   vi.mocked(lookupSharedSpeech).mockResolvedValue({ url: 'https://api.freeappstore.online/v1/generation/speech/id/audio/take.m4a' })

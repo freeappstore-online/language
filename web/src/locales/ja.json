@@ -1,4 +1,6 @@
 {
+  "skipCard": "スキップ",
+  "cardChoicesText": "回答の選択肢",
   "alphabet": "かな",
   "flipCard": "カードをめくる",
   "nextCard": "次のカード",
@@ -156,12 +158,22 @@
   "swipeForLetter": "足りない文字の方向にスワイプしてください。",
   "swipeForWord": "足りない単語の方向にスワイプしてください。",
   "hearWordAgain": "単語を再生",
-  "sayMissingLetterHelp": "単語全体か足りない文字だけを言ってください。",
+  "sayMissingLetterHelp": "足りない文字、またはその文字の名前を言ってください。",
   "sayMissingWordHelp": "足りない単語を言ってください。",
   "playingWordPrompt": "単語を再生中。まず聞いてから声で答えてください。",
-  "sayFullWordOrLetter": "単語全体か足りない文字を言ってください。",
+  "sayMissingLetterNow": "足りない文字、またはその文字の名前を言ってください。",
   "preparingWordPrompt": "次の単語を準備中...",
   "playingClozePrompt": "文を再生中。まず聞いてから足りない単語を言ってください。",
   "sayMissingWordNow": "足りない単語を言ってください。",
-  "preparingClozePrompt": "次の文を準備中..."
+  "preparingClozePrompt": "次の文を準備中...",
+  "cardAttemptLimit": "カードごとの回答回数",
+  "cardAttemptLimitDesc": "間違えた場合、この回数まで同じカードに再挑戦できます。単語、つづり、穴埋め、文章練習が対象です。アルファベットは回数無制限です。",
+  "oneAttempt": "1回",
+  "twoAttempts": "2回",
+  "threeAttempts": "3回",
+  "statsMode": "練習",
+  "statsLevel": "レベル",
+  "statsAccuracy": "正答率",
+  "statsStreak": "連続正解",
+  "statsBestStreak": "最高連続正解"
 }

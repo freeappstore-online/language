@@ -5,6 +5,8 @@ export interface ClozeRound {
   fullText: string
   maskedText: string
   missingWord: string
+  gapStart: number
+  gapLength: number
   correctSide: 'left' | 'right'
   leftOption: string
   rightOption: string
@@ -25,6 +27,13 @@ function segmentWords(text: string): WordSegment[] {
 
   const matches = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)]
   return matches.map((match) => ({ segment: match[0], index: match.index ?? 0 }))
+}
+
+function countGraphemes(text: string) {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)).length
+  }
+  return Array.from(text.normalize('NFC')).length
 }
 
 function uniqueWords(words: string[]) {
@@ -115,6 +124,8 @@ export function createClozeRound({
       fullText: '',
       maskedText: '',
       missingWord: '',
+      gapStart: 0,
+      gapLength: 0,
       correctSide: 'left',
       leftOption: '',
       rightOption: '',
@@ -127,7 +138,8 @@ export function createClozeRound({
   const maskWordIndex = pickMaskIndex(words)
   const maskedWord = words[maskWordIndex] ?? { segment: '', index: 0 }
   const missingWord = maskedWord.segment
-  const placeholder = '▢▢▢'
+  const gapLength = countGraphemes(missingWord)
+  const placeholder = '▢'.repeat(gapLength)
   const maskedText = `${fullText.slice(0, maskedWord.index)}${placeholder}${fullText.slice(maskedWord.index + maskedWord.segment.length)}`
   const deckWords = sentences.flatMap((item) => segmentWords(item.text[targetLang] ?? item.text.en ?? '').map((word) => word.segment))
   const distractor = pickDistractor({
@@ -142,6 +154,8 @@ export function createClozeRound({
     fullText,
     maskedText,
     missingWord,
+    gapStart: maskedWord.index,
+    gapLength,
     correctSide,
     leftOption: correctSide === 'left' ? missingWord : distractor,
     rightOption: correctSide === 'right' ? missingWord : distractor,

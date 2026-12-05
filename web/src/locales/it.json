@@ -1,4 +1,6 @@
 {
+  "skipCard": "Salta",
+  "cardChoicesText": "Opzioni di risposta",
   "alphabet": "Alfabeto",
   "flipCard": "Gira la scheda",
   "nextCard": "Scheda successiva",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Scorri verso la lettera mancante.",
   "swipeForWord": "Scorri verso la parola mancante.",
   "hearWordAgain": "Riascolta parola",
-  "sayMissingLetterHelp": "Pronuncia la parola intera o solo la lettera mancante.",
+  "sayMissingLetterHelp": "Pronuncia la lettera mancante o il suo nome.",
   "sayMissingWordHelp": "Pronuncia la parola mancante.",
   "playingWordPrompt": "Riproduzione della parola. Ascolta prima, poi rispondi a voce.",
-  "sayFullWordOrLetter": "Pronuncia la parola intera o la lettera mancante.",
+  "sayMissingLetterNow": "Pronuncia la lettera mancante o il suo nome.",
   "preparingWordPrompt": "Preparazione della prossima parola...",
   "playingClozePrompt": "Riproduzione della frase. Ascolta prima, poi pronuncia la parola mancante.",
   "sayMissingWordNow": "Pronuncia la parola mancante ora.",
-  "preparingClozePrompt": "Preparazione della prossima frase..."
+  "preparingClozePrompt": "Preparazione della prossima frase...",
+  "cardAttemptLimit": "Tentativi per scheda",
+  "cardAttemptLimitDesc": "Dopo un errore riprova la stessa scheda fino a questo limite. Per parole, ortografia, parole mancanti e frasi. L’alfabeto mantiene tentativi illimitati.",
+  "oneAttempt": "1 tentativo",
+  "twoAttempts": "2 tentativi",
+  "threeAttempts": "3 tentativi",
+  "statsMode": "Esercizio",
+  "statsLevel": "Livello",
+  "statsAccuracy": "Precisione",
+  "statsStreak": "Serie",
+  "statsBestStreak": "Serie migliore"
 }

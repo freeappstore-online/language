@@ -1,4 +1,6 @@
 {
+  "skipCard": "Atla",
+  "cardChoicesText": "Yanıt seçenekleri",
   "alphabet": "Alfabe",
   "flipCard": "Kartı çevir",
   "nextCard": "Sonraki kart",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Eksik harfe doğru kaydır.",
   "swipeForWord": "Eksik kelimeye doğru kaydır.",
   "hearWordAgain": "Kelimeyi dinle",
-  "sayMissingLetterHelp": "Tam kelimeyi veya sadece eksik harfi söyle.",
+  "sayMissingLetterHelp": "Eksik harfi veya adını söyle.",
   "sayMissingWordHelp": "Eksik kelimeyi söyle.",
   "playingWordPrompt": "Kelime çalınıyor. Önce dinle, sonra sesli yanıtla.",
-  "sayFullWordOrLetter": "Şimdi tam kelimeyi veya eksik harfi söyle.",
+  "sayMissingLetterNow": "Eksik harfi veya adını söyle.",
   "preparingWordPrompt": "Sonraki kelime hazırlanıyor...",
   "playingClozePrompt": "Cümle çalınıyor. Önce dinle, sonra eksik kelimeyi söyle.",
   "sayMissingWordNow": "Şimdi eksik kelimeyi söyle.",
-  "preparingClozePrompt": "Sonraki cümle hazırlanıyor..."
+  "preparingClozePrompt": "Sonraki cümle hazırlanıyor...",
+  "cardAttemptLimit": "Kart başına deneme",
+  "cardAttemptLimitDesc": "Yanlış yanıttan sonra bu sınıra kadar aynı kartı tekrar dene. Kelime, yazım, eksik kelime ve cümle alıştırmaları için geçerlidir. Alfabede denemeler sınırsızdır.",
+  "oneAttempt": "1 deneme",
+  "twoAttempts": "2 deneme",
+  "threeAttempts": "3 deneme",
+  "statsMode": "Alıştırma",
+  "statsLevel": "Seviye",
+  "statsAccuracy": "Doğruluk",
+  "statsStreak": "Seri",
+  "statsBestStreak": "En iyi seri"
 }

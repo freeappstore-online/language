@@ -29,6 +29,8 @@ describe('settings service', () => {
       cardAppearance: DEFAULT_CARD_APPEARANCE,
       speechSpeed: 'normal',
       cardDelay: 'short',
+      cardAttemptLimit: 1,
+      showSkipButton: true,
     })
   })
 
@@ -94,6 +96,8 @@ describe('settings service', () => {
       cardAppearance: { ...DEFAULT_CARD_APPEARANCE, prompt: { size: 130, font: 'mono' as const }, imageSize: 80 },
       speechSpeed: 'fast' as const,
       cardDelay: 'long' as const,
+      cardAttemptLimit: 3 as const,
+      showSkipButton: false,
     }
 
     saveSettings(next)
@@ -107,5 +111,42 @@ describe('settings service', () => {
     expect(loadSettings().flashcardSpeechExercise).toBe('pronunciation')
     localStorage.setItem('freelang-settings', JSON.stringify({ flashcardSpeechExercise: 'meaning' }))
     expect(loadSettings().flashcardSpeechExercise).toBe('meaning')
+  })
+
+  it('persists one skip-button preference and defaults older settings to visible', () => {
+    localStorage.setItem('freelang-settings', JSON.stringify({ theme: 'dark' }))
+    expect(loadSettings().showSkipButton).toBe(true)
+    saveSettings({ ...loadSettings(), showSkipButton: false })
+    expect(loadSettings().showSkipButton).toBe(false)
+    localStorage.setItem('freelang-settings', JSON.stringify({ showSkipButton: 'false' }))
+    expect(loadSettings().showSkipButton).toBe(true)
+  })
+
+  it('preserves existing choice appearance when migrating the shared answer style', () => {
+    localStorage.setItem('freelang-settings', JSON.stringify({
+      cardAppearance: { answer: { font: 'serif', size: 145 } },
+    }))
+    const settings = loadSettings()
+    expect(settings.cardAppearance.choices).toEqual({ font: 'serif', size: 145 })
+    expect(settings.cardAppearance.choices).not.toBe(settings.cardAppearance.answer)
+
+    saveSettings({
+      ...settings,
+      cardAppearance: { ...settings.cardAppearance, choices: { font: 'mono', size: 160 } },
+    })
+    expect(loadSettings().cardAppearance).toMatchObject({
+      choices: { font: 'mono', size: 160 },
+      answer: { font: 'serif', size: 145 },
+      prompt: { font: 'default', size: 100 },
+    })
+  })
+
+  it('persists the attempt limit and rejects invalid stored limits', () => {
+    saveSettings({ ...loadSettings(), cardAttemptLimit: 2 })
+    expect(loadSettings().cardAttemptLimit).toBe(2)
+    for (const cardAttemptLimit of [0, 4, -1, '3', null]) {
+      localStorage.setItem('freelang-settings', JSON.stringify({ cardAttemptLimit }))
+      expect(loadSettings().cardAttemptLimit).toBe(1)
+    }
   })
 })

@@ -3,6 +3,8 @@ import { renderHook, act } from '@testing-library/react'
 import { useCardRound } from './useCardRound.ts'
 import type { WordStatsMap } from '../services/scores.ts'
 import type { FlashCard, FlashCardScore } from '../types.ts'
+import { reportCardScore } from '../services/cloud.ts'
+import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 
 vi.mock('../services/vocabulary.ts', () => ({
   getLoadedWords: () => [],
@@ -46,6 +48,8 @@ vi.mock('../services/cloud.ts', () => ({
 describe('useCardRound', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    vi.clearAllMocks()
+    localStorage.removeItem('freelang-daily-stats')
   })
 
   afterEach(() => {
@@ -221,5 +225,68 @@ describe('useCardRound', () => {
 
     expect(result.current.round?.card).toBe(selected)
     expect(result.current.transitioning).toBe(false)
+  })
+
+  it('retries without revealing the answer, then advances on a correct answer', async () => {
+    const { result } = renderHook(() => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru', attemptLimit: 3 }))
+    await act(async () => {})
+    const first = result.current.round
+    act(() => { result.current.answer('right'); result.current.answer('right') })
+    expect(reportCardScore).not.toHaveBeenCalled()
+    expect(dailyTotals(loadDailyStats()).points).toBe(0)
+    expect(result.current.retrying).toBe(true)
+    expect(result.current.feedback).toBeNull()
+    act(() => vi.advanceTimersByTime(1100))
+    expect(result.current.round).toBe(first)
+    expect(result.current.result).toBeNull()
+    act(() => { result.current.answer('left'); result.current.answer('left') })
+    act(() => vi.advanceTimersByTime(400))
+    expect(result.current.round).not.toBe(first)
+    expect(reportCardScore).toHaveBeenCalledTimes(1)
+    expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+  })
+
+  it('advances only after exhausting the limit and resets the limit when skipping', async () => {
+    const { result } = renderHook(() => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru', attemptLimit: 2 }))
+    await act(async () => {})
+    const first = result.current.round
+    act(() => { result.current.answer('right') })
+    act(() => vi.advanceTimersByTime(1100))
+    expect(result.current.round).toBe(first)
+    act(() => { result.current.answer('right') })
+    expect(result.current.retrying).toBe(false)
+    expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+    expect(result.current.feedback?.correctAnswer).toBeTruthy()
+    act(() => vi.advanceTimersByTime(1100))
+    expect(result.current.round).not.toBe(first)
+    act(() => { result.current.answer('right') })
+    act(() => vi.advanceTimersByTime(1100))
+    const beforeSkip = result.current.round
+    act(() => { result.current.skip() })
+    const afterSkip = result.current.round
+    expect(afterSkip).not.toBe(beforeSkip)
+    act(() => { result.current.answer('right') })
+    act(() => vi.advanceTimersByTime(1100))
+    expect(result.current.round).toBe(afterSkip)
+    expect(result.current.result).toBeNull()
+    expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+  })
+
+  it('resets a pending retry when a stats-selected item changes', async () => {
+    const { result, rerender } = renderHook(({ initialItem }) => useCardRound({ initialItem, level: 1, nativeLang: 'en', targetLang: 'ru', attemptLimit: 2 }), {
+      initialProps: { initialItem: 'cat' },
+    })
+    await act(async () => {})
+    act(() => { result.current.answer('right') })
+    rerender({ initialItem: 'dog' })
+    await act(async () => {})
+    const selected = result.current.round
+    expect(selected?.card.word).toBe('dog')
+    act(() => { result.current.answer('right') })
+    expect(result.current.retrying).toBe(true)
+    act(() => vi.advanceTimersByTime(1100))
+    expect(result.current.round).toBe(selected)
+    expect(result.current.result).toBeNull()
+    expect(dailyTotals(loadDailyStats()).points).toBe(0)
   })
 })

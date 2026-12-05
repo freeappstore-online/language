@@ -37,7 +37,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
       nativeLang: 'en', targetLang: 'ru', audioEnabled: true,
       dictionaryDefaultView: 'dictionary' as const, uiLang: 'en',
       level: 1, levelLabel: 'Level 1', listenOnly: false,
-      showStats: false, onShowStatsChange: vi.fn(),
+
       speechRate: 0.7,
     }
     const { container, rerender, unmount } = render(<FlashcardsTab {...props} inputMode="keyboard" />)
@@ -143,9 +143,9 @@ it.each([
   try {
     const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
     const { container, unmount } = render(<FlashcardsTab
-      nativeLang="en" targetLang="ru" uiLang="en" level={1} levelLabel="Level 1"
+      nativeLang="en" targetLang="ru" uiLang="en" level={1}
       dictionaryDefaultView="dictionary" audioEnabled inputMode="speak" micMode={mode}
-      speechExercise={exercise} listenOnly={false} showStats={false} onShowStatsChange={vi.fn()}
+      speechExercise={exercise} listenOnly={false}
     />)
     const replay = await screen.findByRole('button', { name: 'Speaker' })
     if (!speak.mock.calls.length) fireEvent.click(replay)
@@ -169,6 +169,8 @@ it.each([
     expect(transcript).toHaveTextContent('partial speech')
     expect(transcript).toHaveAttribute('data-matched', 'false')
     expect(container.querySelector('[aria-keyshortcuts]')).toContainElement(transcript)
+    expect(transcript.parentElement).toContainElement(container.querySelector('.card-text-reading'))
+    expect(transcript.parentElement).not.toContainElement(container.querySelector('.card-text-prompt'))
 
     const heard = correct ? container.querySelector('.card-text-prompt')!.textContent! : 'deliberately incorrect answer'
     act(() => { recognition.onresult?.({ results: [{ 0: { transcript: heard }, isFinal: true }] }) })
@@ -186,6 +188,49 @@ it.each([
       expect(container.querySelector('[data-result="correct"]')).toHaveStyle({ opacity: '1' })
       await waitFor(() => expect(container.querySelector('.card-text-prompt')!.textContent).not.toBe(heard))
       expect(container.querySelector('[data-result]')).toBeNull()
+    }
+    unmount()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each([
+  { targetLang: 'en', listenOnly: false },
+  { targetLang: 'ru', listenOnly: true },
+])('keeps recognized speech visible without a reading for $targetLang, listen first $listenOnly', async ({ targetLang, listenOnly }) => {
+  const start = vi.fn<() => void>()
+  class Recognition {
+    onstart?: () => void
+    onresult?: (event: { results: { 0: { transcript: string }; isFinal: boolean }[] }) => void
+    start = start
+    stop = vi.fn()
+    abort = vi.fn()
+  }
+  vi.stubGlobal('SpeechRecognition', Recognition)
+
+  try {
+    const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+    const { container, unmount } = render(<FlashcardsTab
+      nativeLang="en" targetLang={targetLang} uiLang="en" level={1}
+      dictionaryDefaultView="dictionary" audioEnabled={false} inputMode="speak"
+      listenOnly={listenOnly}
+    />)
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+    const recognition = start.mock.contexts[0] as Recognition
+    act(() => {
+      recognition.onstart?.()
+      recognition.onresult?.({ results: [{ 0: { transcript: 'partial speech' }, isFinal: false }] })
+    })
+
+    const transcript = screen.getByLabelText('Recognized speech')
+    expect(transcript).toBeVisible()
+    expect(transcript).toHaveTextContent('partial speech')
+    expect(container.querySelector('.card-text-reading')).toBeNull()
+    expect(transcript.parentElement?.querySelector('.card-text-prompt')).toBeNull()
+    if (listenOnly) {
+      expect(container.querySelector('.card-text-prompt')).toBeNull()
+      expect(screen.getByText('Listen first')).toBeVisible()
     }
     unmount()
   } finally {
@@ -220,10 +265,10 @@ it.each(['freelang-flashcard-scores', 'freelang-word-stats'])(
     try {
       const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
       const { container, unmount } = render(<FlashcardsTab
-        nativeLang="en" targetLang="ru" uiLang="en" level={1} levelLabel="Level 1"
+        nativeLang="en" targetLang="ru" uiLang="en" level={1}
         dictionaryDefaultView="dictionary" audioEnabled inputMode="speak" micMode="auto"
         correctDelay={400}
-        listenOnly={false} showStats={false} onShowStatsChange={vi.fn()}
+        listenOnly={false}
       />)
       const replay = await screen.findByRole('button', { name: 'Speaker' })
       if (!speak.mock.calls.length) fireEvent.click(replay)

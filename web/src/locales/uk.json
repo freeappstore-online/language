@@ -1,4 +1,6 @@
 {
+  "skipCard": "Пропустити",
+  "cardChoicesText": "Варіанти відповіді",
   "alphabet": "Абетка",
   "flipCard": "Перевернути картку",
   "nextCard": "Наступна картка",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Свайпніть у бік пропущеної літери.",
   "swipeForWord": "Свайпніть у бік пропущеного слова.",
   "hearWordAgain": "Прослухай слово",
-  "sayMissingLetterHelp": "Скажіть усе слово або лише пропущену літеру.",
+  "sayMissingLetterHelp": "Скажіть пропущену літеру або її назву.",
   "sayMissingWordHelp": "Скажіть пропущене слово.",
   "playingWordPrompt": "Відтворення слова. Спочатку послухайте, потім дайте відповідь вголос.",
-  "sayFullWordOrLetter": "Скажіть усе слово або пропущену літеру.",
+  "sayMissingLetterNow": "Скажіть пропущену літеру або її назву.",
   "preparingWordPrompt": "Підготовка наступного слова...",
   "playingClozePrompt": "Відтворення речення. Спочатку послухайте, потім скажіть пропущене слово.",
   "sayMissingWordNow": "Скажіть пропущене слово зараз.",
-  "preparingClozePrompt": "Підготовка наступного речення..."
+  "preparingClozePrompt": "Підготовка наступного речення...",
+  "cardAttemptLimit": "Спроб на картку",
+  "cardAttemptLimitDesc": "Після помилки повторюй відповідь до цього ліміту. Для слів, правопису, пропущених слів і вправ із реченнями. Для абетки спроби необмежені.",
+  "oneAttempt": "1 спроба",
+  "twoAttempts": "2 спроби",
+  "threeAttempts": "3 спроби",
+  "statsMode": "Вправа",
+  "statsLevel": "Рівень",
+  "statsAccuracy": "Точність",
+  "statsStreak": "Серія",
+  "statsBestStreak": "Найкраща серія"
 }

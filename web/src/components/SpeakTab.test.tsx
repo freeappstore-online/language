@@ -4,6 +4,7 @@ import { SentencesTab } from './SpeakTab.tsx'
 import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { loadSentenceStats } from '../services/sentenceStats.ts'
+import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 
 vi.mock('../services/practiceContent.ts', () => ({
   loadPracticeDeck: vi.fn().mockResolvedValue([
@@ -28,9 +29,48 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks() }
 
 const props = {
   nativeLang: 'en', targetLang: 'ru', level: 1, levelLabel: 'Level 1',
-  uiLang: 'en', lengthFilter: 'long' as const, showStats: false,
-  onShowStatsChange: vi.fn(), onLengthFilterChange: vi.fn(),
+  uiLang: 'en', lengthFilter: 'long' as const,
+  onLengthFilterChange: vi.fn(),
 }
+
+it('retries an incomplete automatic sentence and advances once the attempt limit is reached', async () => {
+  const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} attemptLimit={2} wrongDelay={700} />)
+  await act(async () => {})
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу'))
+  expect(loadSentenceStats()).toEqual({})
+  expect(dailyTotals(loadDailyStats()).points).toBe(0)
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  expect(view.container.querySelector('[data-result]')).toBeNull()
+  expect(speech.startListening).toHaveBeenCalledTimes(2)
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу'))
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, wrong: 1 })
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+  view.unmount()
+})
+
+it('applies retries to manual recording and advances on success even when Skip is hidden', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} attemptLimit={2} wrongDelay={700} showSkipButton={false} />)
+  await act(async () => {})
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.pointerDown(mic)
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу'))
+  expect(loadSentenceStats()).toEqual({})
+  expect(mic).toBeDisabled()
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  expect(mic).not.toBeDisabled()
+  fireEvent.pointerDown(mic)
+  act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу большую собаку.'))
+  expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, right: 1 })
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+  expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  view.unmount()
+})
 
 it.each(['auto', 'hold'] as const)('uses shared %s capture and completes a correct sentence once', async micMode => {
   const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled micMode={micMode} correctDelay={400} speechRate={0.7} />)
@@ -128,7 +168,7 @@ it('discards a manual recording when Next is selected before its final result', 
   fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold to speak' }))
   const capture = vi.mocked(speech.startListening).mock.lastCall!
   expect(capture).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Next card' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
   expect(speech.cancelListening).toHaveBeenCalled()
   act(() => capture[1]('Я вижу большую собаку.'))
   await act(async () => { await vi.advanceTimersByTimeAsync(300) })

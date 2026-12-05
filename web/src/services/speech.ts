@@ -1,4 +1,5 @@
 import { lookupSharedSpeech, warmSharedSpeechProfiles } from './sharedSpeech.ts'
+import { acquirePreloadedSpeech } from './speechPreload.ts'
 
 export type SpeechState = {
   isListening: boolean
@@ -184,6 +185,7 @@ class SpeechService {
     const current = this.playback
     if (current?.text === text && current.lang === lang && current.rate === rate) return current.done
     this.stopSpeaking()
+    const cached = acquirePreloadedSpeech(text, lang)
 
     let resolvePlayback!: () => void
     let attempt = 0
@@ -201,6 +203,7 @@ class SpeechService {
           this.media.pause()
         }
       }
+      cached?.release()
       this.playback = null
       this.pendingSpeech = null
       if (this.state.isSpeaking) this.updateState({ isSpeaking: false })
@@ -285,8 +288,8 @@ class SpeechService {
       } catch { fallback() }
     }
 
-    // Discovery and lookup are public/read-only. Missing or unreachable clips use device speech.
-    void lookupSharedSpeech(text, lang).then(clip => {
+    // Ready deck recordings avoid network discovery and downloads on the playback path.
+    void (cached ? Promise.resolve(cached.clip) : lookupSharedSpeech(text, lang)).then(clip => {
       if (!active()) return
       const start = clip ? () => startMedia(clip.url, clip.durationMs) : startBrowser
       if (this.unlocked || navigator.userActivation?.hasBeenActive) start()

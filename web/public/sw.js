@@ -1,4 +1,4 @@
-const CACHE = 'freelang-v9'
+const CACHE = 'freelang-v10'
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()
@@ -20,8 +20,11 @@ self.addEventListener('fetch', (e) => {
 
   const url = new URL(e.request.url)
 
+  // Standalone HTML documents use their own URL cache key below, not the app shell.
+  const appNavigation = url.pathname === '/index.html' || !url.pathname.endsWith('.html')
+
   // SPA navigation: always network-first, never serve stale index.html
-  if (e.request.mode === 'navigate' && url.origin === self.location.origin) {
+  if (e.request.mode === 'navigate' && url.origin === self.location.origin && appNavigation) {
     e.respondWith(
       fetch(e.request)
         .then((res) => {

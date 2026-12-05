@@ -1,4 +1,6 @@
 {
+  "skipCard": "건너뛰기",
+  "cardChoicesText": "답변 선택지",
   "alphabet": "한글",
   "flipCard": "카드 뒤집기",
   "nextCard": "다음 카드",
@@ -156,12 +158,22 @@
   "swipeForLetter": "빠진 글자 방향으로 스와이프하세요.",
   "swipeForWord": "빠진 단어 방향으로 스와이프하세요.",
   "hearWordAgain": "단어 듣기",
-  "sayMissingLetterHelp": "전체 단어나 빠진 글자를 말하세요.",
+  "sayMissingLetterHelp": "빠진 글자나 그 글자의 이름을 말하세요.",
   "sayMissingWordHelp": "빠진 단어를 말하세요.",
   "playingWordPrompt": "단어를 재생합니다. 먼저 듣고 소리 내어 답하세요.",
-  "sayFullWordOrLetter": "전체 단어나 빠진 글자를 말하세요.",
+  "sayMissingLetterNow": "빠진 글자나 그 글자의 이름을 말하세요.",
   "preparingWordPrompt": "다음 단어를 준비하는 중...",
   "playingClozePrompt": "문장을 재생합니다. 먼저 듣고 빠진 단어를 말하세요.",
   "sayMissingWordNow": "빠진 단어를 말하세요.",
-  "preparingClozePrompt": "다음 문장을 준비하는 중..."
+  "preparingClozePrompt": "다음 문장을 준비하는 중...",
+  "cardAttemptLimit": "카드당 시도 횟수",
+  "cardAttemptLimitDesc": "오답이면 이 횟수까지 같은 카드에 다시 답할 수 있습니다. 단어, 철자, 빈칸, 문장 연습에 적용됩니다. 알파벳은 무제한입니다.",
+  "oneAttempt": "1회",
+  "twoAttempts": "2회",
+  "threeAttempts": "3회",
+  "statsMode": "연습",
+  "statsLevel": "레벨",
+  "statsAccuracy": "정확도",
+  "statsStreak": "연속 정답",
+  "statsBestStreak": "최고 연속 정답"
 }

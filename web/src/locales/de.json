@@ -1,4 +1,6 @@
 {
+  "skipCard": "Überspringen",
+  "cardChoicesText": "Antwortmöglichkeiten",
   "alphabet": "Alphabet",
   "flipCard": "Karte umdrehen",
   "nextCard": "Nächste Karte",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Wische zum fehlenden Buchstaben.",
   "swipeForWord": "Wische zum fehlenden Wort.",
   "hearWordAgain": "Wort hören",
-  "sayMissingLetterHelp": "Sag das ganze Wort oder nur den fehlenden Buchstaben.",
+  "sayMissingLetterHelp": "Sag den fehlenden Buchstaben oder seinen Namen.",
   "sayMissingWordHelp": "Sag das fehlende Wort.",
   "playingWordPrompt": "Wort wird abgespielt. Zuerst hören, dann antworten.",
-  "sayFullWordOrLetter": "Sag das ganze Wort oder den fehlenden Buchstaben.",
+  "sayMissingLetterNow": "Sag den fehlenden Buchstaben oder seinen Namen.",
   "preparingWordPrompt": "Nächstes Wort wird vorbereitet...",
   "playingClozePrompt": "Satz wird abgespielt. Zuerst hören, dann das fehlende Wort sagen.",
   "sayMissingWordNow": "Sag jetzt das fehlende Wort.",
-  "preparingClozePrompt": "Nächster Satz wird vorbereitet..."
+  "preparingClozePrompt": "Nächster Satz wird vorbereitet...",
+  "cardAttemptLimit": "Versuche pro Karte",
+  "cardAttemptLimitDesc": "Nach Fehlern wird dieselbe Karte bis zu diesem Limit wiederholt. Gilt für Wörter, Rechtschreibung, fehlende Wörter und Satzübungen. Beim Alphabet sind Versuche unbegrenzt.",
+  "oneAttempt": "1 Versuch",
+  "twoAttempts": "2 Versuche",
+  "threeAttempts": "3 Versuche",
+  "statsMode": "Übung",
+  "statsLevel": "Stufe",
+  "statsAccuracy": "Genauigkeit",
+  "statsStreak": "Serie",
+  "statsBestStreak": "Beste Serie"
 }

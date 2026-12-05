@@ -1,4 +1,5 @@
 import { MiniStat } from './MiniStat.tsx'
+import { WordIllustration } from './WordIllustration.tsx'
 import { useState } from 'react'
 import type { WordStatsMap } from '../../services/scores.ts'
 import type { FlashCard } from '../../types.ts'
@@ -86,7 +87,7 @@ export function WordStatsPanel({ words, wordStats, targetLang, nativeLang, onPra
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-[0.75rem] border border-[var(--line)] bg-[var(--glass)]">
         {sorted.map((r) => (
           <button key={r.key} className="flex items-center gap-3 border-b border-[var(--line)] px-3 py-2 text-left transition hover:bg-[var(--glass-hover)] last:border-b-0" onClick={() => onPracticeWord(r.card)}>
-            <span className="text-base">{r.emoji}</span>
+            <span className="shrink-0"><WordIllustration emoji={r.emoji} illustration={r.card.illustration} size={1} /></span>
             <div className="flex-1 min-w-0">
               <div className="truncate text-sm font-semibold text-[var(--ink)]">{r.word}</div>
               <div className="truncate text-xs text-[var(--muted)]">{r.meaning}</div>

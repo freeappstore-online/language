@@ -1,4 +1,4 @@
-export const CARD_TEXT_ROLES = ['prompt', 'reading', 'answer', 'feedback'] as const
+export const CARD_TEXT_ROLES = ['prompt', 'reading', 'choices', 'answer', 'feedback'] as const
 export type CardTextRole = typeof CARD_TEXT_ROLES[number]
 
 export const CARD_FONTS = {
@@ -14,6 +14,7 @@ export type CardAppearance = Record<CardTextRole, { font: CardFont; size: number
 export const DEFAULT_CARD_APPEARANCE: CardAppearance = {
   prompt: { font: 'default', size: 100 },
   reading: { font: 'default', size: 100 },
+  choices: { font: 'default', size: 100 },
   answer: { font: 'default', size: 100 },
   feedback: { font: 'default', size: 100 },
   imageSize: 100,

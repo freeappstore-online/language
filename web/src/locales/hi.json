@@ -1,4 +1,6 @@
 {
+  "skipCard": "छोड़ें",
+  "cardChoicesText": "उत्तर विकल्प",
   "alphabet": "वर्णमाला",
   "flipCard": "कार्ड पलटें",
   "nextCard": "अगला कार्ड",
@@ -156,12 +158,22 @@
   "swipeForLetter": "छूटे अक्षर की ओर स्वाइप करें।",
   "swipeForWord": "छूटे शब्द की ओर स्वाइप करें।",
   "hearWordAgain": "शब्द सुनें",
-  "sayMissingLetterHelp": "पूरा शब्द या सिर्फ़ छूटा अक्षर बोलें।",
+  "sayMissingLetterHelp": "छूटा हुआ अक्षर या उसका नाम बोलें।",
   "sayMissingWordHelp": "छूटा हुआ शब्द बोलें।",
   "playingWordPrompt": "शब्द बज रहा है। पहले सुनें, फिर ज़ोर से उत्तर दें।",
-  "sayFullWordOrLetter": "अब पूरा शब्द या छूटा अक्षर बोलें।",
+  "sayMissingLetterNow": "छूटा हुआ अक्षर या उसका नाम बोलें।",
   "preparingWordPrompt": "अगला शब्द तैयार हो रहा है...",
   "playingClozePrompt": "वाक्य बज रहा है। पहले सुनें, फिर छूटा शब्द बोलें।",
   "sayMissingWordNow": "अब छूटा हुआ शब्द बोलें।",
-  "preparingClozePrompt": "अगला वाक्य तैयार हो रहा है..."
+  "preparingClozePrompt": "अगला वाक्य तैयार हो रहा है...",
+  "cardAttemptLimit": "प्रति कार्ड प्रयास",
+  "cardAttemptLimitDesc": "गलत उत्तर के बाद इसी कार्ड पर इस सीमा तक फिर कोशिश करें। शब्द, वर्तनी, छूटा शब्द और वाक्य अभ्यास पर लागू है। वर्णमाला में प्रयास असीमित हैं।",
+  "oneAttempt": "1 प्रयास",
+  "twoAttempts": "2 प्रयास",
+  "threeAttempts": "3 प्रयास",
+  "statsMode": "अभ्यास",
+  "statsLevel": "स्तर",
+  "statsAccuracy": "सटीकता",
+  "statsStreak": "लगातार सही",
+  "statsBestStreak": "सर्वश्रेष्ठ क्रम"
 }

@@ -139,6 +139,18 @@ export function PreferencesTab({
               />
             </SettingsPanel>
 
+            <SettingsPanel title={tt('cardAttemptLimit')} description={tt('cardAttemptLimitDesc')}>
+              <ChoiceGrid<'1' | '2' | '3'>
+                value={String(settings.cardAttemptLimit) as '1' | '2' | '3'}
+                onChange={value => update({ cardAttemptLimit: Number(value) as Settings['cardAttemptLimit'] })}
+                options={[
+                  { value: '1', label: tt('oneAttempt'), detail: '' },
+                  { value: '2', label: tt('twoAttempts'), detail: '' },
+                  { value: '3', label: tt('threeAttempts'), detail: '' },
+                ]}
+              />
+            </SettingsPanel>
+
             <SettingsPanel title={tt('cardDelay')} description={tt('cardDelayDesc')}>
               <ChoiceGrid<Settings['cardDelay']>
                 value={settings.cardDelay}
@@ -148,6 +160,17 @@ export function PreferencesTab({
                   { value: 'short', label: tt('short'), detail: '0.4s' },
                   { value: 'medium', label: tt('medium'), detail: '0.7s' },
                   { value: 'long', label: tt('long'), detail: '1.2s' },
+                ]}
+              />
+            </SettingsPanel>
+
+            <SettingsPanel title={tt('showSkipButton')} description={tt('showSkipButtonDesc')}>
+              <ChoiceGrid<'on' | 'off'>
+                value={settings.showSkipButton ? 'on' : 'off'}
+                onChange={value => update({ showSkipButton: value === 'on' })}
+                options={[
+                  { value: 'on', label: tt('on'), detail: tt('showSkipButtonOn') },
+                  { value: 'off', label: tt('off'), detail: tt('showSkipButtonOff') },
                 ]}
               />
             </SettingsPanel>
@@ -212,6 +235,9 @@ export function PreferencesTab({
       </section>
 
       <div className="pt-4 text-center">
+        <a href="/illustrations.html" target="_blank" rel="noopener" className="mb-2 block text-xs text-[var(--muted)] underline">
+          {tt('illustrationCredits')}
+        </a>
         <a href="https://freeappstore.online" target="_blank" rel="noopener" className="text-[0.7rem] font-medium text-[var(--muted)] hover:text-[var(--ink)] transition-colors">
           Part of FreeAppStore — free forever
         </a>
@@ -265,7 +291,7 @@ function ChoiceGrid<T extends string>({
             onClick={() => onChange(option.value)}
           >
             <div className="text-sm font-semibold text-[var(--ink)]">{option.label}</div>
-            <div className="mt-1 text-xs leading-5 text-[var(--muted)]">{option.detail}</div>
+            {option.detail && <div className="mt-1 text-xs leading-5 text-[var(--muted)]">{option.detail}</div>}
           </button>
         )
       })}

@@ -1,8 +1,8 @@
 import { Suspense, lazy } from 'react'
-import { loadFlashcardsTab, loadMissingLetterTab, loadClozeTab, loadSentencesTab, loadPreferencesTab } from '../useAppState.ts'
+import { loadFlashcardsTab, loadMissingLetterTab, loadClozeTab, loadSentencesTab, loadPreferencesTab, loadStatsTab } from '../useAppState.ts'
 import { SPEECH_SPEED_VALUES, CARD_DELAY_VALUES, type Settings } from '../services/settings.ts'
 import type { SentenceLengthFilter } from '../services/practiceContent.ts'
-import type { Mode } from '../types.ts'
+import type { Mode, PracticeMode } from '../types.ts'
 
 const FlashcardsTab = lazy(async () => ({ default: (await loadFlashcardsTab()).FlashcardsTab }))
 const AlphabetTab = lazy(async () => ({ default: (await import('./AlphabetTab.tsx')).AlphabetTab }))
@@ -10,18 +10,22 @@ const MissingLetterTab = lazy(async () => ({ default: (await loadMissingLetterTa
 const ClozeTab = lazy(async () => ({ default: (await loadClozeTab()).ClozeTab }))
 const SentencesTab = lazy(async () => ({ default: (await loadSentencesTab()).SentencesTab }))
 const PreferencesTab = lazy(async () => ({ default: (await loadPreferencesTab()).PreferencesTab }))
+const StatsTab = lazy(async () => ({ default: (await loadStatsTab()).StatsTab }))
 
 interface TabContentProps {
   mode: Mode
   settings: Settings
   update: (patch: Partial<Settings>) => void
   currentLevel: number
-  currentLevelLabel: string
   listenOnly: boolean
   alphabetActive: boolean
   syllablesActive: boolean
-  showStats: boolean
-  setShowStats: (v: boolean) => void
+  statsMode: PracticeMode
+  changeStatsMode: (mode: PracticeMode) => void
+  levelOptions: number[]
+  selectedItem?: string
+  practiceItem: (mode: PracticeMode, id: string) => void
+  onCloseStats: () => void
   sentenceLengthFilter: SentenceLengthFilter
   handleSentenceLengthFilterChange: (f: SentenceLengthFilter) => void
   prefsWrapper?: string
@@ -29,11 +33,11 @@ interface TabContentProps {
 }
 
 export function TabContent({
-  mode, settings, update, currentLevel, currentLevelLabel, listenOnly, alphabetActive, syllablesActive,
-  showStats, setShowStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
+  mode, settings, update, currentLevel, listenOnly, alphabetActive, syllablesActive,
+  statsMode, changeStatsMode, levelOptions, selectedItem, practiceItem, onCloseStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
   prefsWrapper, onClosePreferences,
 }: TabContentProps) {
-  const deckKey = `${currentLevel}:${settings.nativeLang}:${settings.targetLang}`
+  const deckKey = `${currentLevel}:${settings.nativeLang}:${settings.targetLang}:${selectedItem ?? ""}`
   const content = (() => {
     switch (mode) {
       case 'flashcards':
@@ -43,6 +47,7 @@ export function TabContent({
             audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
             wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
+            showSkipButton={settings.showSkipButton}
             inputMode={settings.flashcardInputMode} micMode={settings.flashcardMicMode} />
         }
         return (
@@ -52,9 +57,11 @@ export function TabContent({
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
             micMode={settings.flashcardMicMode}
             speechExercise={settings.flashcardSpeechExercise}
+            attemptLimit={settings.cardAttemptLimit}
+            showSkipButton={settings.showSkipButton}
             dictionaryDefaultView={settings.dictionaryDefaultView} uiLang={settings.interfaceLang}
-            level={currentLevel} levelLabel={currentLevelLabel} listenOnly={listenOnly}
-            showStats={showStats} onShowStatsChange={setShowStats}
+            level={currentLevel} listenOnly={listenOnly}
+            initialItem={selectedItem}
             speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
             wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
@@ -68,8 +75,10 @@ export function TabContent({
             audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
             micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            uiLang={settings.interfaceLang} level={currentLevel} levelLabel={currentLevelLabel}
-            showStats={showStats} onShowStatsChange={setShowStats}
+            uiLang={settings.interfaceLang} level={currentLevel}
+            attemptLimit={settings.cardAttemptLimit}
+            showSkipButton={settings.showSkipButton}
+            initialItem={selectedItem}
           />
         )
       case 'cloze':
@@ -77,11 +86,13 @@ export function TabContent({
           <ClozeTab
             key={deckKey}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            level={currentLevel} levelLabel={currentLevelLabel}
+            level={currentLevel}
             inputMode={settings.sentenceInputMode} uiLang={settings.interfaceLang}
+            attemptLimit={settings.cardAttemptLimit}
+            showSkipButton={settings.showSkipButton}
             audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            showStats={showStats} onShowStatsChange={setShowStats}
+            initialItem={selectedItem}
           />
         )
       case 'sentences':
@@ -89,15 +100,21 @@ export function TabContent({
           <SentencesTab
             key={`${deckKey}:${sentenceLengthFilter}`}
             nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            level={currentLevel} levelLabel={currentLevelLabel}
+            level={currentLevel}
             lengthFilter={sentenceLengthFilter} inputMode={settings.sentenceInputMode}
+            attemptLimit={settings.cardAttemptLimit}
+            showSkipButton={settings.showSkipButton}
             audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            uiLang={settings.interfaceLang} showStats={showStats}
-            onShowStatsChange={setShowStats}
+            uiLang={settings.interfaceLang} initialItem={selectedItem}
             onLengthFilterChange={handleSentenceLengthFilterChange}
           />
         )
+      case 'stats':
+        return <StatsTab mode={statsMode} onModeChange={changeStatsMode} level={currentLevel} levelOptions={levelOptions}
+          onLevelChange={cardLevel => update({ cardLevel })} nativeLang={settings.nativeLang} targetLang={settings.targetLang}
+          uiLang={settings.interfaceLang} lengthFilter={sentenceLengthFilter} onLengthFilterChange={handleSentenceLengthFilterChange}
+          onClose={onCloseStats} onPracticeItem={practiceItem} />
       case 'preferences':
         return (
           <div className={prefsWrapper}>

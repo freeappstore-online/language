@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MissingLetterTab } from './MissingLetterTab.tsx'
 import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import { reportCardScore } from '../services/cloud.ts'
+import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(),
@@ -25,8 +27,9 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 it.each(['auto', 'hold'] as const)('recognizes target-language interim speech and advances once in %s mode', async micMode => {
   const { container, unmount } = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled inputMode="speak" micMode={micMode}
-    uiLang="en" level={1} levelLabel="Basics" showStats={false} onShowStatsChange={vi.fn()} correctDelay={400} />)
+    uiLang="en" level={1}  correctDelay={400} />)
   await act(async () => { await Promise.resolve() })
+  expect(speech.speak).toHaveBeenLastCalledWith('окно', 'ru', 0.9)
   if (micMode === 'hold') {
     expect(speech.startListening).not.toHaveBeenCalled()
     fireEvent.keyDown(screen.getByRole('button', { name: 'Hold to speak' }), { key: ' ' })
@@ -35,15 +38,16 @@ it.each(['auto', 'hold'] as const)('recognizes target-language interim speech an
   expect(capture[0]).toBe('ru')
   act(() => {
     capture[2]?.onStart?.()
-    capture[2]?.onInterim?.('неверно')
+    capture[2]?.onInterim?.('ОКНО')
   })
   const transcript = screen.getByLabelText('Recognized speech')
   expect(transcript).toHaveAttribute('data-matched', 'false')
   expect(container.querySelector('[aria-keyshortcuts]')).toContainElement(transcript)
   expect(container.querySelector('[data-result]')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent('Say the missing letter or its name.')
 
-  act(() => capture[2]?.onInterim?.('ОКНО лишние слова'))
-  expect(transcript).toHaveTextContent('окно')
+  act(() => capture[2]?.onInterim?.('К лишние слова'))
+  expect(transcript).toHaveTextContent('“к”')
   expect(transcript).not.toHaveTextContent('лишние')
   expect(transcript).toHaveAttribute('data-matched', 'true')
   expect(container.querySelector('[data-result="correct"]')).toHaveStyle({ opacity: '1' })
@@ -64,8 +68,26 @@ it.each(['auto', 'hold'] as const)('recognizes target-language interim speech an
   unmount()
 })
 
+it.each(['auto', 'hold'] as const)('rejects a spoken whole word as a spelling answer in %s mode', async micMode => {
+  const { container, unmount } = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled={false} inputMode="speak" micMode={micMode}
+    uiLang="en" level={1}  />)
+  await act(async () => { await Promise.resolve() })
+  const mic = micMode === 'hold' ? screen.getByRole('button', { name: 'Hold to speak' }) : null
+  if (mic) fireEvent.keyDown(mic, { key: ' ' })
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[1]('окно'))
+  if (mic) {
+    expect(container.querySelector('[data-result]')).toBeNull()
+    fireEvent.keyUp(mic, { key: ' ' })
+    act(() => capture[2]?.onEnd?.())
+  }
+  expect(screen.getByLabelText('Recognized speech')).toHaveAttribute('data-matched', 'false')
+  expect(container.querySelector('[data-result="wrong"]')).toBeInTheDocument()
+  unmount()
+})
+
 it('accepts a missing letter name and leaves a wrong swipe visible with a red frame', async () => {
-  const props = { nativeLang: 'en', targetLang: 'ru', audioEnabled: false, uiLang: 'en', level: 1, levelLabel: 'Basics', showStats: false, onShowStatsChange: vi.fn() }
+  const props = { nativeLang: 'en', targetLang: 'ru', audioEnabled: false, uiLang: 'en', level: 1, levelLabel: 'Basics' }
   const { container, rerender, unmount } = render(<MissingLetterTab {...props} inputMode="speak" />)
   await act(async () => { await Promise.resolve() })
   const capture = vi.mocked(speech.startListening).mock.lastCall!
@@ -79,4 +101,35 @@ it('accepts a missing letter name and leaves a wrong swipe visible with a red fr
   expect(card).toHaveClass('ring-2')
   expect(card).toHaveStyle({ opacity: '1', transform: 'translateX(0px) rotate(0deg)' })
   unmount()
+})
+
+it.each(['auto', 'hold'] as const)('retries a wrong letter on the same card before accepting the correction in %s mode', async micMode => {
+  const view = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled={false} inputMode="speak" micMode={micMode}
+    uiLang="en" level={1} attemptLimit={2} wrongDelay={700} />)
+  await act(async () => {})
+  const mic = micMode === 'hold' ? screen.getByRole('button', { name: 'Hold to speak' }) : null
+  if (mic) fireEvent.keyDown(mic, { key: ' ' })
+  const first = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => first[1]('окно'))
+  if (mic) {
+    fireEvent.keyUp(mic, { key: ' ' })
+    act(() => first[2]?.onEnd?.())
+  }
+  expect(view.container.querySelector('[data-result="wrong"]')).toBeInTheDocument()
+  expect(view.container.querySelector('.card-text-feedback:not([aria-label])')).toBeNull()
+  expect(reportCardScore).not.toHaveBeenCalled()
+  expect(dailyTotals(loadDailyStats()).points).toBe(0)
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('о▢но')
+  expect(view.container.querySelector('[data-result]')).toBeNull()
+  if (mic) fireEvent.keyDown(mic, { key: ' ' })
+  const second = vi.mocked(speech.startListening).mock.lastCall!
+  expect(second).not.toBe(first)
+  act(() => second[2]?.onInterim?.('к'))
+  expect(view.container.querySelector('[data-result="correct"]')).toBeInTheDocument()
+  expect(reportCardScore).toHaveBeenCalledExactlyOnceWith('window', true)
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(view.container.querySelector('.card-text-prompt')).not.toHaveTextContent('о▢но')
+  view.unmount()
 })

@@ -1,4 +1,6 @@
 {
+  "skipCard": "跳过",
+  "cardChoicesText": "答案选项",
   "alphabet": "字母",
   "flipCard": "翻转卡片",
   "nextCard": "下一张",
@@ -156,12 +158,22 @@
   "swipeForLetter": "向缺失字母方向滑动。",
   "swipeForWord": "向缺失单词方向滑动。",
   "hearWordAgain": "听单词",
-  "sayMissingLetterHelp": "说出完整单词或缺失的字母。",
+  "sayMissingLetterHelp": "说出缺失的字或它的名称。",
   "sayMissingWordHelp": "说出缺失的词。",
   "playingWordPrompt": "正在播放单词，先听再大声作答。",
-  "sayFullWordOrLetter": "现在说出完整单词或缺失的字母。",
+  "sayMissingLetterNow": "说出缺失的字或它的名称。",
   "preparingWordPrompt": "正在准备下一个单词...",
   "playingClozePrompt": "正在播放句子，先听再说出缺失的词。",
   "sayMissingWordNow": "现在说出缺失的词。",
-  "preparingClozePrompt": "正在准备下一个句子..."
+  "preparingClozePrompt": "正在准备下一个句子...",
+  "cardAttemptLimit": "每张卡片尝试次数",
+  "cardAttemptLimitDesc": "答错后可在此次数内重试同一张卡片。适用于单词、拼写、缺词和句子练习。字母卡片不限次数。",
+  "oneAttempt": "1次",
+  "twoAttempts": "2次",
+  "threeAttempts": "3次",
+  "statsMode": "练习",
+  "statsLevel": "级别",
+  "statsAccuracy": "正确率",
+  "statsStreak": "连续答对",
+  "statsBestStreak": "最佳连续答对"
 }

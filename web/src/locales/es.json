@@ -1,4 +1,6 @@
 {
+  "skipCard": "Omitir",
+  "cardChoicesText": "Opciones de respuesta",
   "alphabet": "Alfabeto",
   "flipCard": "Girar tarjeta",
   "nextCard": "Tarjeta siguiente",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Desliza hacia la letra que falta.",
   "swipeForWord": "Desliza hacia la palabra que falta.",
   "hearWordAgain": "Escuchar palabra",
-  "sayMissingLetterHelp": "Di la palabra completa o solo la letra que falta.",
+  "sayMissingLetterHelp": "Di la letra que falta o su nombre.",
   "sayMissingWordHelp": "Di la palabra que falta.",
   "playingWordPrompt": "Reproduciendo la palabra. Escucha primero, luego responde.",
-  "sayFullWordOrLetter": "Di la palabra completa o la letra que falta.",
+  "sayMissingLetterNow": "Di la letra que falta o su nombre.",
   "preparingWordPrompt": "Preparando la siguiente palabra...",
   "playingClozePrompt": "Reproduciendo la frase. Escucha primero, luego di la palabra que falta.",
   "sayMissingWordNow": "Di la palabra que falta ahora.",
-  "preparingClozePrompt": "Preparando la siguiente frase..."
+  "preparingClozePrompt": "Preparando la siguiente frase...",
+  "cardAttemptLimit": "Intentos por tarjeta",
+  "cardAttemptLimitDesc": "Repite la misma tarjeta tras un error hasta este límite. Se aplica a palabras, ortografía, palabra faltante y práctica de frases. El alfabeto permite intentos ilimitados.",
+  "oneAttempt": "1 intento",
+  "twoAttempts": "2 intentos",
+  "threeAttempts": "3 intentos",
+  "statsMode": "Ejercicio",
+  "statsLevel": "Nivel",
+  "statsAccuracy": "Precisión",
+  "statsStreak": "Racha",
+  "statsBestStreak": "Mejor racha"
 }

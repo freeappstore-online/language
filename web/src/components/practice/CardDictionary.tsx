@@ -1,12 +1,15 @@
-import { cardImageSize } from '../../services/cardAppearance.ts'
 import { useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import { DictionarySheet } from './DictionarySheet.tsx'
 import type { DictionaryLookupResult } from '../../services/dictionary.ts'
+import { WordIllustration } from './WordIllustration.tsx'
+import type { WordIllustrationId } from '../../services/wordIllustrations.ts'
+import { t } from '../../services/i18n.ts'
 
 type Props = Omit<ComponentProps<typeof DictionarySheet>, 'status' | 'data' | 'error' | 'onClose'> & {
   englishWord: string
   emoji: string
+  illustration?: WordIllustrationId
 }
 
 type Lookup =
@@ -14,7 +17,7 @@ type Lookup =
   | { status: 'ready'; data: DictionaryLookupResult | null }
   | { status: 'error'; message: string }
 
-export function CardDictionary({ englishWord, emoji, ...sheet }: Props) {
+export function CardDictionary({ englishWord, emoji, illustration, ...sheet }: Props) {
   const [open, setOpen] = useState(false)
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
 
@@ -37,10 +40,10 @@ export function CardDictionary({ englishWord, emoji, ...sheet }: Props) {
     <>
       <button
         className="drop-shadow-sm"
-        style={{ fontSize: cardImageSize(4.5) }}
+        aria-label={t(sheet.uiLang, 'openDictionary')}
         onClick={(event) => { event.stopPropagation(); void openDictionary() }}
       >
-        {emoji}
+        <WordIllustration emoji={emoji} illustration={illustration} />
       </button>
       {open && createPortal(
         <DictionarySheet

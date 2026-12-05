@@ -1,4 +1,6 @@
 {
+  "skipCard": "Pomiń",
+  "cardChoicesText": "Opcje odpowiedzi",
   "alphabet": "Alfabet",
   "flipCard": "Odwróć kartę",
   "nextCard": "Następna karta",
@@ -156,12 +158,22 @@
   "swipeForLetter": "Przesuń w stronę brakującej litery.",
   "swipeForWord": "Przesuń w stronę brakującego słowa.",
   "hearWordAgain": "Posłuchaj słowa",
-  "sayMissingLetterHelp": "Powiedz całe słowo lub tylko brakującą literę.",
+  "sayMissingLetterHelp": "Powiedz brakującą literę lub jej nazwę.",
   "sayMissingWordHelp": "Powiedz brakujące słowo.",
   "playingWordPrompt": "Odtwarzanie słowa. Najpierw posłuchaj, potem odpowiedz na głos.",
-  "sayFullWordOrLetter": "Powiedz całe słowo lub brakującą literę.",
+  "sayMissingLetterNow": "Powiedz brakującą literę lub jej nazwę.",
   "preparingWordPrompt": "Przygotowywanie następnego słowa...",
   "playingClozePrompt": "Odtwarzanie zdania. Najpierw posłuchaj, potem powiedz brakujące słowo.",
   "sayMissingWordNow": "Powiedz teraz brakujące słowo.",
-  "preparingClozePrompt": "Przygotowywanie następnego zdania..."
+  "preparingClozePrompt": "Przygotowywanie następnego zdania...",
+  "cardAttemptLimit": "Próby na kartę",
+  "cardAttemptLimitDesc": "Po błędzie ponów odpowiedź na tej samej karcie do tego limitu. Dotyczy słów, pisowni, brakujących słów i zdań. Alfabet ma nieograniczone próby.",
+  "oneAttempt": "1 próba",
+  "twoAttempts": "2 próby",
+  "threeAttempts": "3 próby",
+  "statsMode": "Ćwiczenie",
+  "statsLevel": "Poziom",
+  "statsAccuracy": "Dokładność",
+  "statsStreak": "Seria",
+  "statsBestStreak": "Najlepsza seria"
 }

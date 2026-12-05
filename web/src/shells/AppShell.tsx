@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, ChevronDown, Headphones, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
+import { BarChart3, ChevronDown, EyeOff, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
 import { FlashcardModeSwitch } from '../components/FlashcardModeSwitch.tsx'
 import { TabContent } from '../components/TabContent.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
@@ -14,8 +14,8 @@ const modes = ['flashcards', 'spelling', 'cloze', 'sentences'] as const
 
 export function AppShell({ state }: { state: AppState }) {
   const {
-    mode, settings, update, navigate, showStats, setShowStats, closePreferences,
-    listenOnly, toggleListenOnly, liveScores, sentenceLengthFilter,
+    mode, settings, update, navigate, openStats, closeStats, statsMode, changeStatsMode, selectedItem, practiceItem, closePreferences,
+    listenOnly, toggleListenOnly, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
     currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
   } = state
@@ -37,6 +37,7 @@ export function AppShell({ state }: { state: AppState }) {
       </div>
 
       {/* Header */}
+      {isPracticeMode && (
       <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--dock)] p-2 sm:px-4">
         <div className="hidden min-w-0 gap-2 sm:flex sm:flex-wrap">
           <div className="min-w-0 [&>div>button]:w-full sm:[&>div>button]:w-auto">
@@ -69,14 +70,14 @@ export function AppShell({ state }: { state: AppState }) {
                   {alphabetAvailable && (
                     <button type="button" aria-pressed={alphabetActive}
                       className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
-                      onClick={() => { update({ flashcardDeck: 'alphabet' }); setShowStats(false); setLevelOpen(false) }}>
+                      onClick={() => { update({ flashcardDeck: 'alphabet' }); setLevelOpen(false) }}>
                       {alphabetLabel}
                     </button>
                   )}
                   {syllablesAvailable && (
                     <button type="button" aria-pressed={syllablesActive}
                       className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
-                      onClick={() => { update({ flashcardDeck: 'syllables' }); setShowStats(false); setLevelOpen(false) }}>
+                      onClick={() => { update({ flashcardDeck: 'syllables' }); setLevelOpen(false) }}>
                       {t(settings.interfaceLang, 'syllables')}
                     </button>
                   )}
@@ -138,52 +139,41 @@ export function AppShell({ state }: { state: AppState }) {
             aria-pressed={listenOnly}
             onClick={toggleListenOnly}
           >
-            <Headphones className="h-4 w-4" strokeWidth={2} />
-            <span className="hidden sm:inline">{tt('listenFirst')}</span>
+            <EyeOff className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>{tt('listenFirst')}</span>
           </button>
         )}
 
         {isPracticeMode && !characterDeckActive && (
-          <button
-            type="button"
-            className="flex h-9 items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 text-xs font-bold hover:bg-[var(--glass-hover)] aria-pressed:border-[var(--sky)]"
-            aria-label={isWordPracticeMode ? `${tt('stats')}: ${liveScores.correct} / ${liveScores.total - liveScores.correct}` : tt('stats')}
-            title={tt('stats')}
-            aria-pressed={showStats}
-            onClick={() => setShowStats(!showStats)}
-          >
-            {isWordPracticeMode ? (
-              <>
-                <span className="text-[var(--success)]">{liveScores.correct}</span>
-                <span className="text-[var(--muted)]">/</span>
-                <span className="text-[var(--error)]">{liveScores.total - liveScores.correct}</span>
-              </>
-            ) : <BarChart3 className="size-4 text-[var(--muted)]" aria-hidden="true" />}
+          <button type="button" className={`${iconControl} text-[var(--muted)]`}
+            aria-label={tt('stats')} title={tt('stats')} onClick={openStats}
+            onMouseEnter={() => preloadMode('stats')} onFocus={() => preloadMode('stats')}>
+            <BarChart3 className="size-4" aria-hidden="true" />
           </button>
         )}
 
         <button
           type="button"
-          className={`${iconControl} ${mode === 'preferences' ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}
+          className={`${iconControl} text-[var(--muted)]`}
           aria-label={t(settings.interfaceLang, 'preferences')}
           title={t(settings.interfaceLang, 'preferences')}
-          aria-pressed={mode === 'preferences'}
           onClick={() => {
-            if (mode === 'preferences') closePreferences()
-            else { navigate('preferences'); setShowStats(false) }
+            navigate('preferences')
           }}
         >
           <Settings2 className="h-4 w-4" strokeWidth={2} />
         </button>
         </div>
       </header>
+      )}
 
       {/* Content — fills space between header and dock */}
       <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
         <TabContent
           mode={mode} settings={settings} update={update}
-          currentLevel={currentLevel} currentLevelLabel={currentLevelLabel}
-          listenOnly={listenOnly} showStats={showStats} setShowStats={setShowStats}
+          currentLevel={currentLevel}
+          listenOnly={listenOnly} statsMode={statsMode} changeStatsMode={changeStatsMode} levelOptions={levelOptions}
+          selectedItem={selectedItem} practiceItem={practiceItem} onCloseStats={closeStats}
           alphabetActive={alphabetActive} syllablesActive={syllablesActive}
           sentenceLengthFilter={sentenceLengthFilter}
           onClosePreferences={closePreferences}
@@ -203,7 +193,7 @@ export function AppShell({ state }: { state: AppState }) {
                 mode === m ? 'bg-[var(--ink)] text-[var(--paper)] shadow-[var(--shadow-card)]' : 'text-[var(--muted)]'
               }`}
               aria-current={mode === m ? 'page' : undefined}
-              onClick={() => { navigate(m); setShowStats(false) }}
+              onClick={() => { navigate(m) }}
               onTouchStart={() => preloadMode(m)}
               onMouseEnter={() => preloadMode(m)}
               onFocus={() => preloadMode(m)}

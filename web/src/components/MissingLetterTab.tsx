@@ -1,4 +1,5 @@
-import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
+import { cardTextStyle } from '../services/cardAppearance.ts'
+import { WordIllustration } from './practice/WordIllustration.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadLevel, getLoadedWords } from '../services/vocabulary.ts'
 import { createMissingLetterRound } from '../services/missingLetters.ts'
@@ -10,13 +11,16 @@ import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useSpeech } from '../useSpeech.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { getAlphabet } from '../data/alphabet.ts'
-import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { SpeechControls } from './practice/SpeechControls.tsx'
+import { SkipButton } from './practice/SkipButton.tsx'
 import { t } from '../services/i18n.ts'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCard, FlashCardScore } from '../types.ts'
 import type { MissingLetterRound } from '../services/missingLetters.ts'
+import type { CardAttemptLimit } from '../services/cardAttempts.ts'
+import { useCardAttempts } from '../hooks/useCardAttempts.ts'
+import { recordDailyTurn } from '../services/dailyStats.ts'
 
 type SwipeResult = 'correct' | 'wrong' | null
 
@@ -32,9 +36,10 @@ function nextMissingLetterRound({ words, targetLang, wordStats, exclude, prePick
 }
 
 export function MissingLetterTab({
-  nativeLang, targetLang, audioEnabled, inputMode, uiLang, level, levelLabel,
-  showStats, onShowStatsChange, micMode = 'auto', speechRate = 0.9,
-  correctDelay = 400, wrongDelay = 1100,
+  showSkipButton = true,
+  nativeLang, targetLang, audioEnabled, inputMode, uiLang, level,
+  initialItem, micMode = 'auto', speechRate = 0.9,
+  correctDelay = 400, wrongDelay = 1100, attemptLimit = 1,
 }: {
   nativeLang: string
   targetLang: string
@@ -42,20 +47,22 @@ export function MissingLetterTab({
   inputMode: PracticeInputMode
   uiLang: string
   level: number
-  levelLabel: string
-  showStats: boolean
-  onShowStatsChange: (show: boolean) => void
+  initialItem?: string
   micMode?: FlashcardMicMode
   speechRate?: number
   correctDelay?: number
   wrongDelay?: number
+  showSkipButton?: boolean
+  attemptLimit?: CardAttemptLimit
 }) {
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<MissingLetterRound | null>(null)
-  const [scores, setScores] = useState<FlashCardScore>(() => loadScores('spelling'))
+  const scores = useRef<FlashCardScore>(loadScores('spelling'))
   const [wordStats, setWordStats] = useState<WordStatsMap>(loadWordStats)
   const [result, setResult] = useState<SwipeResult>(null)
   const [transitioning, setTransitioning] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const { shouldRetry, resetAttempts } = useCardAttempts(attemptLimit)
   const advanceTimer = useRef<number>(0)
   const wordStatsRef = useRef(wordStats)
   const settledRound = useRef<MissingLetterRound | null>(null)
@@ -66,17 +73,21 @@ export function MissingLetterTab({
 
   useEffect(() => {
     let cancelled = false
+    window.clearTimeout(advanceTimer.current)
     loadLevel(level).then((loadedWords) => {
       if (cancelled) return
       setWords(loadedWords)
       setResult(null)
+      setRetrying(false)
+      resetAttempts()
+      settledRound.current = null
       setTransitioning(false)
-      setRound(nextMissingLetterRound({ words: loadedWords, targetLang, wordStats: wordStatsRef.current }))
+      setRound(nextMissingLetterRound({ words: loadedWords, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
     })
     return () => { cancelled = true }
-  }, [level, targetLang])
+  }, [initialItem, level, targetLang, resetAttempts])
 
-  useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled && !showStats, transitioning, {
+  useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled, transitioning, {
     promptId: round?.card.word, rate: speechRate,
   })
 
@@ -89,20 +100,31 @@ export function MissingLetterTab({
   const settleRound = useCallback((correct: boolean) => {
     if (!round || words.length === 0 || settledRound.current === round) return
     settledRound.current = round
+    const retry = shouldRetry(correct)
+    setRetrying(retry)
     setResult(correct ? 'correct' : 'wrong')
-    setScores((prev) => recordAnswer(prev, correct, 'spelling'))
-    const nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
-    wordStatsRef.current = nextWordStats
-    setWordStats(nextWordStats)
-    void reportCardScore(round.card.word, correct)
+    let nextWordStats = wordStatsRef.current
+    if (!retry) {
+      recordDailyTurn('spelling', correct)
+      scores.current = recordAnswer(scores.current, correct, 'spelling')
+      nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
+      wordStatsRef.current = nextWordStats
+      setWordStats(nextWordStats)
+      void reportCardScore(round.card.word, correct)
+    }
     setTransitioning(true)
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
-      setRound(nextMissingLetterRound({ words, targetLang, wordStats: nextWordStats, exclude: round.card }))
+      if (retry) settledRound.current = null
+      else {
+        resetAttempts()
+        setRound(nextMissingLetterRound({ words, targetLang, wordStats: nextWordStats, exclude: round.card }))
+      }
       setResult(null)
+      setRetrying(false)
       setTransitioning(false)
     }, correct ? correctDelay : wrongDelay)
-  }, [correctDelay, round, targetLang, words, wrongDelay])
+  }, [correctDelay, resetAttempts, round, shouldRetry, targetLang, words, wrongDelay])
 
   const handleAnswer = useCallback((side: 'left' | 'right') => {
     if (!round || transitioning || result) return
@@ -123,11 +145,11 @@ export function MissingLetterTab({
 
   const letter = round?.missingLetter.toLocaleLowerCase(targetLang)
   const letterName = getAlphabet(targetLang).find(card => card.letter.toLocaleLowerCase(targetLang).split(' ').includes(letter ?? ''))?.pronunciation
-  const expectedTarget = [round?.displayText, letter, letterName].filter(Boolean).join(' / ')
+  const expectedTarget = [letter, letterName].filter(Boolean).join(' / ')
   const voice = useVoiceCycle({
     round, targetLang, nativeLang: targetLang, audioEnabled, micMode,
     exercise: 'pronunciation', expectedTarget, fastMatch: true, speechRate,
-    active: inputMode === 'speak' && !showStats && !result,
+    active: inputMode === 'speak' && !result,
     transitioning, onAnswer: settleRound,
   })
 
@@ -137,21 +159,21 @@ export function MissingLetterTab({
     speech.stopSpeaking()
     window.clearTimeout(advanceTimer.current)
     setResult(null)
+    setRetrying(false)
+    resetAttempts()
     setTransitioning(false)
     setRound(nextMissingLetterRound({
       words, targetLang, wordStats: wordStatsRef.current,
       prePickedCard: card, exclude: card ? undefined : round?.card,
     }))
-    onShowStatsChange(false)
-  }, [onShowStatsChange, round?.card, targetLang, words])
+  }, [resetAttempts, round?.card, targetLang, words])
 
-  const cardVisible = Boolean(round) && !showStats
+  const cardVisible = Boolean(round)
   useEffect(() => {
     if (inputMode === 'speak' && cardVisible) cardRef.current?.focus({ preventScroll: true })
   }, [cardVisible, inputMode])
 
   useEffect(() => {
-    if (showStats) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (transitioning || result || !round || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target instanceof Element ? event.target : null
@@ -171,21 +193,16 @@ export function MissingLetterTab({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audioEnabled, chooseCard, handleAnswer, inputMode, result, round, showStats, speechRate, targetLang, transitioning])
+  }, [audioEnabled, chooseCard, handleAnswer, inputMode, result, round, speechRate, targetLang, transitioning])
 
   if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
 
-  const pct = scores.total > 0 ? Math.round((scores.correct / scores.total) * 100) : 0
   const meaning = round.card.translations[nativeLang] ?? round.card.word
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:h-auto">
       <section className="flex flex-1 flex-col p-2 sm:p-3 lg:p-4" style={{ background: 'var(--warm-gradient)' }}>
         <div className="flex h-full flex-col gap-2">
-          {showStats ? (
-            <WordStatsPanel words={words} wordStats={wordStats} targetLang={targetLang} nativeLang={nativeLang}
-              onPracticeWord={chooseCard} level={level} levelLabel={levelLabel} />
-          ) : (
             <div className="flex flex-1 items-center justify-center py-2">
               <div
                 ref={cardRef}
@@ -208,7 +225,7 @@ export function MissingLetterTab({
                 onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
                 onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
               >
-                <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(4.5) }}>{round.card.emoji}</div>
+                <div className="drop-shadow-sm"><WordIllustration emoji={round.card.emoji} illustration={round.card.illustration} /></div>
                 <div className="card-text-answer text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>
                 <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
                   <div className="card-text-prompt display-font min-w-0 max-w-full break-words leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.4)}>{round.maskedText}</div>
@@ -218,32 +235,29 @@ export function MissingLetterTab({
                   <div className="mt-1 grid w-full grid-cols-2 gap-2">
                     <button type="button" className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                       onClick={() => handleAnswer('left')} disabled={!!result || transitioning}>
-                      <span className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>← {round.leftOption}</span>
+                      <span className="card-text-choices break-words font-semibold text-[var(--ink)]" style={cardTextStyle('choices', 0.875)}>← {round.leftOption}</span>
                     </button>
                     <button type="button" className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-center transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
                       onClick={() => handleAnswer('right')} disabled={!!result || transitioning}>
-                      <span className="card-text-answer font-semibold text-[var(--ink)]" style={cardTextStyle('answer', 0.875)}>{round.rightOption} →</span>
+                      <span className="card-text-choices break-words font-semibold text-[var(--ink)]" style={cardTextStyle('choices', 0.875)}>{round.rightOption} →</span>
                     </button>
                   </div>
                 ) : (
                   <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
-                    isSpeaking={isSpeaking} disabled={!!result || transitioning} listeningLabel={t(uiLang, 'sayFullWordOrLetter')} />
+                    isSpeaking={isSpeaking} disabled={!!result || transitioning} listeningLabel={t(uiLang, 'sayMissingLetterNow')} />
                 )}
-                {result && (
+                {result && !retrying && (
                   <div className="card-text-feedback mt-1 break-words font-semibold" style={cardTextStyle('feedback', 0.875)}>
                     {round.maskedText} → {round.displayText}
                   </div>
                 )}
               </div>
             </div>
-          )}
         </div>
       </section>
-      {!showStats && (
-        <div className="hidden border-t border-[var(--line)] bg-[var(--glass)] px-4 py-2 lg:flex lg:items-center lg:gap-6">
-          <span className="text-xs font-semibold text-[var(--muted)]">Accuracy: <span className="text-[var(--ink)]">{pct}%</span> ({scores.correct}/{scores.total})</span>
-          <span className="text-xs font-semibold text-[var(--muted)]">Streak: <span className="text-[var(--ink)]">{scores.streak}</span></span>
-          <span className="text-xs font-semibold text-[var(--muted)]">Best: <span className="text-[var(--ink)]">{scores.bestStreak}</span></span>
+      {showSkipButton && (
+        <div className="flex shrink-0 justify-center pb-2">
+          <SkipButton uiLang={uiLang} onClick={() => chooseCard()} disabled={!!result || transitioning || words.length < 2} />
         </div>
       )}
     </div>

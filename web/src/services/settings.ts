@@ -1,5 +1,6 @@
 import type { UiLocale } from './i18n.ts'
 import { CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearance } from './cardAppearance.ts'
+import { normalizeCardAttemptLimit, type CardAttemptLimit } from './cardAttempts.ts'
 
 const STORAGE_KEY = 'freelang-settings'
 
@@ -48,6 +49,8 @@ export interface Settings {
   cardAppearance: CardAppearance
   speechSpeed: SpeechSpeedPreference
   cardDelay: CardDelayPreference
+  showSkipButton: boolean
+  cardAttemptLimit: CardAttemptLimit
 }
 
 const defaults: Settings = {
@@ -71,6 +74,8 @@ const defaults: Settings = {
   cardAppearance: DEFAULT_CARD_APPEARANCE,
   speechSpeed: 'normal',
   cardDelay: 'short',
+  showSkipButton: true,
+  cardAttemptLimit: 1,
 }
 
 export function loadSettings(): Settings {
@@ -94,7 +99,13 @@ export function loadSettings(): Settings {
       for (const role of CARD_TEXT_ROLES) {
         cardAppearance[role] = { ...DEFAULT_CARD_APPEARANCE[role], ...parsed.cardAppearance?.[role] }
       }
+      // Choices previously shared the translation style; retain their saved appearance.
+      if (!parsed.cardAppearance?.choices) {
+        cardAppearance.choices = { ...cardAppearance.answer }
+      }
       const settings = { ...defaults, flashcardListenFirst: legacyListenFirst, ...parsed, cardAppearance }
+      settings.showSkipButton = typeof parsed.showSkipButton === 'boolean' ? parsed.showSkipButton : defaults.showSkipButton
+      settings.cardAttemptLimit = normalizeCardAttemptLimit(settings.cardAttemptLimit)
       if (!settings.flashcardAudio) settings.flashcardListenFirst = false
       return settings
     }

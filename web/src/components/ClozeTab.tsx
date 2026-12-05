@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Volume2 } from 'lucide-react'
+import { Volume2 } from 'lucide-react'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
@@ -9,12 +9,14 @@ import { useSpeech } from '../useSpeech.ts'
 import { t } from '../services/i18n.ts'
 import { loadPracticeDeck } from '../services/practiceContent.ts'
 import { createClozeRound, type ClozeRound } from '../services/cloze.ts'
-import { loadClozeStats, recordClozeAttempt, CLOZE_PASS_SCORE, type ClozeStatsMap } from '../services/clozeStats.ts'
-import { SentenceStatsPanel } from './practice/SentenceStatsPanel.tsx'
-import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
+import { loadClozeStats, recordClozeAttempt, type ClozeStatsMap } from '../services/clozeStats.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
+import { SkipButton } from './practice/SkipButton.tsx'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import type { FlashCardRound, Sentence } from '../types.ts'
+import type { CardAttemptLimit } from '../services/cardAttempts.ts'
+import { useCardAttempts } from '../hooks/useCardAttempts.ts'
+import { recordDailyTurn } from '../services/dailyStats.ts'
 
 type SwipeResult = 'correct' | 'wrong' | null
 
@@ -40,22 +42,23 @@ function pickWeightedSentence(pool: Sentence[], stats: ClozeStatsMap, exclude?: 
 
 
 export function ClozeTab({
-  nativeLang, targetLang, level, levelLabel, inputMode, uiLang, showStats, onShowStatsChange,
-  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100,
+  showSkipButton = true,
+  nativeLang, targetLang, level, inputMode, uiLang, initialItem,
+  audioEnabled = true, micMode = 'auto', speechRate = 0.9, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1,
 }: {
   nativeLang: string
   targetLang: string
   level: number
-  levelLabel: string
   inputMode: PracticeInputMode
   uiLang: string
-  showStats: boolean
-  onShowStatsChange: (show: boolean) => void
+  initialItem?: string
   audioEnabled?: boolean
   micMode?: FlashcardMicMode
   speechRate?: number
   correctDelay?: number
   wrongDelay?: number
+  showSkipButton?: boolean
+  attemptLimit?: CardAttemptLimit
 }) {
   const { isSpeaking } = useSpeech()
   const [sentences, setSentences] = useState<Sentence[]>([])
@@ -63,6 +66,8 @@ export function ClozeTab({
   const [stats, setStats] = useState<ClozeStatsMap>(loadClozeStats)
   const [result, setResult] = useState<SwipeResult>(null)
   const [transitioning, setTransitioning] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const { shouldRetry, resetAttempts } = useCardAttempts(attemptLimit)
   const advanceTimer = useRef<number>(0)
   const statsRef = useRef(stats)
   const settled = useRef(false)
@@ -74,9 +79,11 @@ export function ClozeTab({
     const pickedSentence = prePickedSentence ?? pickWeightedSentence(sentences, nextStats, exclude)
     setRound(createClozeRound({ sentences, targetLang, exclude, prePickedSentence: pickedSentence }))
     settled.current = false
+    resetAttempts()
+    setRetrying(false)
     setResult(null)
     setTransitioning(false)
-  }, [sentences, targetLang])
+  }, [sentences, targetLang, resetAttempts])
 
   useEffect(() => {
     let cancelled = false
@@ -84,28 +91,41 @@ export function ClozeTab({
     loadPracticeDeck(level).then(loadedSentences => {
       if (cancelled) return
       setSentences(loadedSentences)
-      const pickedSentence = pickWeightedSentence(loadedSentences, statsRef.current)
+      const pickedSentence = loadedSentences.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(loadedSentences, statsRef.current)
       setRound(createClozeRound({ sentences: loadedSentences, targetLang, prePickedSentence: pickedSentence }))
       settled.current = false
+      resetAttempts()
+      setRetrying(false)
       setResult(null)
       setTransitioning(false)
     })
     return () => { cancelled = true }
-  }, [level, targetLang])
+  }, [initialItem, level, targetLang, resetAttempts])
 
   const commitAnswer = useCallback((correct: boolean) => {
     if (!round || settled.current) return
     settled.current = true
-    const nextStats = recordClozeAttempt(statsRef.current, round.sentence.id, correct ? 100 : 0)
-    statsRef.current = nextStats
-    setStats(nextStats)
+    const retry = shouldRetry(correct)
+    setRetrying(retry)
+    let nextStats = statsRef.current
+    if (!retry) {
+      recordDailyTurn('cloze', correct)
+      nextStats = recordClozeAttempt(statsRef.current, round.sentence.id, correct ? 100 : 0)
+      statsRef.current = nextStats
+      setStats(nextStats)
+    }
     setResult(correct ? 'correct' : 'wrong')
     setTransitioning(true)
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
-      selectNextRound(round.sentence, nextStats)
+      if (retry) {
+        settled.current = false
+        setResult(null)
+        setRetrying(false)
+        setTransitioning(false)
+      } else selectNextRound(round.sentence, nextStats)
     }, correct ? correctDelay : wrongDelay)
-  }, [correctDelay, round, selectNextRound, wrongDelay])
+  }, [correctDelay, round, selectNextRound, shouldRetry, wrongDelay])
 
   const voiceRound = useMemo<FlashCardRound | null>(() => round ? {
     card: { word: round.sentence.id, emoji: round.sentence.emoji, translations: { [targetLang]: round.missingWord } },
@@ -114,7 +134,7 @@ export function ClozeTab({
   const voice = useVoiceCycle({
     round: voiceRound, targetLang, nativeLang, audioEnabled, micMode, exercise: 'pronunciation',
     speechRate, promptText: round?.fullText, expectedTarget: round?.missingWord, fastMatch: true,
-    active: inputMode === 'speak' && !showStats && result === null,
+    active: inputMode === 'speak' && result === null,
     transitioning, onAnswer: commitAnswer,
   })
 
@@ -129,14 +149,14 @@ export function ClozeTab({
     commitAnswer(side === round.correctSide)
   }, [commitAnswer, round])
   const swipe = useSwipeGesture({
-    disabled: inputMode !== 'keyboard' || transitioning || result !== null || showStats,
+    disabled: inputMode !== 'keyboard' || transitioning || result !== null,
     onSwipe: handleAnswer, onTap: playAudio,
   })
   const { resetDrag } = swipe
   useEffect(() => {
     if (!transitioning) resetDrag()
   }, [resetDrag, round, transitioning])
-  useCardAudio(round?.fullText ?? '', targetLang, audioEnabled && inputMode === 'keyboard' && !showStats, transitioning, {
+  useCardAudio(round?.fullText ?? '', targetLang, audioEnabled && inputMode === 'keyboard', transitioning, {
     promptId: round?.sentence.id, rate: speechRate,
   })
 
@@ -146,15 +166,7 @@ export function ClozeTab({
     speech.stopSpeaking()
     selectNextRound(round.sentence)
   }, [round, selectNextRound])
-  const focusSentence = useCallback((sentence: Sentence) => {
-    speech.cancelListening()
-    speech.stopSpeaking()
-    selectNextRound(undefined, statsRef.current, sentence)
-    onShowStatsChange(false)
-  }, [onShowStatsChange, selectNextRound])
-
   useEffect(() => {
-    if (showStats) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (settled.current || !round || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target instanceof Element ? event.target : null
@@ -174,11 +186,11 @@ export function ClozeTab({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audioEnabled, handleAnswer, inputMode, playAudio, round, showStats, skip, speechRate, targetLang])
+  }, [audioEnabled, handleAnswer, inputMode, playAudio, round, skip, speechRate, targetLang])
 
   useEffect(() => {
-    if (inputMode === 'speak' && round && !showStats) cardRef.current?.focus({ preventScroll: true })
-  }, [inputMode, round, showStats])
+    if (inputMode === 'speak' && round) cardRef.current?.focus({ preventScroll: true })
+  }, [inputMode, round])
   useEffect(() => () => {
     window.clearTimeout(advanceTimer.current)
     speech.stopSpeaking()
@@ -187,14 +199,11 @@ export function ClozeTab({
 
   if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   const nativeText = round.sentence.text[nativeLang] ?? round.sentence.text.en ?? ''
+  const transcript = inputMode === 'speak' ? voice.transcript : null
   const cardDragX = result === 'correct' ? (round.correctSide === 'left' ? -320 : 320) : result === 'wrong' ? 0 : swipe.dragX
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto lg:h-auto">
-      {showStats ? (
-        <SentenceStatsPanel sentences={sentences} stats={stats} targetLang={targetLang} nativeLang={nativeLang}
-          onPracticeSentence={focusSentence} level={level} levelLabel={levelLabel} uiLang={uiLang} passScore={CLOZE_PASS_SCORE} />
-      ) : (
         <>
           <div className="flex flex-1 shrink-0 items-center justify-center py-2">
             <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
@@ -215,27 +224,36 @@ export function ClozeTab({
               onPointerDown={swipe.handlers.onPointerDown} onPointerMove={swipe.handlers.onPointerMove} onPointerUp={swipe.handlers.onPointerUp}>
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{round.sentence.emoji}</div>
               <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-                <button type="button" className="card-text-prompt display-font min-w-0 break-words leading-snug text-[var(--ink)]"
+                <button type="button" className="card-text-prompt display-font min-w-0 max-w-full break-words leading-snug text-[var(--ink)]"
+                  lang={targetLang} dir="auto"
                   style={cardTextStyle('prompt', 1.5)} onPointerDown={event => event.stopPropagation()}
                   onClick={event => { event.stopPropagation(); playAudio() }}>
-                  {round.maskedText}
+                  {round.fullText.slice(0, round.gapStart)}
+                  <span data-cloze-gap data-gap-length={round.gapLength}
+                    className={`inline-block max-w-full break-words align-baseline [overflow-wrap:anywhere] ${transcript?.text ? transcript.matches ? 'text-[var(--success)]' : 'text-[var(--error)]' : 'text-[var(--accent-deep)]'}`}
+                    style={{ minInlineSize: `min(${round.gapLength}ch, 100%)` }}
+                    lang={transcript?.lang ?? targetLang} dir="auto"
+                    aria-label={t(uiLang, transcript?.text ? 'recognizedSpeech' : 'clozeInput')}
+                    data-matched={transcript?.text ? transcript.matches : undefined}>
+                    {transcript?.text ?? '▢'.repeat(round.gapLength)}
+                  </span>
+                  {round.fullText.slice(round.gapStart + round.missingWord.length)}
                 </button>
-                {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
               </div>
               <div className="card-text-answer text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
               {inputMode === 'keyboard' && (
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                   {(['left', 'right'] as const).map(side => (
                     <button key={side} type="button"
-                      className="card-text-answer rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
-                      style={cardTextStyle('answer', 0.875)} onPointerDown={event => event.stopPropagation()}
+                      className="card-text-choices max-w-full break-words rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
+                      style={cardTextStyle('choices', 0.875)} onPointerDown={event => event.stopPropagation()}
                       onClick={() => handleAnswer(side)} disabled={transitioning}>
                       {side === 'left' ? `← ${round.leftOption}` : `${round.rightOption} →`}
                     </button>
                   ))}
                 </div>
               )}
-              {result !== null && (
+              {result !== null && !retrying && (
                 <div className="space-y-2">
                   <div className="card-text-feedback font-semibold" style={{ ...cardTextStyle('feedback', 0.875), color: result === 'correct' ? 'var(--success)' : 'var(--error)' }}>{round.missingWord}</div>
                   <div className="card-text-feedback text-[var(--muted)]" style={cardTextStyle('feedback', 0.75)}>{round.fullText}</div>
@@ -255,13 +273,9 @@ export function ClozeTab({
                 <Volume2 className="size-5" aria-hidden="true" />
               </button>
             )}
-            <button type="button" className="grid size-11 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]"
-              onClick={skip} disabled={transitioning} aria-label={t(uiLang, 'nextCard')}>
-              <ChevronRight className="size-5" aria-hidden="true" />
-            </button>
+            {showSkipButton && <SkipButton uiLang={uiLang} onClick={skip} disabled={transitioning} />}
           </div>
         </>
-      )}
     </div>
   )
 }

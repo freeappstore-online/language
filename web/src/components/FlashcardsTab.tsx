@@ -1,20 +1,23 @@
 import { cardTextStyle } from '../services/cardAppearance.ts'
-import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { CardDictionary } from './practice/CardDictionary.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { useCallback, useEffect, useRef } from 'react'
 import { SpeechControls } from './practice/SpeechControls.tsx'
+import { SkipButton } from './practice/SkipButton.tsx'
 
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
+import { useWordAudioPreload } from '../hooks/useWordAudioPreload.ts'
 import { t } from '../services/i18n.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { useCardRound } from '../hooks/useCardRound.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
 import { useSpeech } from '../useSpeech.ts'
 import type { PracticeInputMode, DictionaryViewPreference, FlashcardMicMode, FlashcardSpeechExercise } from '../services/settings.ts'
+import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 
 export function FlashcardsTab({
+  showSkipButton = true,
   nativeLang,
   targetLang,
   audioEnabled,
@@ -24,13 +27,12 @@ export function FlashcardsTab({
   dictionaryDefaultView,
   uiLang,
   level,
-  levelLabel,
   listenOnly,
-  showStats,
-  onShowStatsChange,
+  initialItem,
   speechRate = 0.9,
   correctDelay = 400,
   wrongDelay = 1100,
+  attemptLimit = 1,
 }: {
   nativeLang: string
   targetLang: string
@@ -41,23 +43,25 @@ export function FlashcardsTab({
   dictionaryDefaultView: DictionaryViewPreference
   uiLang: string
   level: number
-  levelLabel: string
   listenOnly: boolean
-  showStats: boolean
-  onShowStatsChange: (show: boolean) => void
+  initialItem?: string
   speechRate?: number
   correctDelay?: number
   wrongDelay?: number
+  showSkipButton?: boolean
+  attemptLimit?: CardAttemptLimit
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, result, transitioning, feedback, wordStats, display, correctAnswer, answer, skip, focusCard,
+    words, round, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
   } = useCardRound({
     level,
+    initialItem,
     nativeLang,
     targetLang,
     correctDelay,
     wrongDelay,
+    attemptLimit,
     onTransitionStart: (correct, side) => {
       if (correct) swipe.flyOff(side)
       else swipe.resetDrag()
@@ -65,6 +69,7 @@ export function FlashcardsTab({
   })
 
   const displayText = display?.text ?? ''
+  useWordAudioPreload(words, targetLang, audioEnabled, displayText)
 
   // --- Swipe gesture ---
   const swipe = useSwipeGesture({
@@ -78,7 +83,7 @@ export function FlashcardsTab({
     if (!transitioning) resetDrag()
   }, [round, transitioning, resetDrag])
 
-  useCardAudio(displayText, targetLang, inputMode === 'keyboard' && audioEnabled && !showStats, transitioning, {
+  useCardAudio(displayText, targetLang, inputMode === 'keyboard' && audioEnabled, transitioning, {
     promptId: round?.card.word,
     rate: speechRate,
   })
@@ -98,13 +103,13 @@ export function FlashcardsTab({
     exercise: speechExercise,
     fastMatch: true,
     speechRate,
-    active: inputMode === 'speak' && !showStats && !result,
+    active: inputMode === 'speak' && !result,
     transitioning,
     onAnswer: handleVoiceAnswer,
   })
   const { isSpeaking } = useSpeech()
   const cardRef = useRef<HTMLDivElement>(null)
-  const cardVisible = Boolean(round) && !showStats
+  const cardVisible = Boolean(round)
 
   useEffect(() => {
     if (inputMode === 'speak' && cardVisible) cardRef.current?.focus({ preventScroll: true })
@@ -112,7 +117,6 @@ export function FlashcardsTab({
 
   // --- Keyboard shortcuts ---
   useEffect(() => {
-    if (showStats) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (transitioning || result || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target instanceof Element ? event.target : null
@@ -132,25 +136,17 @@ export function FlashcardsTab({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [answer, audioEnabled, displayText, inputMode, nativeLang, result, round, showStats, skip, speechRate, targetLang, transitioning])
+  }, [answer, audioEnabled, displayText, inputMode, nativeLang, result, round, skip, speechRate, targetLang, transitioning])
 
   // --- Cleanup ---
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
-
-  // --- Focus card from stats ---
-  const handleFocusCard = useCallback((card: typeof words[0]) => {
-    speech.stopListening()
-    speech.stopSpeaking()
-    focusCard(card)
-    onShowStatsChange(false)
-  }, [focusCard, onShowStatsChange])
 
   // --- Render ---
   if (!round || !display) {
     return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   }
 
-  const promptVisible = !listenOnly || result !== null
+  const promptVisible = !listenOnly || (result !== null && !retrying)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:h-auto">
@@ -159,17 +155,6 @@ export function FlashcardsTab({
         style={{ background: 'var(--warm-gradient)' }}
       >
         <div className="flex h-full flex-col gap-2">
-          {showStats ? (
-            <WordStatsPanel
-              words={words}
-              wordStats={wordStats}
-              targetLang={targetLang}
-              nativeLang={nativeLang}
-              onPracticeWord={handleFocusCard}
-              level={level}
-              levelLabel={levelLabel}
-            />
-          ) : (
             <>
               {/* Card */}
               <div className="flex flex-1 shrink-0 items-center justify-center py-2">
@@ -201,6 +186,7 @@ export function FlashcardsTab({
                     key={round.card.word}
                     englishWord={round.card.word}
                     emoji={display.emoji}
+                    illustration={round.card.illustration}
                     uiLang={uiLang}
                     displayText={display.text}
                     translit={display.translit}
@@ -209,20 +195,19 @@ export function FlashcardsTab({
                     nativeLang={nativeLang}
                     defaultView={dictionaryDefaultView}
                   />
-                  <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-                    {promptVisible && <div className="card-text-prompt display-font min-w-0 max-w-full break-words leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>}
-                    {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
-                  </div>
-                  {promptVisible ? (
-                    <>
-                      {display.translit && <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1.5)}>{display.translit}</div>}
-                    </>
-                  ) : (
+                  {promptVisible && <div className="card-text-prompt display-font min-w-0 max-w-full break-words leading-none text-[var(--ink)]" style={cardTextStyle('prompt', 2.25)}>{display.text}</div>}
+                  {!promptVisible && (
                     <div className="space-y-2">
                       <div className="rounded-full border border-[var(--line)] bg-[var(--glass)] px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                         {t(uiLang, 'listenFirst')}
                       </div>
                       <div className="text-sm text-[var(--muted)]">{t(uiLang, 'hiddenUntilAnswer')}</div>
+                    </div>
+                  )}
+                  {((promptVisible && display.translit) || (inputMode === 'speak' && voice.transcript?.text)) && (
+                    <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                      {promptVisible && display.translit && <div className="card-text-reading min-w-0 max-w-full break-words italic text-[var(--muted)]" style={cardTextStyle('reading', 1.5)}>{display.translit}</div>}
+                      {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
                     </div>
                   )}
                   {inputMode === 'speak' && (
@@ -237,8 +222,8 @@ export function FlashcardsTab({
               {inputMode === 'keyboard' && (
                 <div className="mx-auto flex w-full max-w-[24rem] shrink-0 gap-3">
                   <button
-                    className={`flex flex-1 flex-col items-center justify-center rounded-[1.5rem] border py-3 transition-all duration-200 ${
-                      result
+                    className={`flex min-w-0 flex-1 flex-col items-center justify-center rounded-[1.5rem] border py-3 transition-all duration-200 ${
+                      result && (!retrying || round.correctSide !== 'left')
                         ? round.correctSide === 'left'
                           ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
                           : result === 'wrong'
@@ -250,11 +235,11 @@ export function FlashcardsTab({
                     disabled={!!result || transitioning}
                   >
                     <span className="text-[0.6rem] font-bold uppercase tracking-[0.16em] opacity-80">{'\u2190'}</span>
-                    <span className="card-text-answer px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.leftOption}</span>
+                    <span className="card-text-choices max-w-full break-words px-2 font-semibold" style={cardTextStyle('choices', 0.875)}>{round.leftOption}</span>
                   </button>
                   <button
-                    className={`flex flex-1 flex-col items-center justify-center rounded-[1.5rem] border py-3 transition-all duration-200 ${
-                      result
+                    className={`flex min-w-0 flex-1 flex-col items-center justify-center rounded-[1.5rem] border py-3 transition-all duration-200 ${
+                      result && (!retrying || round.correctSide !== 'right')
                         ? round.correctSide === 'right'
                           ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
                           : result === 'wrong'
@@ -266,8 +251,14 @@ export function FlashcardsTab({
                     disabled={!!result || transitioning}
                   >
                     <span className="text-[0.6rem] font-bold uppercase tracking-[0.16em] opacity-80">{'\u2192'}</span>
-                    <span className="card-text-answer px-2 font-semibold" style={cardTextStyle('answer', 0.875)}>{round.rightOption}</span>
+                    <span className="card-text-choices max-w-full break-words px-2 font-semibold" style={cardTextStyle('choices', 0.875)}>{round.rightOption}</span>
                   </button>
+                </div>
+              )}
+
+              {showSkipButton && (
+                <div className="flex shrink-0 justify-center">
+                  <SkipButton uiLang={uiLang} onClick={() => { speech.cancelListening(); speech.stopSpeaking(); skip() }} disabled={!!result || transitioning || words.length < 2} />
                 </div>
               )}
 
@@ -280,7 +271,6 @@ export function FlashcardsTab({
                 )}
               </div>
             </>
-          )}
         </div>
       </section>
 

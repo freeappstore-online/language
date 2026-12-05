@@ -1,14 +1,18 @@
+import type { WordIllustrationId } from './services/wordIllustrations.ts'
+
 export interface Language {
   code: string
   name: string
   flag: string
 }
 
-export type Mode = 'flashcards' | 'spelling' | 'cloze' | 'sentences' | 'preferences'
+export type PracticeMode = 'flashcards' | 'spelling' | 'cloze' | 'sentences'
+export type Mode = PracticeMode | 'preferences' | 'stats'
 
 export interface FlashCard {
   word: string
   emoji: string
+  illustration?: WordIllustrationId
   translations: Record<string, string>
   transliterations?: Record<string, string>
 }

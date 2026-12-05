@@ -1,4 +1,6 @@
 {
+  "skipCard": "تخطّ",
+  "cardChoicesText": "خيارات الإجابة",
   "alphabet": "الأبجدية",
   "flipCard": "اقلب البطاقة",
   "nextCard": "البطاقة التالية",
@@ -156,12 +158,22 @@
   "swipeForLetter": "اسحب باتجاه الحرف المفقود.",
   "swipeForWord": "اسحب باتجاه الكلمة المفقودة.",
   "hearWordAgain": "استمع إلى الكلمة",
-  "sayMissingLetterHelp": "قل الكلمة كاملة أو الحرف المفقود فقط.",
+  "sayMissingLetterHelp": "قل الحرف المفقود أو اسمه.",
   "sayMissingWordHelp": "قل الكلمة المفقودة.",
   "playingWordPrompt": "يتم تشغيل الكلمة. استمع أولاً ثم أجب بصوت عالٍ.",
-  "sayFullWordOrLetter": "قل الكلمة كاملة أو الحرف المفقود الآن.",
+  "sayMissingLetterNow": "قل الحرف المفقود أو اسمه.",
   "preparingWordPrompt": "جارٍ تحضير الكلمة التالية...",
   "playingClozePrompt": "يتم تشغيل الجملة. استمع أولاً ثم قل الكلمة المفقودة.",
   "sayMissingWordNow": "قل الكلمة المفقودة الآن.",
-  "preparingClozePrompt": "جارٍ تحضير الجملة التالية..."
+  "preparingClozePrompt": "جارٍ تحضير الجملة التالية...",
+  "cardAttemptLimit": "المحاولات لكل بطاقة",
+  "cardAttemptLimitDesc": "بعد الخطأ أعد الإجابة عن البطاقة نفسها حتى هذا الحد. ينطبق على الكلمات والإملاء والكلمة الناقصة وتدريب الجمل. بطاقات الأبجدية غير محدودة المحاولات.",
+  "oneAttempt": "محاولة واحدة",
+  "twoAttempts": "محاولتان",
+  "threeAttempts": "3 محاولات",
+  "statsMode": "التمرين",
+  "statsLevel": "المستوى",
+  "statsAccuracy": "الدقة",
+  "statsStreak": "سلسلة صحيحة",
+  "statsBestStreak": "أفضل سلسلة"
 }
