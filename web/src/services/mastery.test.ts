@@ -4,6 +4,21 @@ import { createMasterySession, loadMastery, loadMasteryScopes, MASTERY_CHANGE_EV
 const options = { exercise: 'words' as const, nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' as const }
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks() })
 
+it('exposes scoped success counts without rereading storage on each card render', () => {
+  const session = createMasterySession(masteryScope(options), 2)
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+  expect(session.getCount('water')).toBe(0)
+  session.recordSuccess('water')
+  const readsAfterSuccess = read.mock.calls.length
+  for (let index = 0; index < 30; index++) {
+    expect(session.getCount('water')).toBe(1)
+    expect(session.getCount('cat')).toBe(0)
+  }
+  expect(read).toHaveBeenCalledTimes(readsAfterSuccess)
+  session.reset()
+  expect(session.getCount('water')).toBe(0)
+})
+
 it('reads multiple validated scopes once and notifies progress views on success and reset', () => {
   const scope = masteryScope(options)
   const other = masteryScope({ ...options, exercise: 'spelling' })

@@ -9,5 +9,5 @@ export function useMastery(scope: string, threshold: MasteryThreshold) {
     session.reset()
     setResetVersion(version => version + 1)
   }, [session])
-  return { isMastered: session.isMastered, recordSuccess: session.recordSuccess, resetProgress, resetVersion }
+  return { getCount: session.getCount, isMastered: session.isMastered, recordSuccess: session.recordSuccess, resetProgress, resetVersion }
 }

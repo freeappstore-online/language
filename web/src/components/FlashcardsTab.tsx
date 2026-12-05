@@ -57,7 +57,7 @@ export function FlashcardsTab({
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, completed, choicesUnavailable, resetMastery, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
+    words, round, completed, choicesUnavailable, resetMastery, result, transitioning, retrying, feedback, display, masteryCount, correctAnswer, answer, skip,
   } = useCardRound({
     level,
     initialItem,
@@ -227,6 +227,9 @@ export function FlashcardsTab({
                         className="card-text-answer min-w-0 max-w-full break-words text-[var(--muted)] [overflow-wrap:anywhere]"
                         style={cardTextStyle('answer', 1.25)}>{correctAnswer}</div>
                     )}
+                    <p data-mastery-progress aria-live="polite" aria-atomic="true" className="text-xs tabular-nums text-[var(--muted)]">
+                      {t(uiLang, 'masteryProgress')}: {masteryCount} / {masteryThreshold}
+                    </p>
                     {inputMode === 'speak' && (
                       <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
                         isSpeaking={isSpeaking} disabled={!!result || transitioning}

@@ -30,7 +30,7 @@ interface UseCardRoundOptions {
 
 export function useCardRound({ initialItem, level, nativeLang, targetLang, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, masteryThreshold = 2, inputMode = 'keyboard', speechExercise = 'pronunciation', onTransitionStart }: UseCardRoundOptions) {
   const scope = masteryScope({ exercise: 'words', nativeLang, targetLang, inputMode, variant: inputMode === 'speak' ? speechExercise : '' })
-  const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
+  const { getCount, isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
   const [loaded, setLoaded] = useState(false)
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<FlashCardRound | null>(null)
@@ -186,6 +186,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     feedback,
     wordStats,
     display,
+    masteryCount: round ? getCount(wordMasteryKey(round.card, nativeLang, targetLang)) : 0,
     correctAnswer,
     answer,
     skip,

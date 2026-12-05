@@ -93,6 +93,13 @@ export function useAppState() {
   }, [sentenceLengthFilter])
   const closePreferences = useCallback(() => navigate(lastPracticeMode.current), [navigate])
 
+  const practiceCategory = useCallback((level: number) => {
+    if (mode === 'preferences' || mode === 'stats' || !LEVELS.includes(level)) return
+    setSelectedItem(undefined)
+    update({ cardLevel: level, ...(mode === 'flashcards' ? { flashcardDeck: 'words' as const } : {}) })
+    window.history.pushState(null, '', getPathForMode(mode, sentenceLengthFilter))
+  }, [mode, sentenceLengthFilter, update])
+
   const openStats = useCallback(() => {
     const source = mode === 'preferences' || mode === 'stats' ? lastPracticeMode.current : mode
     setStatsMode(source)
@@ -163,6 +170,7 @@ export function useAppState() {
     changeStatsMode,
     selectedItem,
     practiceItem,
+    practiceCategory,
     listenOnly,
     toggleListenOnly,
     sentenceLengthFilter,

@@ -3,6 +3,7 @@ import { loadFlashcardsTab, loadMissingLetterTab, loadClozeTab, loadSentencesTab
 import { SPEECH_SPEED_VALUES, CARD_DELAY_VALUES, type Settings } from '../services/settings.ts'
 import type { SentenceLengthFilter } from '../services/practiceContent.ts'
 import type { Mode, PracticeMode } from '../types.ts'
+import { CompletionCategoriesContext, type CompletionCategories } from './practice/completionContext.ts'
 
 const FlashcardsTab = lazy(async () => ({ default: (await loadFlashcardsTab()).FlashcardsTab }))
 const AlphabetTab = lazy(async () => ({ default: (await import('./AlphabetTab.tsx')).AlphabetTab }))
@@ -30,14 +31,25 @@ interface TabContentProps {
   handleSentenceLengthFilterChange: (f: SentenceLengthFilter) => void
   prefsWrapper?: string
   onClosePreferences: () => void
+  onCategoryChange: (level: number) => void
 }
 
 export function TabContent({
   mode, settings, update, currentLevel, listenOnly, alphabetActive, syllablesActive,
   statsMode, changeStatsMode, levelOptions, selectedItem, practiceItem, onCloseStats, sentenceLengthFilter, handleSentenceLengthFilterChange,
-  prefsWrapper, onClosePreferences,
+  prefsWrapper, onClosePreferences, onCategoryChange,
 }: TabContentProps) {
   const deckKey = `${currentLevel}:${settings.nativeLang}:${settings.targetLang}:${selectedItem ?? ""}:${settings.masteryThreshold}`
+  const categories: CompletionCategories | null = mode === 'preferences' || mode === 'stats' || (mode === 'flashcards' && (alphabetActive || syllablesActive)) ? null : {
+    currentLevel, levels: levelOptions, onChoose: onCategoryChange,
+    practice: {
+      exercise: mode === 'flashcards' ? 'words' : mode,
+      nativeLang: settings.nativeLang, targetLang: settings.targetLang,
+      inputMode: mode === 'flashcards' || mode === 'spelling' ? settings.flashcardInputMode : settings.sentenceInputMode,
+      speechExercise: settings.flashcardSpeechExercise, masteryThreshold: settings.masteryThreshold,
+      lengthFilter: sentenceLengthFilter,
+    },
+  }
   const content = (() => {
     switch (mode) {
       case 'flashcards':
@@ -132,7 +144,7 @@ export function TabContent({
 
   return (
     <Suspense fallback={<div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">Loading...</div>}>
-      {content}
+      <CompletionCategoriesContext value={categories}>{content}</CompletionCategoriesContext>
     </Suspense>
   )
 }

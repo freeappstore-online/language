@@ -25,6 +25,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
 | Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
 | Per-exercise mastery, retirement, and completion | `services/mastery.ts`, `hooks/useMastery.ts`, `components/practice/MasteryComplete.tsx` |
+| Completed-deck category suggestions and context | `services/categorySuggestions.ts`, `hooks/useCategorySuggestions.ts`, `components/practice/completionContext.ts` |
 | Word-form mastery identities and generated ambiguity inventory | `services/wordMasteryKey.ts`, `data/wordMasteryForms.ts`, `scripts/update-word-mastery-forms.mjs` |
 | Combined themed-level completion and lazy inventories | `services/levelMastery.ts`, `hooks/useLevelMastery.ts`, `components/LevelSelector.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
@@ -61,6 +62,8 @@ Words choice construction excludes the active deck's known native answers for an
 Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
 
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
+
+The Words card reads its visible success count from the same cached session used by retirement. Completed themed decks receive their current practice context through `TabContent` and suggest up to three categories with remaining playable items in that exact scope. Suggestions load only on completion, use two workers and one mastery snapshot per scan, and refresh on progress changes. The central `practiceCategory` navigation action persists the selected category and clears selected-item state and query parameters. Alphabet/Syllables do not receive themed category context. Continuing never invokes a mastery reset.
 
 Mastery sessions cache selection reads and refresh after relevant storage events or successful local writes. Each successful turn also compares fresh persisted scope counts with the session's last persisted snapshot, so a reset wins before its storage event arrives. Unsaved session progress remains usable while storage is blocked and can be persisted when storage recovers; a changed persisted scope takes precedence. Unreadable storage retains session progress and defers writes rather than overwriting other scopes with an incomplete ledger. This is browser-local consistency, not an atomic cross-tab transaction or cross-device sync.
 

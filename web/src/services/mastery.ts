@@ -123,11 +123,13 @@ export function createMasterySession(scope: string, threshold: MasteryThreshold)
     }
     version = storageVersion
   }
+  const getCount = (item: string) => {
+    refresh()
+    return Object.hasOwn(snapshot.counts, item) ? snapshot.counts[item] : 0
+  }
   return {
-    isMastered: (item: string) => {
-      refresh()
-      return (Object.hasOwn(snapshot.counts, item) ? snapshot.counts[item] : 0) >= threshold
-    },
+    getCount,
+    isMastered: (item: string) => getCount(item) >= threshold,
     recordSuccess: (item: string) => {
       snapshot = recordSuccess(scope, item, snapshot)
       version = storageVersion

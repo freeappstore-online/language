@@ -29,6 +29,8 @@ Pronunciation cards in Speak mode show the illustration, target word, reading wh
 
 Touch cards show no answer-revealing picture and no additional inline native answer. Their two choices are native meanings. Tap the neutral dictionary icon to open the word reference sheet. **Word reference default → Translation** selects the sheet's initial tab; it is not an inline-translation visibility setting.
 
+Words cards show the saved successful-answer count and current mastery goal, such as **Correct answers: 1 / 2**. This count belongs to the current exercise, language pair and input mode; spoken pronunciation and meaning also have separate counts. The final success is visible during feedback before the card retires. It is not a daily score or an aggregate of every exercise.
+
 Distractors exclude identical displayed answers and translations of the same target form known in the active deck. For example, Spanish `sueño` must not offer both “sleep” and “dream” as competing answers. If a deck cannot supply distinct choices, it shows an unavailable-choice explanation rather than a mastered message; Speak practice can continue without a distractor.
 
 ## Preferences
@@ -56,7 +58,9 @@ Mastery is a separate local ledger. It counts only successful completed turns, n
 
 Words and Spelling share progress across levels for the same learned form, but keep differing native/target translations separate: `fire` → `огонь` does not close `fire` → `увольнять`. Earlier English-only mastery records remain usable for unambiguous words; ambiguous records cannot establish which form was learned and are conservatively left out of retirement and level percentages.
 
-Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
+Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, the completion screen for Words, Spelling, Cloze and Sentences suggests up to three unfinished categories. It starts with later categories, then wraps to earlier ones, skipping completed, empty or unavailable decks. Suggestions use the current exercise, input mode, spoken Words variant, language pair, goal and sentence-length filter, rather than combined level percentages. Choosing a category keeps saved mastery and clears any selected-item query; it never resets progress automatically.
+
+After checking every category, the screen explains when all categories for that exercise are mastered. A failed category lookup offers Retry instead of declaring everything complete. Alphabet and Syllables are language-wide decks and retain their reset-only completion screen. Increasing the goal in Preferences can also make items eligible again. The explicit reset control leaves scores and daily history intact.
 
 An open session respects mastery changes from another tab on its next selection or successful answer. Answering after a reset does not restore that session's old mastered items. The active card is not interrupted mid-answer, and simultaneous tab writes are not a transactional synchronization service.
 

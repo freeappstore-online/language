@@ -53,3 +53,15 @@ it('defaults a direct stats visit to Words and keeps Preferences return out of S
   act(() => result.current.closePreferences())
   expect(result.current.mode).toBe('flashcards')
 })
+
+it.each(['/cards?item=water', '/spelling?item=water', '/cloze?item=sentence-1', '/sentences?length=short&item=sentence-1'])('opens a suggested category without a stale selected item or resetting mastery (%s)', path => {
+  window.history.replaceState(null, '', path)
+  localStorage.setItem('freelang-mastery-v1', '{"preserved":{"water":2}}')
+  const { result } = renderHook(useAppState)
+  act(() => result.current.practiceCategory(4))
+  expect(result.current.settings.cardLevel).toBe(4)
+  expect(result.current.selectedItem).toBeUndefined()
+  expect(new URLSearchParams(window.location.search).has('item')).toBe(false)
+  expect(localStorage.getItem('freelang-mastery-v1')).toBe('{"preserved":{"water":2}}')
+  if (path.startsWith('/sentences')) expect(window.location.search).toBe('?length=short')
+})

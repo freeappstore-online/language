@@ -12,6 +12,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Inside-card choices and swipe-from-answer support; larger Touch surfaces for Words, Alphabet, and Syllables.
 - One/two/three attempts, consistent Skip visibility, and terminal-turn daily points (+1 success / −1 exhausted attempts).
 - Configurable one-to-five successful answers for mastery (default two), with local retirement progress separate by exercise, input mode, and language pair.
+- Visible per-card successful-answer counts in Words and unfinished-category suggestions after completing a themed deck; continuing preserves mastery.
 - Level-selection percentages and a breakdown across four exercise families; phrases share sentence identities and are counted once.
 - Travel theme with 16 new words and 20 practical phrase/sentence items in all 16 languages.
 - Dedicated Stats page with daily totals/history and detailed word/sentence views.
@@ -25,6 +26,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 
 | Work | Status / issue |
 | --- | --- |
+| Reported repeated Russian card | Exact cause remains unconfirmed; automated real-card Touch/Speak retirement and reload checks pass at goals two and five. Per-card progress is visible; the report stays open for the exact failing flow. [#36](https://github.com/freeappstore-online/language/issues/36) |
 | Genuine touch-only sentence exercise | Word-tile builder design; not implemented. [#16](https://github.com/freeappstore-online/language/issues/16) |
 | Audio latency and recording coverage | Ready Words clips are preloaded; unavailable/generated-pending content still uses browser speech. [#5](https://github.com/freeappstore-online/language/issues/5), [#18](https://github.com/freeappstore-online/language/issues/18) |
 | iOS audible playback and repeated microphone UI | The user confirmed Silent mode caused the reported speech silence; browser voices have no reliable app override. Silent-mode-safe pronunciation and native microphone-UI verification remain open. [#23](https://github.com/freeappstore-online/language/issues/23), [#25](https://github.com/freeappstore-online/language/issues/25) |

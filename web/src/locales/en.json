@@ -4,6 +4,7 @@
   "levelProgressUnavailable": "Progress unavailable",
   "levelProgressBreakdown": "Skill breakdown",
   "masteryThreshold": "Correct answers to master",
+  "masteryProgress": "Correct answers",
   "masteryThresholdDesc": "Stop repeating an item after this many correct answers. Speaking and swiping have separate progress for each exercise and language pair. Saved in this browser.",
   "masteryComplete": "You’ve mastered this deck",
   "masteryCompleteDesc": "Increase the goal in Preferences or reset this exercise to practice again.",
@@ -241,5 +242,12 @@
   "dailyDate": "Date",
   "correctTurns": "Correct",
   "failedTurns": "Failed",
-  "noDailyStats": "Complete a card to start your daily history. Earlier practice has no daily records."
+  "noDailyStats": "Complete a card to start your daily history. Earlier practice has no daily records.",
+  "findingCategories": "Finding categories with cards left to practise…",
+  "categoryCompleteDesc": "This category is complete for this exercise. Choose another category to keep learning.",
+  "continueCategory": "Continue in another category",
+  "nextCategory": "Next category",
+  "allCategoriesMastered": "You’ve mastered all available categories for this exercise and input mode. Try another exercise or raise your mastery goal.",
+  "categorySuggestionsFailed": "Some categories could not be checked. Your progress has not been reset.",
+  "retryCategories": "Check categories again"
 }

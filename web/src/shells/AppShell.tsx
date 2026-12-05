@@ -14,7 +14,7 @@ const modes = ['flashcards', 'spelling', 'cloze', 'sentences'] as const
 
 export function AppShell({ state }: { state: AppState }) {
   const {
-    mode, settings, update, navigate, openStats, closeStats, statsMode, changeStatsMode, selectedItem, practiceItem, closePreferences,
+    mode, settings, update, navigate, openStats, closeStats, statsMode, changeStatsMode, selectedItem, practiceItem, practiceCategory, closePreferences,
     listenOnly, toggleListenOnly, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
     currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
@@ -50,7 +50,7 @@ export function AppShell({ state }: { state: AppState }) {
           deck={syllablesActive ? 'syllables' : alphabetActive ? 'alphabet' : 'words'}
           alphabetAvailable={alphabetAvailable} syllablesAvailable={syllablesAvailable} uiLang={settings.interfaceLang}
           context={{ nativeLang: settings.nativeLang, targetLang: settings.targetLang, masteryThreshold: settings.masteryThreshold }}
-          onLevelChange={level => update(mode === 'flashcards' ? { cardLevel: level, flashcardDeck: 'words' } : { cardLevel: level })}
+          onLevelChange={practiceCategory}
           onDeckChange={flashcardDeck => update({ flashcardDeck })} />
 
         {isPracticeMode && (
@@ -124,6 +124,7 @@ export function AppShell({ state }: { state: AppState }) {
           currentLevel={currentLevel}
           listenOnly={listenOnly} statsMode={statsMode} changeStatsMode={changeStatsMode} levelOptions={levelOptions}
           selectedItem={selectedItem} practiceItem={practiceItem} onCloseStats={closeStats}
+          onCategoryChange={practiceCategory}
           alphabetActive={alphabetActive} syllablesActive={syllablesActive}
           sentenceLengthFilter={sentenceLengthFilter}
           onClosePreferences={closePreferences}
