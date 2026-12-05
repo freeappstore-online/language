@@ -30,7 +30,10 @@ class SpeechService {
   private listeners: Listener[] = []
   private recognition: SpeechRecognition | null = null
   private synthesis = window.speechSynthesis
-  private unlocked = navigator.userActivation?.hasBeenActive ?? false
+  private needsSpeechGesture = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  private unlocked = !this.needsSpeechGesture && (navigator.userActivation?.hasBeenActive ?? false)
+  private speechPrimed = false
   private pendingSpeech: (() => void) | null = null
   private media: HTMLAudioElement | null = null
   private mediaPrimed = false
@@ -58,11 +61,12 @@ class SpeechService {
 
     const events = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
     const unlock = (event: Event) => {
-      if (navigator.userActivation?.hasBeenActive === false) return
+      if (!this.needsSpeechGesture && navigator.userActivation?.hasBeenActive === false) return
       if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
 
       this.unlocked = true
       if (this.synthesis?.paused) this.synthesis.resume()
+      this.primeSpeech()
       this.primeMedia()
       const start = this.pendingSpeech
       this.pendingSpeech = null
@@ -166,6 +170,22 @@ class SpeechService {
     return this.media
   }
 
+  private primeSpeech() {
+    if (!this.needsSpeechGesture || this.speechPrimed || !this.synthesis || typeof SpeechSynthesisUtterance === 'undefined') return
+    // iOS silently discards speech until speak() itself runs within a gesture.
+    // Priming HTMLAudio or a sticky hasBeenActive flag does not unlock synthesis.
+    try {
+      const utterance = new SpeechSynthesisUtterance('')
+      utterance.volume = 0
+      this.synthesis.speak(utterance)
+      this.speechPrimed = true
+    } catch { /* A later gesture can retry. */ }
+  }
+
+  private canStartPlayback() {
+    return this.unlocked || (!this.needsSpeechGesture && navigator.userActivation?.hasBeenActive)
+  }
+
   private primeMedia() {
     if (this.mediaPrimed || this.mediaPriming || this.mediaOwner || this.state.isListening) return
     const audio = this.mediaElement()
@@ -231,6 +251,7 @@ class SpeechService {
           if (event.error === 'not-allowed') {
             ++attempt
             this.unlocked = false
+            this.speechPrimed = false
             this.updateState({ isSpeaking: false })
             this.pendingSpeech = startBrowser
           } else finish()
@@ -292,11 +313,11 @@ class SpeechService {
     void (cached ? Promise.resolve(cached.clip) : lookupSharedSpeech(text, lang)).then(clip => {
       if (!active()) return
       const start = clip ? () => startMedia(clip.url, clip.durationMs) : startBrowser
-      if (this.unlocked || navigator.userActivation?.hasBeenActive) start()
+      if (this.canStartPlayback()) start()
       else this.pendingSpeech = start
     }).catch(() => {
       if (!active()) return
-      if (this.unlocked || navigator.userActivation?.hasBeenActive) startBrowser()
+      if (this.canStartPlayback()) startBrowser()
       else this.pendingSpeech = startBrowser
     })
     return done
