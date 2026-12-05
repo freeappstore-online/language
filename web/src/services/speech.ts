@@ -6,6 +6,7 @@ export type SpeechState = {
   transcript: string
   isSpeaking: boolean
   error: string | null
+  audioError: string | null
 }
 
 type Listener = () => void
@@ -33,8 +34,9 @@ class SpeechService {
   private needsSpeechGesture = /iPad|iPhone|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   private unlocked = !this.needsSpeechGesture && (navigator.userActivation?.hasBeenActive ?? false)
-  private speechPrimed = false
+  private handlingGesture = false
   private pendingSpeech: (() => void) | null = null
+  private failedSpeech: (() => void) | null = null
   private media: HTMLAudioElement | null = null
   private mediaPrimed = false
   private mediaPriming = false
@@ -52,6 +54,7 @@ class SpeechService {
     transcript: '',
     isSpeaking: false,
     error: null,
+    audioError: null,
   }
 
   constructor() {
@@ -66,11 +69,8 @@ class SpeechService {
 
       this.unlocked = true
       if (this.synthesis?.paused) this.synthesis.resume()
-      this.primeSpeech()
-      this.primeMedia()
-      const start = this.pendingSpeech
-      this.pendingSpeech = null
-      start?.()
+      if (!this.needsSpeechGesture) this.primeMedia()
+      this.startPendingFromGesture()
     }
     events.forEach(type => window.addEventListener(type, unlock, true))
     document.addEventListener('visibilitychange', () => {
@@ -170,16 +170,34 @@ class SpeechService {
     return this.media
   }
 
-  private primeSpeech() {
-    if (!this.needsSpeechGesture || this.speechPrimed || !this.synthesis || typeof SpeechSynthesisUtterance === 'undefined') return
-    // iOS silently discards speech until speak() itself runs within a gesture.
-    // Priming HTMLAudio or a sticky hasBeenActive flag does not unlock synthesis.
-    try {
-      const utterance = new SpeechSynthesisUtterance('')
-      utterance.volume = 0
-      this.synthesis.speak(utterance)
-      this.speechPrimed = true
-    } catch { /* A later gesture can retry. */ }
+  private startPendingFromGesture() {
+    const start = this.pendingSpeech
+    this.pendingSpeech = null
+    this.runFromGesture(start)
+  }
+
+  private runFromGesture(start: (() => void) | null) {
+    if (!start) return
+    this.handlingGesture = true
+    try { start() } finally { this.handlingGesture = false }
+  }
+
+  /** Failed playback retries only from an explicit audio action. */
+  retryFromGesture() {
+    const start = this.failedSpeech ?? this.pendingSpeech
+    this.failedSpeech = this.pendingSpeech = null
+    this.runFromGesture(start)
+  }
+
+  speakFromGesture(text: string, lang: string, rate = 0.9) {
+    this.cancelListening()
+    const current = this.playback
+    if (this.failedSpeech && current?.text === text && current.lang === lang && current.rate === rate) {
+      this.retryFromGesture()
+      return current.done
+    }
+    this.handlingGesture = true
+    try { return this.speak(text, lang, rate) } finally { this.handlingGesture = false }
   }
 
   private canStartPlayback() {
@@ -205,17 +223,20 @@ class SpeechService {
     const current = this.playback
     if (current?.text === text && current.lang === lang && current.rate === rate) return current.done
     this.stopSpeaking()
+    this.updateState({ audioError: null })
     const cached = acquirePreloadedSpeech(text, lang)
 
     let resolvePlayback!: () => void
     let attempt = 0
     let mediaTimer: number | undefined
+    let browserTimer: number | undefined
     const clearMediaTimer = () => { window.clearTimeout(mediaTimer); mediaTimer = undefined }
     const done = new Promise<void>((resolve) => { resolvePlayback = resolve })
     const active = () => this.playback?.finish === finish
     const finish = () => {
       if (!active()) return
       clearMediaTimer()
+      window.clearTimeout(browserTimer)
       if (this.mediaOwner === finish) {
         this.mediaOwner = null
         if (this.media) {
@@ -225,7 +246,7 @@ class SpeechService {
       }
       cached?.release()
       this.playback = null
-      this.pendingSpeech = null
+      this.pendingSpeech = this.failedSpeech = null
       if (this.state.isSpeaking) this.updateState({ isSpeaking: false })
       resolvePlayback()
     }
@@ -234,30 +255,37 @@ class SpeechService {
     const startBrowser = () => {
       if (!active()) return
       const synthesis = this.synthesis
-      if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') { finish(); return }
+      if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') { this.updateState({ audioError: 'unsupported' }); return }
       const token = ++attempt
+      window.clearTimeout(browserTimer)
+      this.updateState({ audioError: null })
+      const failed = (error: string) => {
+        if (!active() || token !== attempt) return
+        ++attempt
+        window.clearTimeout(browserTimer)
+        if (synthesis.speaking || synthesis.pending) synthesis.cancel()
+        this.pendingSpeech = null
+        this.failedSpeech = startBrowser
+        this.updateState({ isSpeaking: false, audioError: error })
+      }
       try {
         if (synthesis.paused) synthesis.resume()
         const utterance = new SpeechSynthesisUtterance(text)
-        utterance.lang = lang
+        utterance.lang = recognitionLocales[lang] ?? lang
         utterance.rate = rate
-        const match = synthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang.toLowerCase()))
+        const base = lang.toLowerCase().split('-')[0]
+        const voices = synthesis.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().split('-')[0] === base)
+        const match = voices.find(v => v.localService) ?? voices[0]
         if (match) utterance.voice = match
         const live = () => active() && token === attempt
-        utterance.onstart = () => { if (live()) this.updateState({ isSpeaking: true }) }
+        utterance.onstart = () => { if (live()) { window.clearTimeout(browserTimer); this.updateState({ isSpeaking: true, audioError: null }) } }
         utterance.onend = () => { if (live()) finish() }
-        utterance.onerror = event => {
-          if (!live()) return
-          if (event.error === 'not-allowed') {
-            ++attempt
-            this.unlocked = false
-            this.speechPrimed = false
-            this.updateState({ isSpeaking: false })
-            this.pendingSpeech = startBrowser
-          } else finish()
-        }
+        utterance.onerror = event => { if (live()) failed(event.error) }
+        // A silent WebKit rejection emits no event. Keep the prompt pending for
+        // an explicit gesture retry instead of starting microphone capture.
+        browserTimer = window.setTimeout(() => failed('start-timeout'), 3_000)
         synthesis.speak(utterance)
-      } catch { finish() }
+      } catch { failed('start-failed') }
     }
 
     const startMedia = (url: string, durationMs?: number) => {
@@ -309,15 +337,20 @@ class SpeechService {
       } catch { fallback() }
     }
 
+    // Keep the real prompt ready synchronously, including while lookup is pending.
+    // Never queue an empty utterance ahead of it on iOS.
+    const direct = cached ? () => startMedia(cached.clip.url, cached.clip.durationMs) : startBrowser
+    if (this.handlingGesture) { direct(); return done }
+    if (this.needsSpeechGesture) this.pendingSpeech = direct
     // Ready deck recordings avoid network discovery and downloads on the playback path.
     void (cached ? Promise.resolve(cached.clip) : lookupSharedSpeech(text, lang)).then(clip => {
-      if (!active()) return
+      if (!active() || attempt > 0) return
       const start = clip ? () => startMedia(clip.url, clip.durationMs) : startBrowser
-      if (this.canStartPlayback()) start()
+      if (this.canStartPlayback()) { this.pendingSpeech = null; start() }
       else this.pendingSpeech = start
     }).catch(() => {
-      if (!active()) return
-      if (this.canStartPlayback()) startBrowser()
+      if (!active() || attempt > 0) return
+      if (this.canStartPlayback()) { this.pendingSpeech = null; startBrowser() }
       else this.pendingSpeech = startBrowser
     })
     return done
@@ -326,6 +359,7 @@ class SpeechService {
   stopSpeaking() {
     this.playback?.finish()
     if (this.synthesis?.speaking || this.synthesis?.pending) this.synthesis.cancel()
+    if (this.state.audioError) this.updateState({ audioError: null })
   }
 }
 

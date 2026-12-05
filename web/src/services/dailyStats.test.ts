@@ -18,6 +18,14 @@ it('records completed turns across exercises and derives positive or negative po
   expect(dailyTotals(loadDailyStats())).toEqual({ correct: 2, failed: 3, points: -1 })
 })
 
+it('retains separately scoped alphabet and syllable points without adding word statistics', () => {
+  recordDailyTurn('alphabet', true)
+  recordDailyTurn('syllables', false)
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 1, points: 0 })
+  expect(localStorage.getItem('freelang-word-stats')).toBeNull()
+  expect(Object.values(loadDailyStats())[0]).toEqual({ alphabet: { correct: 1, failed: 0 }, syllables: { correct: 0, failed: 1 } })
+})
+
 it('separates local days at midnight and retains prior-day history', () => {
   const before = new Date(2026, 11, 5, 23, 59, 59, 999)
   const after = new Date(2026, 11, 6, 0, 0, 0)

@@ -24,6 +24,7 @@ interface UseVoiceCycleOptions {
   promptText?: string
   feedbackEnabled?: boolean
   fastMatch?: boolean
+  matchPronunciation?: (heard: string) => string | null
   onAnswer: (correct: boolean, text: string) => void
 }
 
@@ -41,6 +42,7 @@ export function useVoiceCycle({
   promptText,
   feedbackEnabled = true,
   fastMatch = false,
+  matchPronunciation,
   onAnswer,
 }: UseVoiceCycleOptions) {
   const [status, setStatus] = useState<SpeakStatus>('idle')
@@ -95,6 +97,8 @@ export function useVoiceCycle({
         let ended = false
         let finalText = ''
         const expected = stage === 'listening-answer' ? answerText : expectedTarget ?? displayText
+        const matches = (text: string) => stage === 'listening-repeat' && matchPronunciation
+          ? matchPronunciation(text) !== null : isSpeechMatch(expected, text)
         const settle = () => {
           if (settled || cancelled) return false
           settled = true
@@ -109,7 +113,8 @@ export function useVoiceCycle({
           onResult(text)
         }
         const acceptPrefix = (text: string) => {
-          const prefix = fastMatch ? findMatchingSpeechPrefix(expected, text) : null
+          const prefix = !fastMatch ? null : stage === 'listening-repeat' && matchPronunciation
+            ? matchPronunciation(text) : findMatchingSpeechPrefix(expected, text)
           if (prefix === null) return false
           setTranscript({ round, lang, text: prefix, matches: true })
           submit(prefix, true)
@@ -133,7 +138,7 @@ export function useVoiceCycle({
           if (cancelled || settled) return
           finalText = text.trim()
           if (acceptPrefix(finalText)) return
-          setTranscript(finalText ? { round, lang, text: finalText, matches: isSpeechMatch(expected, finalText) } : null)
+          setTranscript(finalText ? { round, lang, text: finalText, matches: matches(finalText) } : null)
           if (finalText && micMode === 'auto') submit(finalText)
         }, {
           continuous: micMode === 'hold',
@@ -141,7 +146,7 @@ export function useVoiceCycle({
             if (cancelled || settled) return
             const candidate = text.trim()
             if (acceptPrefix(candidate)) return
-            setTranscript(candidate ? { round, lang, text: candidate, matches: isSpeechMatch(expected, candidate) } : null)
+            setTranscript(candidate ? { round, lang, text: candidate, matches: matches(candidate) } : null)
           },
           onStart: () => { if (!cancelled && !settled) setStatus(stage) },
           onEnd: () => {
@@ -177,7 +182,7 @@ export function useVoiceCycle({
 
     const startRepeatListening = () => {
       listen(targetLang, 'listening-repeat', heardTarget => {
-        grade(isSpeechMatch(expectedTarget ?? displayText, heardTarget), heardTarget)
+        grade(matchPronunciation ? matchPronunciation(heardTarget) !== null : isSpeechMatch(expectedTarget ?? displayText, heardTarget), heardTarget)
       }, startRepeatListening)
     }
 
@@ -201,7 +206,7 @@ export function useVoiceCycle({
       speech.cancelListening()
       speech.stopSpeaking()
     }
-  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, feedbackEnabled, micMode, nativeLang, promptText, restart, round, speechRate, tapToStart, targetLang, transitioning])
+  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, feedbackEnabled, matchPronunciation, micMode, nativeLang, promptText, restart, round, speechRate, tapToStart, targetLang, transitioning])
 
   return {
     tapToStart,

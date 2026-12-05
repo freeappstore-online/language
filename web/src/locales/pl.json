@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Przesuń lub wybierz poprawną transkrypcję.",
+  "syllableWordHelp": "Powiedz przykładowe słowo. Sprawdzany jest tylko wyróżniony początek.",
   "tapSpeakerToStart": "Dotknij głośnika, aby posłuchać, a potem mikrofonu, aby odpowiedzieć.",
   "autoCaptureTapDetail": "Dotknij, aby rozpocząć słuchanie; odpowiedzi są sprawdzane automatycznie.",
   "tapToSpeak": "Dotknij, aby mówić",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Powiedz teraz brakujące słowo.",
   "preparingClozePrompt": "Przygotowywanie następnego zdania...",
   "cardAttemptLimit": "Próby na kartę",
-  "cardAttemptLimitDesc": "Po błędzie ponów odpowiedź na tej samej karcie do tego limitu. Dotyczy słów, pisowni, brakujących słów i zdań. Alfabet ma nieograniczone próby.",
+  "cardAttemptLimitDesc": "Po błędzie możesz ponawiać odpowiedź do tego limitu. Dotyczy wszystkich ocenianych ćwiczeń, w tym alfabetu i sylab.",
   "oneAttempt": "1 próba",
   "twoAttempts": "2 próby",
   "threeAttempts": "3 próby",

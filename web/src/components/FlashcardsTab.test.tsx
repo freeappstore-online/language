@@ -78,7 +78,7 @@ it('shows live speech cues and skips unscored cards in Speak mode', async () => 
     expect(replay).toHaveAttribute('data-playing', 'false')
 
     fireEvent.click(replay)
-    await waitFor(() => expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ lang: 'ru', rate: 0.7 })))
+    await waitFor(() => expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ lang: 'ru-RU', rate: 0.7 })))
     expect(start).not.toHaveBeenCalled()
     expect(mic).toHaveAttribute('data-live', 'false')
 
@@ -342,3 +342,53 @@ it.each(['freelang-flashcard-scores', 'freelang-word-stats'])(
     }
   },
 )
+
+
+it('keeps touch answers inside the swipe surface and grades a drag only once', async () => {
+  localStorage.clear()
+  const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+  const { dailyTotals, loadDailyStats } = await import('../services/dailyStats.ts')
+  const { container } = render(<FlashcardsTab
+    nativeLang="en" targetLang="ru" audioEnabled={false} inputMode="keyboard"
+    dictionaryDefaultView="dictionary" uiLang="en" level={1} initialItem="water"
+    listenOnly={false} correctDelay={10000} wrongDelay={10000}
+  />)
+  await screen.findByText('вода')
+  const card = container.querySelector<HTMLElement>('[data-swipe-card]')!
+  const choices = [...card.querySelectorAll('.card-text-choices')]
+  expect(choices).toHaveLength(2)
+  const correct = choices.find(choice => choice.textContent === 'water')!
+  const side = choices.indexOf(correct) === 0 ? -1 : 1
+  card.setPointerCapture = vi.fn()
+  fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointermove', { clientX: 200 + side * 110, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointerup', { clientX: 200 + side * 110, bubbles: true }))
+  fireEvent.click(correct.closest('button')!)
+  expect(card).toHaveAttribute('data-result', 'correct')
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+})
+
+it('keeps touch choice taps separate from card audio', async () => {
+  localStorage.clear()
+  const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+  const { speech } = await import('../services/speech.ts')
+  const replay = vi.spyOn(speech, 'speakFromGesture').mockResolvedValue(undefined)
+  const { container } = render(<FlashcardsTab
+    nativeLang="en" targetLang="ru" audioEnabled inputMode="keyboard"
+    dictionaryDefaultView="dictionary" uiLang="en" level={1} initialItem="water"
+    listenOnly={false} correctDelay={10000} wrongDelay={10000}
+  />)
+  await screen.findByText('вода')
+  const card = container.querySelector<HTMLElement>('[data-swipe-card]')!
+  const correct = [...card.querySelectorAll('.card-text-choices')].find(choice => choice.textContent === 'water')!.closest('button')!
+  const capture = vi.fn()
+  correct.setPointerCapture = capture
+  fireEvent(correct, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(correct, new MouseEvent('pointerup', { clientX: 200, bubbles: true }))
+  expect(capture).toHaveBeenCalledTimes(1)
+  expect(fireEvent.keyDown(correct, { key: 'Enter' })).toBe(true)
+  fireEvent.click(correct)
+  expect(card).toHaveAttribute('data-result', 'correct')
+  expect(replay).not.toHaveBeenCalled()
+  replay.mockRestore()
+})

@@ -7,7 +7,8 @@ import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
-  speak: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(),
+  speak: vi.fn().mockResolvedValue(undefined),
+  speakFromGesture: (...args: [string, string, number?]) => speech.speak(...args), startListening: vi.fn(),
   stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
 } }))
 vi.mock('../useSpeech.ts', () => ({ useSpeech: () => ({ isSpeaking: false }) }))

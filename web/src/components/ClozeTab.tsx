@@ -141,7 +141,7 @@ export function ClozeTab({
   const playAudio = useCallback(() => {
     if (!round || !audioEnabled || settled.current) return
     if (inputMode === 'speak') voice.replay()
-    else void speech.speak(round.fullText, targetLang, speechRate)
+    else void speech.speakFromGesture(round.fullText, targetLang, speechRate)
   }, [audioEnabled, inputMode, round, speechRate, targetLang, voice])
 
   const handleAnswer = useCallback((side: 'left' | 'right') => {
@@ -150,7 +150,7 @@ export function ClozeTab({
   }, [commitAnswer, round])
   const swipe = useSwipeGesture({
     disabled: inputMode !== 'keyboard' || transitioning || result !== null,
-    onSwipe: handleAnswer, onTap: playAudio,
+    onSwipe: handleAnswer, onTap: event => { if (!(event.target as HTMLElement).closest('button')) playAudio() },
   })
   const { resetDrag } = swipe
   useEffect(() => {
@@ -180,8 +180,8 @@ export function ClozeTab({
       }
       if (event.key === 'ArrowLeft') { event.preventDefault(); handleAnswer('left') }
       if (event.key === 'ArrowRight') { event.preventDefault(); handleAnswer('right') }
-      if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speak(round.leftOption, targetLang, speechRate) }
-      if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speak(round.rightOption, targetLang, speechRate) }
+      if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.leftOption, targetLang, speechRate) }
+      if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.rightOption, targetLang, speechRate) }
       if (activation && !target?.closest('button, a')) { event.preventDefault(); playAudio() }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -221,7 +221,8 @@ export function ClozeTab({
                   : result === 'wrong' && inputMode === 'keyboard' ? 'transform 0.19s cubic-bezier(0.28, 1.5, 0.55, 1)' : 'none',
                 opacity: transitioning && result === 'correct' && inputMode === 'keyboard' ? 0 : 1,
               }}
-              onPointerDown={swipe.handlers.onPointerDown} onPointerMove={swipe.handlers.onPointerMove} onPointerUp={swipe.handlers.onPointerUp}>
+              onPointerDown={swipe.handlers.onPointerDown} onPointerMove={swipe.handlers.onPointerMove} onPointerUp={swipe.handlers.onPointerUp}
+              onPointerCancel={swipe.handlers.onPointerCancel} onClickCapture={swipe.handlers.onClickCapture}>
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{round.sentence.emoji}</div>
               <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
                 <button type="button" className="card-text-prompt display-font min-w-0 max-w-full break-words leading-snug text-[var(--ink)]"
@@ -246,7 +247,7 @@ export function ClozeTab({
                   {(['left', 'right'] as const).map(side => (
                     <button key={side} type="button"
                       className="card-text-choices max-w-full break-words rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
-                      style={cardTextStyle('choices', 0.875)} onPointerDown={event => event.stopPropagation()}
+                      style={cardTextStyle('choices', 0.875)}
                       onClick={() => handleAnswer(side)} disabled={transitioning}>
                       {side === 'left' ? `← ${round.leftOption}` : `${round.rightOption} →`}
                     </button>

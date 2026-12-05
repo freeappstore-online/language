@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Kaydırın veya doğru okunuşa dokunun.",
+  "syllableWordHelp": "Örnek kelimeyi söyle. Yalnızca vurgulanan başlangıç kontrol edilir.",
   "tapSpeakerToStart": "Dinlemek için hoparlöre, ardından yanıtlamak için mikrofona dokun.",
   "autoCaptureTapDetail": "Dinlemeyi başlatmak için dokun; yanıtlar otomatik kontrol edilir.",
   "tapToSpeak": "Konuşmak için dokun",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Şimdi eksik kelimeyi söyle.",
   "preparingClozePrompt": "Sonraki cümle hazırlanıyor...",
   "cardAttemptLimit": "Kart başına deneme",
-  "cardAttemptLimitDesc": "Yanlış yanıttan sonra bu sınıra kadar aynı kartı tekrar dene. Kelime, yazım, eksik kelime ve cümle alıştırmaları için geçerlidir. Alfabede denemeler sınırsızdır.",
+  "cardAttemptLimitDesc": "Yanlış cevaptan sonra aynı kartı bu sınıra kadar tekrar deneyebilirsiniz. Alfabe ve heceler dahil tüm puanlanan alıştırmalara uygulanır.",
   "oneAttempt": "1 deneme",
   "twoAttempts": "2 deneme",
   "threeAttempts": "3 deneme",

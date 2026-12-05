@@ -13,7 +13,10 @@ it('has readable and pronounceable cards for every supported alphabet deck', () 
     }
   }
   expect(getAlphabet('es').map(card => card.letter).slice(13, 16)).toEqual(['N', 'Ñ', 'O'])
-  expect(getAlphabet('ru')).toContainEqual({ letter: 'Ё', pronunciation: 'ё', reading: 'ё' })
+  expect(getAlphabet('ru')).toContainEqual({ letter: 'Ё', pronunciation: 'ё', reading: 'yo' })
+  expect(getAlphabet('ru').find(card => card.letter === 'Я')?.reading).toBe('ya')
+  expect(getAlphabet('ru').find(card => card.letter === 'Е')?.reading).toBe('ye')
+  expect(getAlphabet('ru').find(card => card.letter === 'Э')?.reading).toBe('e')
   expect(getAlphabet('ja')[0]).toEqual({ letter: 'あ ア', pronunciation: 'あ', reading: 'a' })
   expect(getAlphabet('zh')).toEqual([])
 })

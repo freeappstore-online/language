@@ -1,10 +1,11 @@
 import type { PracticeMode } from '../types.ts'
 
 const STORAGE_KEY = 'freelang-daily-stats'
-const MODES: PracticeMode[] = ['flashcards', 'spelling', 'cloze', 'sentences']
+export type DailyPracticeMode = PracticeMode | 'alphabet' | 'syllables'
+const MODES: DailyPracticeMode[] = ['flashcards', 'spelling', 'cloze', 'sentences', 'alphabet', 'syllables']
 
 export interface DailyTurnCounts { correct: number; failed: number }
-export type DailyStats = Record<string, Partial<Record<PracticeMode, DailyTurnCounts>>>
+export type DailyStats = Record<string, Partial<Record<DailyPracticeMode, DailyTurnCounts>>>
 export interface DailyTotals extends DailyTurnCounts { points: number }
 
 /** Calendar dates follow the learner's device timezone, including across daylight saving. */
@@ -42,7 +43,7 @@ export function loadDailyStats(): DailyStats {
 }
 
 /** Call once for a completed turn; intermediate retries and skips never reach this function. */
-export function recordDailyTurn(mode: PracticeMode, correct: boolean, date = new Date()): DailyStats {
+export function recordDailyTurn(mode: DailyPracticeMode, correct: boolean, date = new Date()): DailyStats {
   const stats = loadDailyStats()
   const day = localDayKey(date)
   const previous = stats[day]?.[mode] ?? { correct: 0, failed: 0 }

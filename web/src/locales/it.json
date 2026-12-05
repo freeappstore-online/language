@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Scorri o tocca la lettura corretta.",
+  "syllableWordHelp": "Pronuncia la parola di esempio. Viene controllato solo l’inizio evidenziato.",
   "tapSpeakerToStart": "Tocca l’altoparlante per ascoltare, poi il microfono per rispondere.",
   "autoCaptureTapDetail": "Tocca per ascoltare; le risposte vengono controllate automaticamente.",
   "tapToSpeak": "Tocca per parlare",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Pronuncia la parola mancante ora.",
   "preparingClozePrompt": "Preparazione della prossima frase...",
   "cardAttemptLimit": "Tentativi per scheda",
-  "cardAttemptLimitDesc": "Dopo un errore riprova la stessa scheda fino a questo limite. Per parole, ortografia, parole mancanti e frasi. L’alfabeto mantiene tentativi illimitati.",
+  "cardAttemptLimitDesc": "Dopo un errore puoi riprovare la stessa scheda fino a questo limite. Vale per tutti gli esercizi valutati, inclusi alfabeto e sillabe.",
   "oneAttempt": "1 tentativo",
   "twoAttempts": "2 tentativi",
   "threeAttempts": "3 tentativi",

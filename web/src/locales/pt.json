@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Deslize ou toque na leitura correta.",
+  "syllableWordHelp": "Diga a palavra de exemplo. Apenas o início destacado é verificado.",
   "tapSpeakerToStart": "Toque no alto-falante para ouvir e depois no microfone para responder.",
   "autoCaptureTapDetail": "Toque para ouvir; as respostas são verificadas automaticamente.",
   "tapToSpeak": "Toque para falar",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Diga a palavra que falta agora.",
   "preparingClozePrompt": "Preparando a próxima frase...",
   "cardAttemptLimit": "Tentativas por cartão",
-  "cardAttemptLimitDesc": "Após um erro, repete o mesmo cartão até este limite. Para palavras, ortografia, palavra em falta e frases. O alfabeto mantém tentativas ilimitadas.",
+  "cardAttemptLimitDesc": "Após um erro, repita o mesmo cartão até este limite. Aplica-se a todas as práticas pontuadas, incluindo alfabeto e sílabas.",
   "oneAttempt": "1 tentativa",
   "twoAttempts": "2 tentativas",
   "threeAttempts": "3 tentativas",

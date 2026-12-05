@@ -44,6 +44,7 @@ export function TabContent({
         if (alphabetActive || syllablesActive) {
           return <AlphabetTab key={`${settings.flashcardDeck}:${settings.targetLang}:${settings.flashcardInputMode}`} targetLang={settings.targetLang} uiLang={settings.interfaceLang}
             deckType={syllablesActive ? 'syllables' : 'alphabet'}
+            attemptLimit={settings.cardAttemptLimit}
             audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
             correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
             wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}

@@ -145,7 +145,7 @@ export function SentencesTab({
     if (!targetText || !audioEnabled) return
     manualCaptureEpoch.current++
     speech.cancelListening()
-    void speech.speak(targetText, targetLang, speechRate)
+    void speech.speakFromGesture(targetText, targetLang, speechRate)
   }, [audioEnabled, speechRate, targetText, targetLang])
 
   useCardAudio(targetText, targetLang, audioEnabled && inputMode === 'keyboard', transitioning, {

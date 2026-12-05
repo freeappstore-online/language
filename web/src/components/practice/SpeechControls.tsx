@@ -1,3 +1,4 @@
+import { speech } from '../../services/speech.ts'
 import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
 import type { useVoiceCycle } from '../../hooks/useVoiceCycle.ts'
 import { t } from '../../services/i18n.ts'
@@ -44,7 +45,7 @@ export function SpeechControls({ voice, uiLang, audioEnabled, micMode, isSpeakin
         <button type="button"
           className={`${cue} data-[playing=true]:border-[var(--sky)] data-[playing=true]:bg-[var(--sky-soft)] data-[playing=true]:text-[var(--sky-deep)]`}
           data-playing={playing} disabled={disabled} aria-label={t(uiLang, 'speaker')}
-          onClick={event => { event.stopPropagation(); replay() }}>
+          onClick={event => { event.stopPropagation(); if (speech.state?.audioError) speech.retryFromGesture(); else replay() }}>
           {playing && <span className={pulse} aria-hidden="true" />}
           <Volume2 className="size-5" aria-hidden="true" />
         </button>

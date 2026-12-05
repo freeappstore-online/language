@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Balayez ou touchez la bonne transcription.",
+  "syllableWordHelp": "Dites le mot donné en exemple. Seul le début surligné est vérifié.",
   "tapSpeakerToStart": "Appuyez sur le haut-parleur pour écouter, puis sur le micro pour répondre.",
   "autoCaptureTapDetail": "Appuyez pour écouter ; les réponses sont vérifiées automatiquement.",
   "tapToSpeak": "Appuyer pour parler",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Dis le mot manquant maintenant.",
   "preparingClozePrompt": "Préparation de la phrase suivante...",
   "cardAttemptLimit": "Essais par carte",
-  "cardAttemptLimitDesc": "Après une erreur, réessaie la même carte jusqu’à cette limite. Pour les mots, l’orthographe, les mots manquants et les phrases. L’alphabet garde des essais illimités.",
+  "cardAttemptLimitDesc": "Une réponse incorrecte permet de réessayer jusqu’à cette limite. Cela s’applique à tous les exercices notés, y compris l’alphabet et les syllabes.",
   "oneAttempt": "1 essai",
   "twoAttempts": "2 essais",
   "threeAttempts": "3 essais",

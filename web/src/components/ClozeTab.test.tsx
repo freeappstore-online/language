@@ -15,6 +15,7 @@ vi.mock('../services/practiceContent.ts', () => ({
 }))
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined),
+  speakFromGesture: (...args: [string, string, number?]) => speech.speak(...args),
   startListening: vi.fn(), stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
   subscribe: () => () => {},
   state: { isListening: false, transcript: '', isSpeaking: false, error: null },

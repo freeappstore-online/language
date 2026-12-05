@@ -1,21 +1,23 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AlphabetTab } from './AlphabetTab.tsx'
 import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
-  speak: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(),
+  speak: vi.fn().mockResolvedValue(undefined), speakFromGesture: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(),
   stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
 } }))
 vi.mock('../useSpeech.ts', () => ({ useSpeech: () => ({ isSpeaking: false }) }))
 vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
 
-afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.restoreAllMocks() })
+beforeEach(() => localStorage.clear())
 
 it('retries a wrong Russian letter and advances after a correct letter name', async () => {
   vi.useFakeTimers()
-  const { container, unmount } = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled rate={0.9} inputMode="speak" correctDelay={600} />)
+  const { container, unmount } = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled rate={0.9} inputMode="speak" correctDelay={600} attemptLimit={2} />)
   await act(async () => { await Promise.resolve() })
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
   await act(async () => { await Promise.resolve() })
@@ -35,6 +37,96 @@ it('retries a wrong Russian letter and advances after a correct letter name', as
   await act(async () => { await vi.advanceTimersByTimeAsync(1) })
   expect(screen.getByRole('button', { name: 'Flip card: В' })).toBeInTheDocument()
   unmount()
+})
+
+it('offers ya and a for Я, grades touch input once, and awards a point only on success', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const view = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled={false} rate={0.9} attemptLimit={2} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Previous card' }))
+  const card = screen.getByRole('group', { name: 'Alphabet: Я' })
+  expect(view.container.querySelector('.card-text-reading')).toBeNull()
+  fireEvent.click(card)
+  expect(view.container.querySelector('.card-text-reading')).toBeNull()
+  const wrong = screen.getByRole('button', { name: 'a' })
+  fireEvent.click(wrong)
+  fireEvent.click(wrong)
+  expect(card).toHaveAttribute('data-result', 'wrong')
+  expect(screen.getByRole('status')).toHaveTextContent('Failed')
+  expect(view.container.querySelector('.card-text-reading')).toBeNull()
+  expect(dailyTotals(loadDailyStats()).points).toBe(0)
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  expect(screen.getByRole('group', { name: 'Alphabet: Я' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'ya' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Correct')
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(screen.getByRole('group', { name: 'Alphabet: А' })).toBeInTheDocument()
+  view.unmount()
+  vi.restoreAllMocks()
+})
+
+it('uses arrow answers, exhausts attempts once, and skips without scoring', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const view = render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled={false} rate={0.9} attemptLimit={2} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Previous card' }))
+  const section = view.container.querySelector('section')!
+  fireEvent.keyDown(section, { key: 'ArrowRight' })
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  fireEvent.keyDown(section, { key: 'ArrowRight' })
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  expect(screen.getByRole('group', { name: 'Alphabet: Б' })).toBeInTheDocument()
+  expect(dailyTotals(loadDailyStats()).points).toBe(-1)
+  fireEvent.keyDown(section, { key: 'ArrowLeft' })
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 1, points: 0 })
+  view.unmount()
+  vi.restoreAllMocks()
+})
+
+it('shows МЕнять, speaks the context word and accepts меня without accepting не', async () => {
+  vi.useFakeTimers()
+  const view = render(<AlphabetTab targetLang="ru" uiLang="en" deckType="syllables" audioEnabled rate={0.9} inputMode="speak" attemptLimit={2} />)
+  await act(async () => {})
+  for (let index = 0; index < 5; index++) fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  await act(async () => {})
+  expect(speech.speak).toHaveBeenLastCalledWith('менять', 'ru', 0.9)
+  const card = screen.getByRole('button', { name: 'Flip card: ме · менять' })
+  expect(card.querySelector('mark')).toHaveTextContent('МЕ')
+  expect(card).toHaveTextContent('МЕнять')
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[2]?.onInterim?.('не'))
+  expect(screen.getByLabelText('Recognized speech')).toHaveAttribute('data-matched', 'false')
+  act(() => capture[2]?.onInterim?.('меня'))
+  expect(screen.getByLabelText('Recognized speech')).toHaveTextContent('меня')
+  expect(screen.getByLabelText('Recognized speech')).toHaveAttribute('data-matched', 'true')
+  expect(card).toHaveAttribute('data-result', 'correct')
+  expect(dailyTotals(loadDailyStats()).points).toBe(1)
+  view.unmount()
+})
+
+it('scores a spoken syllable failure only after all attempts and resets attempts for the next card', async () => {
+  vi.useFakeTimers()
+  const view = render(<AlphabetTab targetLang="ru" uiLang="en" deckType="syllables" audioEnabled={false} rate={0.9} inputMode="speak" attemptLimit={2} />)
+  await act(async () => {})
+  const submitWrong = () => act(() => vi.mocked(speech.startListening).mock.lastCall?.[1]('не'))
+  submitWrong()
+  expect(dailyTotals(loadDailyStats()).points).toBe(0)
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  expect(screen.getByRole('button', { name: 'Flip card: ма · мама' })).toBeInTheDocument()
+  submitWrong()
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  expect(screen.getByRole('button', { name: 'Flip card: мо · море' })).toBeInTheDocument()
+  submitWrong()
+  expect(dailyTotals(loadDailyStats()).points).toBe(-1)
+  await act(async () => vi.advanceTimersByTimeAsync(600))
+  expect(screen.getByRole('button', { name: 'Flip card: мо · море' })).toBeInTheDocument()
+  act(() => vi.mocked(speech.startListening).mock.lastCall?.[1]('море'))
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 1, points: 0 })
+  view.unmount()
 })
 
 it('accepts a held glyph without waiting for release and cancels pending advancement on navigation', async () => {
@@ -63,4 +155,36 @@ it('accepts a held glyph without waiting for release and cancels pending advance
   unmount()
   await act(async () => { await vi.runAllTimersAsync() })
   expect(speech.cancelListening).toHaveBeenCalled()
+})
+
+
+it.each(['alphabet', 'syllables'] as const)('contains %s touch choices in one swipe surface without nested buttons', (deckType) => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const view = render(<AlphabetTab targetLang="ru" uiLang="en" deckType={deckType} audioEnabled={false} rate={0.9} correctDelay={10000} wrongDelay={10000} />)
+  const card = screen.getByRole('group', { name: deckType === 'alphabet' ? 'Alphabet: А' : 'Syllables: ма · мама' })
+  const choices = [...card.querySelectorAll('.card-text-choices')]
+  expect(choices).toHaveLength(2)
+  expect(view.container.querySelector('button button')).toBeNull()
+  card.setPointerCapture = vi.fn()
+  fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointermove', { clientX: 90, bubbles: true }))
+  fireEvent(card, new MouseEvent('pointerup', { clientX: 90, bubbles: true }))
+  fireEvent.click(choices[0].closest('button')!)
+  expect(card).toHaveAttribute('data-result', 'correct')
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
+})
+
+it('does not replay when tapping an inside transcription choice', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  render(<AlphabetTab targetLang="ru" uiLang="en" audioEnabled rate={0.9} correctDelay={10000} />)
+  const card = screen.getByRole('group', { name: 'Alphabet: А' })
+  const choice = card.querySelector('button')!
+  const capture = vi.fn()
+  choice.setPointerCapture = capture
+  fireEvent(choice, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
+  fireEvent(choice, new MouseEvent('pointerup', { clientX: 200, bubbles: true }))
+  fireEvent.click(choice)
+  expect(capture).toHaveBeenCalledTimes(1)
+  expect(speech.speakFromGesture).not.toHaveBeenCalled()
+  expect(card).toHaveAttribute('data-result', 'correct')
 })

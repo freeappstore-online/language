@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Swipe or tap the correct reading.",
+  "syllableWordHelp": "Say the example word. Only the highlighted beginning is checked.",
   "tapSpeakerToStart": "Tap the speaker to hear the prompt, then tap the mic to answer.",
   "autoCaptureTapDetail": "Tap to start listening; answers are checked automatically.",
   "tapToSpeak": "Tap to speak",
@@ -211,7 +213,7 @@
   "hideWordUntilAnswer": "Hide the word until you answer",
   "showWordImmediately": "Show the word immediately",
   "cardAttemptLimit": "Attempts per card",
-  "cardAttemptLimitDesc": "Wrong answers retry the same scored card until this limit. Applies to Words, Spelling, Missing word, and sentence practice. Alphabet cards keep unlimited retries.",
+  "cardAttemptLimitDesc": "Wrong answers retry the same card until this limit. Applies to all scored practice, including Alphabet and Syllables.",
   "oneAttempt": "1 attempt",
   "twoAttempts": "2 attempts",
   "threeAttempts": "3 attempts",

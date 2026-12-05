@@ -76,7 +76,7 @@ it('waits for a complete final phrase and reports withdrawn interim results', as
   }
 })
 
-it('retries blocked speech on the next gesture and resumes paused speech after reopening', async () => {
+it('retries failed speech explicitly and resumes paused speech after reopening', async () => {
   const synthesis = window.speechSynthesis
   const speak = vi.mocked(synthesis.speak)
   speak.mockClear()
@@ -105,6 +105,7 @@ it('retries blocked speech on the next gesture and resumes paused speech after r
 
     Object.assign(synthesis, { paused: true })
     window.dispatchEvent(new Event('touchend'))
+    speech.retryFromGesture()
     expect(resume).toHaveBeenCalled()
     expect(speak).toHaveBeenCalledTimes(2)
     const retried = speak.mock.calls[1][0] as unknown as Utterance

@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "スワイプするか、正しい読みをタップしてください。",
+  "syllableWordHelp": "例の単語を発音してください。強調された語頭だけを確認します。",
   "tapSpeakerToStart": "スピーカーをタップして聞いた後、マイクをタップして答えてください。",
   "autoCaptureTapDetail": "タップして聞き取り開始。回答は自動で判定されます。",
   "tapToSpeak": "タップして話す",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "足りない単語を言ってください。",
   "preparingClozePrompt": "次の文を準備中...",
   "cardAttemptLimit": "カードごとの回答回数",
-  "cardAttemptLimitDesc": "間違えた場合、この回数まで同じカードに再挑戦できます。単語、つづり、穴埋め、文章練習が対象です。アルファベットは回数無制限です。",
+  "cardAttemptLimitDesc": "間違えたカードは、この回数まで再挑戦できます。アルファベットと音節を含む、すべての採点対象の練習に適用されます。",
   "oneAttempt": "1回",
   "twoAttempts": "2回",
   "threeAttempts": "3回",

@@ -69,7 +69,8 @@ test('loads actual public word/sentence decks and alphabet/syllable pronunciatio
   assert.deepEqual(library.counts, { wordCards: 986, distinctWords: 821, sentenceCards: 400, languages: 16 })
   assert.ok(library.content.some(item => item.language === 'zh' && item.text === '水'))
   assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'бэ'))
-  assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'ма'))
+  assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'мама'))
+  assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'менять'))
   assert.ok(library.content.some(item => item.language === 'en' && item.text === 'The cat is sleeping'))
 })
 

@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Veeg of tik op de juiste uitspraak.",
+  "syllableWordHelp": "Zeg het voorbeeldwoord. Alleen het gemarkeerde begin wordt gecontroleerd.",
   "tapSpeakerToStart": "Tik op de luidspreker om te luisteren en daarna op de microfoon om te antwoorden.",
   "autoCaptureTapDetail": "Tik om te luisteren; antwoorden worden automatisch gecontroleerd.",
   "tapToSpeak": "Tik om te spreken",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Zeg nu het ontbrekende woord.",
   "preparingClozePrompt": "Volgende zin wordt voorbereid...",
   "cardAttemptLimit": "Pogingen per kaart",
-  "cardAttemptLimitDesc": "Probeer na een fout dezelfde kaart opnieuw tot deze limiet. Voor woorden, spelling, ontbrekende woorden en zinoefeningen. Het alfabet heeft onbeperkte pogingen.",
+  "cardAttemptLimitDesc": "Na een fout kun je dezelfde kaart tot deze limiet opnieuw proberen. Geldt voor alle oefeningen met punten, inclusief alfabet en lettergrepen.",
   "oneAttempt": "1 poging",
   "twoAttempts": "2 pogingen",
   "threeAttempts": "3 pogingen",

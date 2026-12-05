@@ -11,6 +11,7 @@ vi.mock('../../services/speechRecognitionPolicy.ts', () => ({ requiresExplicitSp
 vi.mock('../../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined), startListening: vi.fn(), stopListening: vi.fn(),
   cancelListening: vi.fn(), stopSpeaking: vi.fn(),
+  state: { audioError: null, isSpeaking: false }, subscribe: vi.fn(() => () => {}),
 } }))
 
 afterEach(() => { vi.clearAllMocks(); localStorage.clear() })

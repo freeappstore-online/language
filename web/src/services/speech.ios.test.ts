@@ -55,75 +55,88 @@ afterEach(async () => {
   const { speech } = await import('./speech.ts')
   speech.stopSpeaking()
   window.speechSynthesis = originalSynthesis
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-it('does not confuse an earlier document gesture with an unlocked iOS speech engine', async () => {
+it('starts the real pending prompt in the first gesture even while lookup is unresolved', async () => {
+  let resolveLookup!: (clip: { url: string }) => void
+  vi.mocked(lookupSharedSpeech).mockImplementationOnce(() => new Promise(resolve => { resolveLookup = resolve }))
   const { speech } = await import('./speech.ts')
   const done = speech.speak('окно', 'ru')
-  await Promise.resolve()
   expect(synth.speak).not.toHaveBeenCalled()
   gesture()
-  expect(accepted.map(utterance => utterance.text)).toEqual(['', 'окно'])
-  expect(accepted[0].volume).toBe(0)
+  expect(accepted.map(utterance => utterance.text)).toEqual(['окно'])
+  expect(accepted[0].volume).toBe(1)
+  resolveLookup({ url: 'https://api.freeappstore.online/late.m4a' })
+  await Promise.resolve()
+  expect(synth.speak).toHaveBeenCalledTimes(1)
+  accepted[0].onstart?.()
+  expect(speech.state.isSpeaking).toBe(true)
+  accepted[0].onend?.()
+  await done
+})
+
+it('speaks an explicit test synchronously without lookup or an empty primer', async () => {
+  const { speech } = await import('./speech.ts')
+  inGesture = true
+  const done = speech.speakFromGesture('Hello', 'en')
+  inGesture = false
+  expect(accepted.map(utterance => utterance.text)).toEqual(['Hello'])
+  expect(lookupSharedSpeech).not.toHaveBeenCalled()
+  accepted[0].onend?.()
+  await done
+})
+
+it('reports silent startup failure without finishing capture and requires explicit retry', async () => {
+  vi.useFakeTimers()
+  const { speech } = await import('./speech.ts')
+  const done = speech.speak('пол', 'ru')
+  gesture()
   let finished = false
   void done.then(() => { finished = true })
-  accepted[0].onend?.()
-  await Promise.resolve()
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(speech.state.audioError).toBe('start-timeout')
   expect(finished).toBe(false)
+  gesture()
+  expect(accepted).toHaveLength(1)
+  inGesture = true
+  expect(speech.speakFromGesture('пол', 'ru')).toBe(done)
+  inGesture = false
+  expect(accepted.map(utterance => utterance.text)).toEqual(['пол', 'пол'])
   accepted[1].onstart?.()
-  expect(speech.state.isSpeaking).toBe(true)
+  expect(speech.state.audioError).toBeNull()
   accepted[1].onend?.()
   await done
 })
 
-it('unlocks synthesis synchronously before a slow shared lookup completes', async () => {
+it('keeps a missing-voice error visible and a new English test cancels the failed prompt', async () => {
+  const { speech } = await import('./speech.ts')
+  const failed = speech.speak('Привет', 'ru')
+  gesture()
+  accepted[0].onerror?.({ error: 'language-unavailable' })
+  expect(speech.state.audioError).toBe('language-unavailable')
+  gesture()
+  expect(accepted).toHaveLength(1)
+  inGesture = true
+  const english = speech.speakFromGesture('Hello', 'en')
+  inGesture = false
+  await failed
+  expect(accepted.map(utterance => utterance.text)).toEqual(['Привет', 'Hello'])
+  expect(speech.state.audioError).toBeNull()
+  accepted[1].onend?.()
+  await english
+})
+
+it('does not revive a cancelled request when lookup completes later', async () => {
   let resolveLookup!: (clip: null) => void
   vi.mocked(lookupSharedSpeech).mockImplementationOnce(() => new Promise(resolve => { resolveLookup = resolve }))
   const { speech } = await import('./speech.ts')
-  const done = speech.speak('дверь', 'ru')
-  gesture('click')
-  expect(synth.speak).toHaveBeenCalledTimes(1)
-  expect(accepted.map(utterance => utterance.text)).toEqual([''])
-  accepted[0].onend?.()
-  resolveLookup(null)
-  await Promise.resolve()
-  expect(accepted.map(utterance => utterance.text)).toEqual(['', 'дверь'])
-  accepted[1].onend?.()
-  await done
-  gesture()
-  expect(synth.speak).toHaveBeenCalledTimes(2)
-})
-
-it('does not depend on a sticky activation flag updating before touchend', async () => {
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 5, userActivation: { hasBeenActive: false } })
-  const { speech } = await import('./speech.ts')
-  gesture()
-  const done = speech.speak('пол', 'ru')
-  await Promise.resolve()
-  expect(accepted.map(utterance => utterance.text)).toEqual(['', 'пол'])
-  accepted[1].onend?.()
-  await done
-})
-
-it('re-primes on an explicit not-allowed error and ignores late lookups after cancellation', async () => {
-  const { speech } = await import('./speech.ts')
-  gesture()
-  const done = speech.speak('кот', 'ru')
-  await Promise.resolve()
-  accepted[1].onerror?.({ error: 'not-allowed' })
-  engineUnlocked = false
-  gesture()
-  expect(accepted.map(utterance => utterance.text)).toEqual(['', 'кот', '', 'кот'])
-  accepted[3].onend?.()
-  await done
-  let resolveLookup!: (clip: null) => void
-  vi.mocked(lookupSharedSpeech).mockImplementationOnce(() => new Promise(resolve => { resolveLookup = resolve }))
-  const cancelled = speech.speak('вода', 'ru')
+  const done = speech.speak('вода', 'ru')
   speech.stopSpeaking()
-  await cancelled
   resolveLookup(null)
-  await Promise.resolve()
-  expect(accepted.map(utterance => utterance.text)).not.toContain('вода')
+  await done
+  gesture()
+  expect(accepted).toHaveLength(0)
 })

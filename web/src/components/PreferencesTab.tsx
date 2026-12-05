@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
 import { CardAppearanceControls } from './CardAppearanceControls.tsx'
+import { AudioTestControls } from './AudioTestControls.tsx'
 import { t } from '../services/i18n.ts'
 import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { Settings, ThemePreference, FontSizePreference, MotionPreference, SurfacePreference, PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
@@ -130,6 +131,7 @@ export function PreferencesTab({
             </SettingsPanel>
 
             <SettingsPanel title={tt('speechSpeed')} description={tt('speechSpeedDesc')}>
+              <AudioTestControls targetLang={settings.targetLang} />
               <ChoiceGrid<Settings['speechSpeed']>
                 value={settings.speechSpeed}
                 onChange={(speechSpeed) => update({ speechSpeed })}

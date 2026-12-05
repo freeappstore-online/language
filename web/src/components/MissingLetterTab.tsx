@@ -135,7 +135,7 @@ export function MissingLetterTab({
   const swipe = useSwipeGesture({
     disabled: !!result || transitioning || inputMode !== 'keyboard',
     onSwipe: handleAnswer,
-    onTap: () => { if (audioEnabled && round) void speech.speak(round.displayText, targetLang, speechRate) },
+    onTap: event => { if (!(event.target as HTMLElement).closest('button') && audioEnabled && round) void speech.speakFromGesture(round.displayText, targetLang, speechRate) },
   })
   const { resetDrag, flyOff } = swipe
   useEffect(() => {
@@ -187,9 +187,9 @@ export function MissingLetterTab({
       }
       if (event.key === 'ArrowLeft') { event.preventDefault(); handleAnswer('left') }
       if (event.key === 'ArrowRight') { event.preventDefault(); handleAnswer('right') }
-      if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speak(round.leftOption, targetLang, speechRate) }
-      if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speak(round.rightOption, targetLang, speechRate) }
-      if (activationKey && audioEnabled) { event.preventDefault(); void speech.speak(round.displayText, targetLang, speechRate) }
+      if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.leftOption, targetLang, speechRate) }
+      if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.rightOption, targetLang, speechRate) }
+      if (activationKey && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.displayText, targetLang, speechRate) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -224,6 +224,8 @@ export function MissingLetterTab({
                 onPointerDown={inputMode === 'keyboard' ? swipe.handlers.onPointerDown : undefined}
                 onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
                 onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
+                onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
+                onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
               >
                 <div className="drop-shadow-sm"><WordIllustration emoji={round.card.emoji} illustration={round.card.illustration} /></div>
                 <div className="card-text-answer text-sm font-semibold uppercase tracking-[0.14em] text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{meaning}</div>

@@ -6,7 +6,7 @@
   "start_url": "/cards",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f7f7",
+  "background_color": "#000000",
   "theme_color": "#f7f7f7",
   "orientation": "portrait",
   "categories": [

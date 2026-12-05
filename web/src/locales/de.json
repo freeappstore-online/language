@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "Wische oder tippe auf die richtige Lesung.",
+  "syllableWordHelp": "Sprich das Beispielwort. Nur der markierte Anfang wird geprüft.",
   "tapSpeakerToStart": "Tippe zum Anhören auf den Lautsprecher und zum Antworten auf das Mikrofon.",
   "autoCaptureTapDetail": "Zum Zuhören tippen; Antworten werden automatisch geprüft.",
   "tapToSpeak": "Zum Sprechen tippen",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "Sag jetzt das fehlende Wort.",
   "preparingClozePrompt": "Nächster Satz wird vorbereitet...",
   "cardAttemptLimit": "Versuche pro Karte",
-  "cardAttemptLimitDesc": "Nach Fehlern wird dieselbe Karte bis zu diesem Limit wiederholt. Gilt für Wörter, Rechtschreibung, fehlende Wörter und Satzübungen. Beim Alphabet sind Versuche unbegrenzt.",
+  "cardAttemptLimitDesc": "Nach einer falschen Antwort kannst du die Karte bis zu diesem Limit wiederholen. Gilt für alle bewerteten Übungen, auch Alphabet und Silben.",
   "oneAttempt": "1 Versuch",
   "twoAttempts": "2 Versuche",
   "threeAttempts": "3 Versuche",

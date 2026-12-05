@@ -5,6 +5,7 @@ import { useVoiceCycle } from './useVoiceCycle.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { FlashCardRound } from '../types.ts'
+import { findSyllableSpeechPrefix } from '../services/syllableSpeech.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined),
@@ -14,6 +15,53 @@ vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() =
 vi.mock('../services/speechRecognitionPolicy.ts', () => ({ requiresExplicitSpeechStart: vi.fn(() => false) }))
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.mocked(requiresExplicitSpeechStart).mockReturnValue(false) })
+
+it.each(['auto', 'hold', 'tap'] as const)('uses syllable prefix grading for interim/final feedback in %s capture', async mode => {
+  const round: FlashCardRound = {
+    card: { word: 'ме', emoji: '', translations: { ru: 'менять' } },
+    correctSide: 'left', leftOption: 'менять', rightOption: '',
+  }
+  const matchPronunciation = (heard: string) => findSyllableSpeechPrefix('ме', heard)
+  const onAnswer = vi.fn()
+  vi.mocked(requiresExplicitSpeechStart).mockReturnValue(mode === 'tap')
+  const { result, unmount } = renderHook(() => useVoiceCycle({
+    round, targetLang: 'ru', nativeLang: 'ru', audioEnabled: false, micMode: mode === 'hold' ? 'hold' : 'auto',
+    exercise: 'pronunciation', speechRate: 0.9, active: true, transitioning: false,
+    expectedTarget: 'ме', matchPronunciation, fastMatch: true, onAnswer,
+  }))
+  if (mode !== 'auto') act(() => result.current.pressMic())
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[2]?.onInterim?.('не'))
+  expect(result.current.transcript).toMatchObject({ text: 'не', matches: false })
+  expect(onAnswer).not.toHaveBeenCalled()
+  act(() => capture[2]?.onInterim?.('МЕНЯ зовут'))
+  expect(result.current.transcript).toMatchObject({ text: 'меня', matches: true })
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'меня')
+  act(() => { capture[1]('поменять'); capture[2]?.onEnd?.(); result.current.releaseMic() })
+  expect(onAnswer).toHaveBeenCalledTimes(1)
+  unmount()
+})
+
+it('uses a custom pronunciation matcher for final results without enabling interim grading', () => {
+  const round: FlashCardRound = {
+    card: { word: 'ме', emoji: '', translations: { ru: 'менять' } },
+    correctSide: 'left', leftOption: 'менять', rightOption: '',
+  }
+  const matchPronunciation = (heard: string) => findSyllableSpeechPrefix('ме', heard)
+  const onAnswer = vi.fn()
+  const { result, unmount } = renderHook(() => useVoiceCycle({
+    round, targetLang: 'ru', nativeLang: 'ru', audioEnabled: false, micMode: 'auto',
+    exercise: 'pronunciation', speechRate: 0.9, active: true, transitioning: false,
+    matchPronunciation, onAnswer,
+  }))
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[2]?.onInterim?.('меня'))
+  expect(result.current.transcript?.matches).toBe(true)
+  expect(onAnswer).not.toHaveBeenCalled()
+  act(() => capture[1]('меня'))
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'меня')
+  unmount()
+})
 
 it('grades target pronunciation without waiting for a source-language meaning', async () => {
   vi.useFakeTimers()

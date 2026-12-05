@@ -3,6 +3,7 @@ import { BarChart3, ChevronDown, EyeOff, Layers3, MessageSquare, Mic, Settings2,
 import { FlashcardModeSwitch } from '../components/FlashcardModeSwitch.tsx'
 import { TabContent } from '../components/TabContent.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
+import { AudioPlaybackNotice } from '../components/practice/AudioPlaybackNotice.tsx'
 import { LEVEL_LABELS } from '../services/levelMetadata.ts'
 import { preloadMode } from '../useAppState.ts'
 import { t } from '../services/i18n.ts'
@@ -166,6 +167,7 @@ export function AppShell({ state }: { state: AppState }) {
       </header>
       )}
 
+      <AudioPlaybackNotice />
       {/* Content — fills space between header and dock */}
       <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
         <TabContent

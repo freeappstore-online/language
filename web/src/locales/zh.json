@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "滑动或点击正确读法。",
+  "syllableWordHelp": "说出示例单词。只检查突出显示的开头。",
   "tapSpeakerToStart": "点按扬声器听题，再点按麦克风回答。",
   "autoCaptureTapDetail": "点按开始聆听，回答会自动检查。",
   "tapToSpeak": "点按后说话",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "现在说出缺失的词。",
   "preparingClozePrompt": "正在准备下一个句子...",
   "cardAttemptLimit": "每张卡片尝试次数",
-  "cardAttemptLimitDesc": "答错后可在此次数内重试同一张卡片。适用于单词、拼写、缺词和句子练习。字母卡片不限次数。",
+  "cardAttemptLimitDesc": "答错后可以在此次数内重试同一卡片。适用于所有计分练习，包括字母和音节。",
   "oneAttempt": "1次",
   "twoAttempts": "2次",
   "threeAttempts": "3次",

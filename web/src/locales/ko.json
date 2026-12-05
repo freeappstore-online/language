@@ -1,4 +1,6 @@
 {
+  "chooseTranscription": "밀거나 올바른 읽기를 누르세요.",
+  "syllableWordHelp": "예시 단어를 말하세요. 강조된 첫 부분만 확인합니다.",
   "tapSpeakerToStart": "스피커를 탭해 들은 다음 마이크를 탭해 답하세요.",
   "autoCaptureTapDetail": "탭하여 듣기를 시작하면 답은 자동으로 채점됩니다.",
   "tapToSpeak": "탭하여 말하기",
@@ -172,7 +174,7 @@
   "sayMissingWordNow": "빠진 단어를 말하세요.",
   "preparingClozePrompt": "다음 문장을 준비하는 중...",
   "cardAttemptLimit": "카드당 시도 횟수",
-  "cardAttemptLimitDesc": "오답이면 이 횟수까지 같은 카드에 다시 답할 수 있습니다. 단어, 철자, 빈칸, 문장 연습에 적용됩니다. 알파벳은 무제한입니다.",
+  "cardAttemptLimitDesc": "틀린 카드는 이 횟수까지 다시 시도할 수 있습니다. 알파벳과 음절을 포함한 모든 채점 연습에 적용됩니다.",
   "oneAttempt": "1회",
   "twoAttempts": "2회",
   "threeAttempts": "3회",
