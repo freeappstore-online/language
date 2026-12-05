@@ -10,7 +10,10 @@ const samples: Record<string, string> = {
 
 export function AudioTestControls({ targetLang }: { targetLang: string }) {
   const { audioError, isSpeaking } = useSpeech()
+  const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   return <div className="mt-4 space-y-2 border-t border-[var(--line)] pt-3">
+    {appleMobile && <p className="text-sm text-[var(--muted)]"><strong>iPhone and iPad:</strong> Silent mode may mute browser voices. Turn Silent mode off if pronunciation is silent. Recorded audio can behave differently.</p>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm" onClick={() => { void speech.speakFromGesture('Hello', 'en') }}>Test English audio</button>
       <button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm" onClick={() => { void speech.speakFromGesture(samples[targetLang] ?? 'Hello', targetLang) }}>Test learning-language audio</button>

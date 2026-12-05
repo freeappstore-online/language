@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AudioTestControls } from './AudioTestControls.tsx'
 import { AudioPlaybackNotice } from './practice/AudioPlaybackNotice.tsx'
 import { speech } from '../services/speech.ts'
@@ -11,6 +11,23 @@ beforeEach(() => {
   state.audioError = null
   vi.clearAllMocks()
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+})
+afterEach(() => { vi.unstubAllGlobals() })
+
+it.each([
+  ['iPhone', 'iPhone', 5, true],
+  ['Mozilla/5.0 (iPad)', 'iPad', 5, true],
+  ['Mozilla/5.0 (Macintosh)', 'MacIntel', 5, true],
+  ['Mozilla/5.0 (Macintosh)', 'MacIntel', 0, false],
+  ['Mozilla/5.0 (Linux; Android)', 'Linux', 5, false],
+])('shows Silent mode guidance only on iPhone/iPad (%s, %s, touch=%s)', (userAgent, platform, maxTouchPoints, visible) => {
+  vi.stubGlobal('navigator', { userAgent, platform, maxTouchPoints })
+  render(<AudioTestControls targetLang="ru" />)
+  const hint = screen.queryByText(/Silent mode may mute browser voices/)
+  if (visible) {
+    expect(hint).toHaveTextContent('Turn Silent mode off if pronunciation is silent.')
+    expect(hint).toHaveTextContent('Recorded audio can behave differently.')
+  } else expect(hint).toBeNull()
 })
 
 it('offers independent synchronous English and learning-language speech tests', () => {
