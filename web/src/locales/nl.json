@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Oefenvoortgang van het niveau",
+  "levelPracticeCompletionDesc": "Gemiddelde beheersing van Woorden, Spelling, Ontbrekend woord en Zinnen. Spreken en aanraken hebben aparte voortgang. Dit meet de geoefende stof.",
+  "levelProgressUnavailable": "Voortgang niet beschikbaar",
+  "levelProgressBreakdown": "Uitsplitsing per vaardigheid",
   "masteryThreshold": "Goede antwoorden om te beheersen",
   "masteryThresholdDesc": "Herhaal een kaart niet meer na dit aantal goede antwoorden. Spreken en vegen hebben aparte voortgang per oefening en talenpaar, opgeslagen in deze browser.",
   "masteryComplete": "Je beheerst deze kaartenset",

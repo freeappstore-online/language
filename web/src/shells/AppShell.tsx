@@ -1,10 +1,9 @@
-import { useState } from 'react'
-import { BarChart3, ChevronDown, EyeOff, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
+import { BarChart3, EyeOff, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
 import { FlashcardModeSwitch } from '../components/FlashcardModeSwitch.tsx'
 import { TabContent } from '../components/TabContent.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
 import { AudioPlaybackNotice } from '../components/practice/AudioPlaybackNotice.tsx'
-import { LEVEL_LABELS } from '../services/levelMetadata.ts'
+import { LevelSelector } from '../components/LevelSelector.tsx'
 import { preloadMode } from '../useAppState.ts'
 import { t } from '../services/i18n.ts'
 import type { useAppState } from '../useAppState.ts'
@@ -21,11 +20,7 @@ export function AppShell({ state }: { state: AppState }) {
     currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
   } = state
 
-  const [levelOpen, setLevelOpen] = useState(false)
-  const currentLevelLabel = LEVEL_LABELS[currentLevel] ?? `Level ${currentLevel}`
-  const alphabetLabel = t(settings.interfaceLang, 'alphabet')
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
-  const deckLabel = syllablesActive ? tt('syllables') : alphabetActive ? alphabetLabel : `${currentLevel} · ${currentLevelLabel}`
 
 
   return (
@@ -51,58 +46,12 @@ export function AppShell({ state }: { state: AppState }) {
 
         <div className="ml-auto flex w-full min-w-0 max-w-full items-center justify-end gap-1.5 sm:w-auto">
 
-        {isPracticeMode && (
-          <div className="min-w-0 flex-1 sm:flex-none">
-            <button
-              type="button"
-              className="flex h-9 w-full max-w-44 items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 text-xs font-bold text-[var(--muted)] hover:bg-[var(--glass-hover)]"
-              aria-label={deckLabel}
-              title={deckLabel}
-              onClick={() => setLevelOpen(!levelOpen)}
-              aria-expanded={levelOpen}
-            >
-              <span className="truncate">{deckLabel}</span>
-              <ChevronDown className={`size-3 shrink-0 transition-transform ${levelOpen ? 'rotate-180' : ''}`} strokeWidth={2.5} />
-            </button>
-            {levelOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setLevelOpen(false)} />
-                <div className="absolute left-2 top-full z-50 mt-1 max-h-72 w-56 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-[var(--line-strong)] bg-[var(--panel-strong)] p-1 shadow-[var(--shadow-soft)] backdrop-blur-xl sm:left-auto sm:right-4">
-                  {alphabetAvailable && (
-                    <button type="button" aria-pressed={alphabetActive}
-                      className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
-                      onClick={() => { update({ flashcardDeck: 'alphabet' }); setLevelOpen(false) }}>
-                      {alphabetLabel}
-                    </button>
-                  )}
-                  {syllablesAvailable && (
-                    <button type="button" aria-pressed={syllablesActive}
-                      className="w-full rounded-[0.75rem] px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--accent-soft)]"
-                      onClick={() => { update({ flashcardDeck: 'syllables' }); setLevelOpen(false) }}>
-                      {t(settings.interfaceLang, 'syllables')}
-                    </button>
-                  )}
-                  {levelOptions.map((l) => (
-                    <button
-                      type="button"
-                      key={l}
-                      aria-pressed={!characterDeckActive && l === currentLevel}
-                      className={`flex w-full items-center gap-2 rounded-[0.75rem] px-3 py-2 text-left text-sm ${
-                        !characterDeckActive && l === currentLevel
-                          ? 'bg-[var(--accent-gradient)] font-semibold text-[var(--ink)]'
-                          : 'text-[var(--muted)] hover:bg-[var(--glass-hover)] hover:text-[var(--ink)]'
-                      }`}
-                      onClick={() => { update(mode === 'flashcards' ? { cardLevel: l, flashcardDeck: 'words' } : { cardLevel: l }); setLevelOpen(false) }}
-                    >
-                      <span className="font-bold">{l}</span>
-                      <span>{LEVEL_LABELS[l]}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        <LevelSelector currentLevel={currentLevel} levels={levelOptions}
+          deck={syllablesActive ? 'syllables' : alphabetActive ? 'alphabet' : 'words'}
+          alphabetAvailable={alphabetAvailable} syllablesAvailable={syllablesAvailable} uiLang={settings.interfaceLang}
+          context={{ nativeLang: settings.nativeLang, targetLang: settings.targetLang, masteryThreshold: settings.masteryThreshold }}
+          onLevelChange={level => update(mode === 'flashcards' ? { cardLevel: level, flashcardDeck: 'words' } : { cardLevel: level })}
+          onDeckChange={flashcardDeck => update({ flashcardDeck })} />
 
         {isPracticeMode && (
           <div className="shrink-0 [&>div]:rounded-xl [&>div]:p-0.5 [&_button]:h-9 [&_button]:min-w-9 [&_button]:rounded-lg">

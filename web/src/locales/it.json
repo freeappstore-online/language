@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Completamento degli esercizi del livello",
+  "levelPracticeCompletionDesc": "Padronanza media di Parole, Ortografia, Parola mancante e Frasi. Voce e tocco hanno progressi separati. Misura il materiale esercitato.",
+  "levelProgressUnavailable": "Progressi non disponibili",
+  "levelProgressBreakdown": "Dettaglio per abilità",
   "masteryThreshold": "Risposte corrette per imparare",
   "masteryThresholdDesc": "Smetti di ripetere una carta dopo questo numero di risposte corrette. Voce e scorrimento hanno progressi separati per esercizio e coppia di lingue, salvati in questo browser.",
   "masteryComplete": "Hai imparato questo mazzo",

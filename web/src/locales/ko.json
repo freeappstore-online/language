@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "레벨 연습 달성률",
+  "levelPracticeCompletionDesc": "단어, 철자, 빈칸 채우기, 문장의 평균 습득률입니다. 말하기와 터치의 진도는 별도입니다. 연습한 내용의 습득 정도를 보여 줍니다.",
+  "levelProgressUnavailable": "진도를 확인할 수 없어요",
+  "levelProgressBreakdown": "기능별 진도",
   "masteryThreshold": "습득에 필요한 정답 수",
   "masteryThresholdDesc": "이 횟수만큼 맞힌 카드는 다시 나오지 않습니다. 말하기와 스와이프의 진도는 연습 및 언어 조합별로 이 브라우저에 따로 저장됩니다.",
   "masteryComplete": "이 카드 묶음을 습득했어요",

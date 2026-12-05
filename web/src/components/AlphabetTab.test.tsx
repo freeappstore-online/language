@@ -217,6 +217,19 @@ it('does not replay when tapping an inside transcription choice', () => {
   expect(card).toHaveAttribute('data-result', 'correct')
 })
 
+it('offers mu versus myu for му and grades the close distractor as wrong', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  render(<AlphabetTab targetLang="ru" uiLang="en" deckType="syllables" audioEnabled={false} rate={0.9} wrongDelay={10000} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  const card = screen.getByRole('group', { name: 'Syllables: му · муха' })
+  expect(card.querySelector('[data-syllable-reading]')).toBeNull()
+  expect(screen.getByRole('button', { name: 'mu' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'myu' }))
+  expect(card).toHaveAttribute('data-result', 'wrong')
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+})
+
 
 it.each(['alphabet', 'syllables'] as const)('keeps %s card gestures out of browser scrolling and removes duplicate heading/counter', (deckType) => {
   const view = render(<AlphabetTab targetLang="ru" uiLang="en" deckType={deckType} audioEnabled={false} rate={0.9} />)

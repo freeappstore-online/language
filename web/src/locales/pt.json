@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Prática concluída do nível",
+  "levelPracticeCompletionDesc": "Domínio médio de Palavras, Ortografia, Palavra em falta e Frases. Fala e toque têm progresso separado. Mede o material praticado.",
+  "levelProgressUnavailable": "Progresso indisponível",
+  "levelProgressBreakdown": "Detalhe por competência",
   "masteryThreshold": "Acertos para dominar",
   "masteryThresholdDesc": "Deixa de repetir um cartão após este número de acertos. Fala e deslize têm progresso separado por exercício e par de idiomas, guardado neste navegador.",
   "masteryComplete": "Dominaste este conjunto",

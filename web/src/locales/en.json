@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Level practice completion",
+  "levelPracticeCompletionDesc": "Average mastery across Words, Spelling, Missing word and Sentences. Speaking and touch have separate progress. This measures practice coverage.",
+  "levelProgressUnavailable": "Progress unavailable",
+  "levelProgressBreakdown": "Skill breakdown",
   "masteryThreshold": "Correct answers to master",
   "masteryThresholdDesc": "Stop repeating an item after this many correct answers. Speaking and swiping have separate progress for each exercise and language pair. Saved in this browser.",
   "masteryComplete": "You’ve mastered this deck",

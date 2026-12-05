@@ -4,7 +4,7 @@ A language-practice PWA with Words, Alphabet, Russian Syllables, Spelling, Missi
 
 **Live:** [language.freeappstore.online](https://language.freeappstore.online) · **Category:** Learning
 
-The curated local content contains 986 word cards (821 distinct English keys), 400 sentences, and translations in 16 languages. Ready pronunciation recordings come from the shared FAS speech catalog; browser speech supplies the fallback.
+The curated local content contains 1,002 word cards (837 distinct English keys), 420 sentences across 21 themes, and translations in 16 languages. Ready pronunciation recordings come from the shared FAS speech catalog; browser speech supplies the fallback.
 
 ## Development
 
@@ -37,6 +37,8 @@ For card changes, check a narrow mobile viewport, enlarged card text, touch/swip
 ## Documentation
 
 - [Practice modes, preferences, scoring, and known gaps](docs/PRACTICE.md)
+- [Learning model and level-completion formula](docs/LEARNING-MODEL.md)
+- [Content packs and the Travel theme](docs/CONTENT.md)
 - [Architecture and code ownership](docs/ARCHITECTURE.md)
 - [Audio playback, diagnostics, and generation](docs/AUDIO.md)
 - [Illustration review and attribution](docs/ILLUSTRATIONS.md)

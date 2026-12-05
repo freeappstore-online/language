@@ -140,3 +140,21 @@ it('does not revive a cancelled request when lookup completes later', async () =
   gesture()
   expect(accepted).toHaveLength(0)
 })
+
+it('requests playback routing for speech and bounds a started utterance that never ends', async () => {
+  vi.useFakeTimers()
+  const audio = { type: 'auto' }
+  Object.assign(navigator, { audioSession: audio })
+  const { speech } = await import('./speech.ts')
+  const done = speech.speak('Hello', 'en')
+  gesture()
+  expect(audio.type).toBe('playback')
+  accepted[0].onstart?.()
+  let finished = false
+  void done.then(() => { finished = true })
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(speech.state.audioError).toBe('end-timeout')
+  expect(speech.state.isSpeaking).toBe(false)
+  expect(audio.type).toBe('auto')
+  expect(finished).toBe(false)
+})

@@ -1,3 +1,4 @@
+import { claimPlaybackSession, prepareCaptureSession } from './audioSession.ts'
 import { lookupSharedSpeech, warmSharedSpeechProfiles } from './sharedSpeech.ts'
 import { acquirePreloadedSpeech } from './speechPreload.ts'
 
@@ -90,6 +91,7 @@ class SpeechService {
 
   startListening(lang: string, onResult: (text: string) => void, options: ListenOptions = {}) {
     this.cancelListening()
+    prepareCaptureSession()
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognition) {
@@ -230,6 +232,7 @@ class SpeechService {
     let attempt = 0
     let mediaTimer: number | undefined
     let browserTimer: number | undefined
+    let releaseSession: (() => void) | undefined
     const clearMediaTimer = () => { window.clearTimeout(mediaTimer); mediaTimer = undefined }
     const done = new Promise<void>((resolve) => { resolvePlayback = resolve })
     const active = () => this.playback?.finish === finish
@@ -244,6 +247,7 @@ class SpeechService {
           this.media.pause()
         }
       }
+      releaseSession?.()
       cached?.release()
       this.playback = null
       this.pendingSpeech = this.failedSpeech = null
@@ -264,6 +268,7 @@ class SpeechService {
         ++attempt
         window.clearTimeout(browserTimer)
         if (synthesis.speaking || synthesis.pending) synthesis.cancel()
+        releaseSession?.()
         this.pendingSpeech = null
         this.failedSpeech = startBrowser
         this.updateState({ isSpeaking: false, audioError: error })
@@ -278,12 +283,17 @@ class SpeechService {
         const match = voices.find(v => v.localService) ?? voices[0]
         if (match) utterance.voice = match
         const live = () => active() && token === attempt
-        utterance.onstart = () => { if (live()) { window.clearTimeout(browserTimer); this.updateState({ isSpeaking: true, audioError: null }) } }
+        utterance.onstart = () => { if (live()) {
+          window.clearTimeout(browserTimer)
+          browserTimer = window.setTimeout(() => failed('end-timeout'), Math.max(10_000, text.length * 180 / rate + 5_000))
+          this.updateState({ isSpeaking: true, audioError: null })
+        } }
         utterance.onend = () => { if (live()) finish() }
         utterance.onerror = event => { if (live()) failed(event.error) }
         // A silent WebKit rejection emits no event. Keep the prompt pending for
         // an explicit gesture retry instead of starting microphone capture.
         browserTimer = window.setTimeout(() => failed('start-timeout'), 3_000)
+        releaseSession = claimPlaybackSession(this.handlingGesture)
         synthesis.speak(utterance)
       } catch { failed('start-failed') }
     }
@@ -316,6 +326,7 @@ class SpeechService {
       }
       audio.onended = () => { if (live()) finish() }
       audio.onerror = fallback
+      releaseSession = claimPlaybackSession(this.handlingGesture)
       audio.src = url
       audio.preservesPitch = true
       // The app's default device speech rate is 0.9; catalogue audio is generated at normal speed.

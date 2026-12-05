@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Práctica completada del nivel",
+  "levelPracticeCompletionDesc": "Dominio medio de Palabras, Ortografía, Palabra omitida y Frases. Hablar y tocar tienen progreso separado. Mide el material practicado.",
+  "levelProgressUnavailable": "Progreso no disponible",
+  "levelProgressBreakdown": "Desglose de habilidades",
   "masteryThreshold": "Aciertos para dominar",
   "masteryThresholdDesc": "Deja de repetir una tarjeta tras este número de aciertos. Hablar y deslizar tienen progreso separado para cada ejercicio y par de idiomas. Se guarda en este navegador.",
   "masteryComplete": "Has dominado este mazo",

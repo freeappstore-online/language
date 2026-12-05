@@ -22,6 +22,7 @@ const levelModules: Record<number, () => Promise<{ default: FlashCard[] }>> = {
   18: () => import('../data/level18.ts'),
   19: () => import('../data/level19.ts'),
   20: () => import('../data/level20.ts'),
+  21: () => import('../data/level21.ts'),
 }
 
 const loadedLevels: Map<number, FlashCard[]> = new Map()

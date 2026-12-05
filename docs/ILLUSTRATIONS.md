@@ -18,10 +18,10 @@ No source automatically guarantees the right meaning. Review each proposed match
 
 ## Review scope and next candidates
 
-Only the two floor entries are verified by this change. The other 984 card mappings have **not** been semantically approved. Produce a complete review inventory with:
+Only the two floor entries are verified by this change. The other 1,000 card mappings have **not** been semantically approved. Produce a complete review inventory with:
 
 ```sh
 node --experimental-strip-types scripts/audit-illustrations.mjs > /tmp/language-illustration-review.json
 ```
 
-Concrete review candidates include `sugar`/`сахар` in levels 4 and 6 (currently a wrapped candy), `ceiling`/`потолок` in level 10 (an unanchored upward arrow), and `roof`/`крыша` in levels 2 and 10 (whole houses). These are review candidates, not automatically changed: a matched pictogram needs to clearly single out the intended part/material. Do not merge the 986 entries into 821 senses just because English keys repeat.
+Concrete review candidates include `sugar`/`сахар` in levels 4 and 6 (currently a wrapped candy), `ceiling`/`потолок` in level 10 (an unanchored upward arrow), and `roof`/`крыша` in levels 2 and 10 (whole houses). These are review candidates, not automatically changed: a matched pictogram needs to clearly single out the intended part/material. Do not merge the 1,002 entries into 837 senses just because English keys repeat.

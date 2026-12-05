@@ -25,6 +25,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
 | Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
 | Per-exercise mastery, retirement, and completion | `services/mastery.ts`, `hooks/useMastery.ts`, `components/practice/MasteryComplete.tsx` |
+| Combined themed-level completion and lazy inventories | `services/levelMastery.ts`, `hooks/useLevelMastery.ts`, `components/LevelSelector.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
 | Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
@@ -39,8 +40,8 @@ Speech playback is a singleton external store subscribed through `useSpeech.ts`.
 
 ## Content and loading
 
-- `data/level1.ts`–`level20.ts`: 986 word cards and 821 distinct English keys, with translations in 16 languages. Repeated English keys are not necessarily interchangeable senses.
-- `data/sentences1.ts`–`sentences20.ts`: 400 sentences. `services/practiceContent.ts` loads and caches levels and applies short/long filtering using English word counts.
+- `data/level1.ts`–`level21.ts`: 1,002 word cards and 837 distinct English keys, with translations in 16 languages. Repeated English keys are not necessarily interchangeable senses.
+- `data/sentences1.ts`–`sentences21.ts`: 420 sentences. `services/practiceContent.ts` loads and caches levels and applies short/long filtering using English word counts.
 - `data/alphabet.ts` and `data/syllables.ts`: curated letter readings and Russian context words.
 - `services/vocabulary.ts`: word-level loading, display text/reading, and answer choice construction. Explicit card readings take precedence over runtime fallback.
 - `services/translit.ts`: fallback runtime transliteration, with a bounded 256-entry in-memory LRU keyed by exact text and language; inputs longer than 1,024 characters bypass the cache.
@@ -72,7 +73,7 @@ These reports do not provide account login or cross-device synchronization of th
 
 `web/public/manifest.json` defines the installed **Language** name, standalone portrait display, `/cards` start URL, icons, and black splash background. Theme metadata follows the selected light/dark appearance separately from the splash background.
 
-`web/public/sw.js` uses network-first app navigation with a cached shell fallback, cache-first immutable hashed assets, and network-first other GET assets. Standalone HTML documents such as `/illustrations.html` keep their own cache key. Offline availability depends on what has already been fetched; remote speech, dictionary, and cloud services are not guaranteed offline.
+`web/public/sw.js` uses network-first app navigation with a cached shell fallback, cache-first immutable hashed assets, and network-first other GET assets. Standalone files such as `/illustrations.html` and the audio diagnostic keep their own cache key; partial media responses are not stored as complete cache entries. Offline availability depends on what has already been fetched; remote speech, dictionary, and cloud services are not guaranteed offline.
 
 The app uses a practice toolbar, a card area that can scroll when needed, and labelled bottom navigation. Card content should wrap at narrow widths and enlarged font sizes; do not force a no-scroll layout that clips controls. WebKit standalone viewport handling and safe-area spacing are platform-specific. Native iOS audio, microphone UI, and Android/iOS installed surfaces require physical-device checks in addition to browser tests.
 

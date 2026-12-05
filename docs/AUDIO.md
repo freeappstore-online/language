@@ -2,7 +2,7 @@
 
 Language Practice uses the FAS shared speech catalog for its public practice content. A ready recording is reused across apps when text and the immutable voice profile match. Device speech remains the fallback when the catalog has no matching profile, the clip is missing or pending, or recorded playback fails.
 
-The vocabulary currently contains **986 cards across 20 levels, covering 821 distinct English word keys**, with translations in 16 languages. It also contains 400 sentence cards, alphabet decks, and Russian syllables. Repeated words across levels share a recording when their actual spoken text is identical.
+The vocabulary currently contains **1,002 cards across 21 levels, covering 837 distinct English word keys**, with translations in 16 languages. It also contains 420 sentence cards, alphabet decks, and Russian syllables. Repeated words across levels share a recording when their actual spoken text is identical.
 
 ## Profile coverage
 
@@ -47,9 +47,15 @@ The active Words deck preloads **ready recordings only**, prioritizing the displ
 
 If device speech reports an error or does not start within three seconds, the app exposes an audio error and **Retry audio**. It does not resolve that prompt as successfully completed and silently start the microphone. A failed prompt is retried only through an explicit audio action; unrelated taps do not repeatedly speak it. Unsupported speech engines show an explanation without an ineffective Retry control.
 
+Where supported, `services/audioSession.ts` requests the browser's `playback` category before synthesized or recorded prompts, releases it after playback, and restores `auto` before microphone capture. Explicit recovery reasserts the category through `auto` first. Ownership leases prevent a stale completion from resetting a newer playback session. This addresses a plausible iOS route failure: speech can report playback while an ambient category obeys the Ring/Silent switch. WebKit also documents stale categories after media-process resets. See [AudioSession types](https://developer.mozilla.org/en-US/docs/Web/API/AudioSession/type), [WebKit #264473](https://bugs.webkit.org/show_bug.cgi?id=264473), and [WebKit #323104](https://bugs.webkit.org/show_bug.cgi?id=323104).
+
+After synthesis starts, a separate duration-aware watchdog catches a missing end event instead of leaving “Playing audio…” indefinitely. Neither a start event nor an end event proves that audio reached the phone's speaker.
+
 ## Silent playback and microphone diagnostics
 
 In **Preferences → Speech speed**, use **Test English audio** and **Test learning-language audio**. These test pronunciation independently of the card-audio toggle. If English works and the learning language does not, inspect the reported voice error; iOS may need that language's voice installed. If both are silent, check media volume and the visible error before retrying. Turning word audio off allows practice to continue without waiting for a prompt.
+
+The same panel includes a native player for a bundled spoken “hello” WAV and **Reset sound route and play recording**. This reference bypasses browser synthesis and shared-catalog discovery. Its source and public-domain rights are recorded in `web/public/audio/README.txt`. Comparing the file with the speech tests helps separate synthesis from general media/output-route problems; the app cannot detect audibility automatically. Physical-device confirmation remains required before calling the affected iPhone fixed.
 
 On iOS Chrome, Auto microphone mode waits for **Tap to speak** on each answer rather than automatically restarting capture after card changes or no-speech results. Hold mode remains available. Browser permission prompts, microphone indicators, and any “access allowed” infobar are native UI; the app cannot suppress them.
 

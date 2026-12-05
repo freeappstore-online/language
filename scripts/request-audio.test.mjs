@@ -66,7 +66,7 @@ test('canonicalizes NFC, preserves case and punctuation, deduplicates only withi
 
 test('loads actual public word/sentence decks and alphabet/syllable pronunciations', async () => {
   const library = await loadCuratedLibrary()
-  assert.deepEqual(library.counts, { wordCards: 986, distinctWords: 821, sentenceCards: 400, languages: 16 })
+  assert.deepEqual(library.counts, { wordCards: 1002, distinctWords: 837, sentenceCards: 420, languages: 16 })
   assert.ok(library.content.some(item => item.language === 'zh' && item.text === '水'))
   assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'бэ'))
   assert.ok(library.content.some(item => item.language === 'ru' && item.text === 'мама'))

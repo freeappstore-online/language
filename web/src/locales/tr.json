@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Seviye alıştırma ilerlemesi",
+  "levelPracticeCompletionDesc": "Kelimeler, Yazım, Eksik kelime ve Cümleler için ortalama öğrenme oranı. Konuşma ve dokunma ilerlemesi ayrıdır. Bu oran çalışılan içeriği ölçer.",
+  "levelProgressUnavailable": "İlerleme kullanılamıyor",
+  "levelProgressBreakdown": "Becerilere göre dağılım",
   "masteryThreshold": "Öğrenmek için doğru cevap sayısı",
   "masteryThresholdDesc": "Bu sayıda doğru cevaptan sonra kartı tekrar gösterme. Konuşma ve kaydırma ilerlemesi her alıştırma ve dil çifti için ayrı tutulur ve bu tarayıcıda saklanır.",
   "masteryComplete": "Bu desteyi öğrendiniz",

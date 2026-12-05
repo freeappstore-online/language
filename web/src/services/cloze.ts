@@ -1,4 +1,5 @@
 import type { Sentence } from '../types.ts'
+import { masteryWordKey } from './mastery.ts'
 
 export interface ClozeRound {
   sentence: Sentence
@@ -54,6 +55,14 @@ function isSuitableSentence(sentence: Sentence, targetLang: string) {
 export function hasEligibleClozeWord(sentence: Sentence, targetLang: string, isWordEligible: (word: string) => boolean) {
   const words = segmentWords(sentence.text[targetLang] ?? sentence.text.en ?? '')
   return words.some(word => isWordEligible(word.segment))
+}
+
+/** Use the same maskable word inventory as Cloze practice, without duplicate gaps. */
+export function clozeWordKeys(sentences: readonly Sentence[], targetLang: string): string[] {
+  return [...new Set(sentences.flatMap(sentence => {
+    const words = segmentWords(sentence.text[targetLang] ?? sentence.text.en ?? '')
+    return words.length > 1 ? words.map(word => masteryWordKey(word.segment)).filter(Boolean) : []
+  }))]
 }
 
 function getScriptBucket(segment: string) {

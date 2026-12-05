@@ -19,6 +19,8 @@ Focused buttons retain their Enter/Space activation rather than triggering the c
 
 Alphabet decks are offered only for supported target languages. Their readings use conventional Latin spellings, not a complete phonetic conversion into every possible native language. Russian Syllables show context such as **МЕ**нять: an STT result beginning with `ме`, including `меня`, passes; `не`, Latin `ne`, `поменять`, and `это меня` do not. This is a check of recognized text, not a measurement of pronunciation acoustics. The matcher preserves the distinction between `е` and `ё`.
 
+Syllables Touch uses nearby readings from the real deck as distractors—for example, `му` offers `mu` versus `myu` (the reading of `мю`)—rather than unrelated choices that are easy to eliminate.
+
 ## Words card content
 
 Pronunciation cards in Speak mode show the illustration, target word, reading where available, and native-language translation. Recognized speech sits beside the reading. The native translation remains visible with **Listen first**; Listen first hides the target word and reading until the turn is completed. In the separate “say the meaning” exercise, the native answer is withheld until completion so it does not give away the answer.
@@ -47,6 +49,8 @@ A completed successful turn earns **+1 point**. A turn that uses all allowed att
 Daily history and settings are saved in this browser's localStorage. Per-word/per-sentence statistics and anonymous cloud reporting are separate from the daily-points ledger; daily points are not a cross-device account balance. The detailed Stats mode selector covers Words, Spelling, Cloze, and Sentences; Alphabet and Syllables contribute to the daily totals without separate word-stat rows.
 
 Mastery is a separate local ledger. It counts only successful completed turns, not failed attempts or skips, and starts independently of older aggregate statistics. Words and Spelling track the word across levels; Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
+
+The level selector shows combined practice-completion percentages with a skill breakdown. Words, Spelling, Missing word, and Sentences have equal weight; each family's distinct speaking/touch exercises stay separate. Phrases share sentence IDs and are counted once. Alphabet and Syllables are language-wide decks outside these themed-level percentages. The selector loads level inventories on demand. See the [learning model](LEARNING-MODEL.md) for the exact formula and its limits.
 
 ## Mobile and offline limits
 

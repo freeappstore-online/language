@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Übungsfortschritt im Level",
+  "levelPracticeCompletionDesc": "Durchschnittliche Beherrschung von Wörtern, Rechtschreibung, Lückentexten und Sätzen. Sprechen und Tippen haben getrennte Fortschritte. Dies zeigt den geübten Stoff.",
+  "levelProgressUnavailable": "Fortschritt nicht verfügbar",
+  "levelProgressBreakdown": "Aufschlüsselung nach Fähigkeiten",
   "masteryThreshold": "Richtige Antworten bis zur Beherrschung",
   "masteryThresholdDesc": "Nach so vielen richtigen Antworten wird eine Karte nicht mehr wiederholt. Sprechen und Wischen haben je Übung und Sprachpaar einen eigenen Fortschritt, der in diesem Browser gespeichert wird.",
   "masteryComplete": "Du beherrschst diesen Kartensatz",

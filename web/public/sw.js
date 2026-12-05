@@ -1,4 +1,4 @@
-const CACHE = 'freelang-v10'
+const CACHE = 'freelang-v11'
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()
@@ -20,8 +20,8 @@ self.addEventListener('fetch', (e) => {
 
   const url = new URL(e.request.url)
 
-  // Standalone HTML documents use their own URL cache key below, not the app shell.
-  const appNavigation = url.pathname === '/index.html' || !url.pathname.endsWith('.html')
+  // Standalone files, including the audio diagnostic, keep their own cache key.
+  const appNavigation = url.pathname === '/index.html' || !/\.[^/]+$/.test(url.pathname)
 
   // SPA navigation: always network-first, never serve stale index.html
   if (e.request.mode === 'navigate' && url.origin === self.location.origin && appNavigation) {
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (e) => {
       caches.match(e.request).then((cached) => {
         if (cached) return cached
         return fetch(e.request).then((res) => {
-          if (res.ok) {
+          if (res.status === 200) {
             const clone = res.clone()
             caches.open(CACHE).then((cache) => cache.put(e.request, clone))
           }
@@ -58,7 +58,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res.ok && url.origin === self.location.origin) {
+        // Media uses Range requests; Cache.put rejects partial (206) responses.
+        if (res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone()
           caches.open(CACHE).then((cache) => cache.put(e.request, clone))
         }

@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Ukończone ćwiczenia poziomu",
+  "levelPracticeCompletionDesc": "Średnie opanowanie słów, pisowni, brakujących słów i zdań. Mówienie i dotyk mają osobne postępy. Wynik pokazuje opanowany materiał ćwiczeń.",
+  "levelProgressUnavailable": "Postępy niedostępne",
+  "levelProgressBreakdown": "Podział według umiejętności",
   "masteryThreshold": "Poprawne odpowiedzi do opanowania",
   "masteryThresholdDesc": "Po tylu poprawnych odpowiedziach karta nie jest już powtarzana. Mówienie i przesuwanie mają osobne postępy dla każdego ćwiczenia i pary języków, zapisane w tej przeglądarce.",
   "masteryComplete": "Ten zestaw jest opanowany",

@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "レベルの練習達成率",
+  "levelPracticeCompletionDesc": "単語、つづり、穴埋め、文の平均習得率です。発話とタッチの進捗は別々です。練習内容の習得状況を示します。",
+  "levelProgressUnavailable": "進捗を取得できません",
+  "levelProgressBreakdown": "技能別の内訳",
   "masteryThreshold": "習得に必要な正解数",
   "masteryThresholdDesc": "この回数正解したカードは出題しません。発話とスワイプの進捗は、練習と学習言語の組み合わせごとに分けて、このブラウザーに保存します。",
   "masteryComplete": "このデッキを習得しました",

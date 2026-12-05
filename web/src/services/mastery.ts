@@ -1,6 +1,7 @@
 import type { PracticeInputMode } from './settings.ts'
 
 const STORAGE_KEY = 'freelang-mastery-v1'
+export const MASTERY_CHANGE_EVENT = 'freelang-mastery-change'
 export type MasteryThreshold = 1 | 2 | 3 | 4 | 5
 export type MasteryExercise = 'words' | 'spelling' | 'cloze' | 'sentences' | 'alphabet' | 'syllables'
 type MasteryCounts = Record<string, number>
@@ -44,8 +45,15 @@ export function loadMastery(scope: string): MasteryCounts {
   return Object.hasOwn(ledger, scope) ? ledger[scope] : {}
 }
 
+/** Read related exercise scopes from one validated storage snapshot. */
+export function loadMasteryScopes(scopes: readonly string[]): Record<string, MasteryCounts> {
+  const ledger = loadLedger()
+  return Object.fromEntries(scopes.map(scope => [scope, Object.hasOwn(ledger, scope) ? ledger[scope] : {}]))
+}
+
 function saveLedger(ledger: MasteryLedger) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger)) } catch { /* Practice remains usable when storage is unavailable. */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(MASTERY_CHANGE_EVENT))
 }
 
 /** A successful completed turn counts once, independently of attempts or daily scoring. */

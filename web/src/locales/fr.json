@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "Progression des exercices du niveau",
+  "levelPracticeCompletionDesc": "Maîtrise moyenne des mots, de l’orthographe, des mots manquants et des phrases. La parole et le toucher ont des progressions distinctes. Cela mesure les exercices maîtrisés.",
+  "levelProgressUnavailable": "Progression indisponible",
+  "levelProgressBreakdown": "Détail par compétence",
   "masteryThreshold": "Bonnes réponses pour maîtriser",
   "masteryThresholdDesc": "Arrête de répéter une carte après ce nombre de bonnes réponses. La parole et le balayage ont une progression distincte par exercice et paire de langues, enregistrée dans ce navigateur.",
   "masteryComplete": "Vous maîtrisez ce jeu de cartes",

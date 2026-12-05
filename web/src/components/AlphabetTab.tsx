@@ -14,7 +14,7 @@ import { SpeechControls } from './practice/SpeechControls.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
 import { SkipButton } from './practice/SkipButton.tsx'
 import { findSyllableSpeechPrefix } from '../services/syllableSpeech.ts'
-import { createAlphabetQuiz } from '../services/alphabetQuiz.ts'
+import { createAlphabetQuiz, createSyllableQuiz } from '../services/alphabetQuiz.ts'
 import { recordDailyTurn } from '../services/dailyStats.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { useMastery } from '../hooks/useMastery.ts'
@@ -62,7 +62,7 @@ function AlphabetPractice({ targetLang, nativeLang = targetLang, uiLang, audioEn
   const advanceTimer = useRef<number | undefined>(undefined)
   const card = deck[index]
   const { isSpeaking } = useSpeech()
-  const quiz = useMemo(() => createAlphabetQuiz(card, deck), [card, deck])
+  const quiz = useMemo(() => deckType === 'syllables' ? createSyllableQuiz(card, deck) : createAlphabetQuiz(card, deck), [card, deck, deckType])
   const swipe = useSwipeGesture({
     disabled: inputMode !== 'keyboard' || result !== null,
     onSwipe: side => answer(side),

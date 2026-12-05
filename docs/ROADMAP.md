@@ -4,7 +4,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 
 ## Implemented
 
-- 986 word cards covering 821 distinct English keys across 20 themed levels; 400 sentences; translations in 16 languages.
+- 1,002 word cards covering 837 distinct English keys across 21 themed levels; 420 sentences; translations in 16 languages.
 - Words Touch meaning choices, with answer-revealing pictures hidden; Speak pronunciation and native-meaning exercises.
 - Inline native translation for Words pronunciation, plus recognized speech beside the reading.
 - Alphabet reading-choice quizzes and Russian Syllables with example words and initial-syllable text matching.
@@ -12,6 +12,8 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Inside-card choices and swipe-from-answer support; larger Touch surfaces for Words, Alphabet, and Syllables.
 - One/two/three attempts, consistent Skip visibility, and terminal-turn daily points (+1 success / −1 exhausted attempts).
 - Configurable one-to-five successful answers for mastery (default two), with local retirement progress separate by exercise, input mode, and language pair.
+- Level-selection percentages and a breakdown across four exercise families; phrases share sentence identities and are counted once.
+- Travel theme with 16 new words and 20 practical phrase/sentence items in all 16 languages.
 - Dedicated Stats page with daily totals/history and detailed word/sentence views.
 - Independent choices font/size and other card appearance controls; language, theme, motion, timing, and input preferences.
 - Shared FAS recording lookup and ready-clip preloading for Words, with browser-speech fallback and visible retry/diagnostic controls.

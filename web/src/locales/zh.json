@@ -1,4 +1,8 @@
 {
+  "levelPracticeCompletion": "关卡练习完成度",
+  "levelPracticeCompletionDesc": "单词、拼写、缺词和句子的平均掌握率。口语和触控进度分别计算。此指标反映练习内容的掌握情况。",
+  "levelProgressUnavailable": "进度不可用",
+  "levelProgressBreakdown": "技能明细",
   "masteryThreshold": "掌握所需答对次数",
   "masteryThresholdDesc": "答对达到此次数后不再重复出题。口语和滑动的进度按练习类型和语言组合分别保存在此浏览器中。",
   "masteryComplete": "你已掌握这组卡片",

@@ -1,8 +1,24 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { createMasterySession, loadMastery, masteryScope, masteryWordKey, normalizeMasteryThreshold, recordMasterySuccess, resetMastery } from './mastery.ts'
+import { createMasterySession, loadMastery, loadMasteryScopes, MASTERY_CHANGE_EVENT, masteryScope, masteryWordKey, normalizeMasteryThreshold, recordMasterySuccess, resetMastery } from './mastery.ts'
 
 const options = { exercise: 'words' as const, nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' as const }
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks() })
+
+it('reads multiple validated scopes once and notifies progress views on success and reset', () => {
+  const scope = masteryScope(options)
+  const other = masteryScope({ ...options, exercise: 'spelling' })
+  recordMasterySuccess(scope, 'water')
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+  expect(loadMasteryScopes([scope, other])).toEqual({ [scope]: { water: 1 }, [other]: {} })
+  expect(read).toHaveBeenCalledTimes(1)
+  const refresh = vi.fn()
+  window.addEventListener(MASTERY_CHANGE_EVENT, refresh)
+  try {
+    recordMasterySuccess(scope, 'water')
+    resetMastery(scope)
+    expect(refresh).toHaveBeenCalledTimes(2)
+  } finally { window.removeEventListener(MASTERY_CHANGE_EVENT, refresh) }
+})
 
 it('defaults old or invalid settings to two and accepts goals one through five', () => {
   for (const value of [undefined, null, 0, 6, -1, 2.5, '3', NaN]) expect(normalizeMasteryThreshold(value)).toBe(2)

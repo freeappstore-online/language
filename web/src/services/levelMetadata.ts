@@ -19,6 +19,7 @@ export const LEVEL_LABELS: Record<number, string> = {
   18: 'Time',
   19: 'Relationships',
   20: 'Abstract',
+  21: 'Travel',
 }
 
-export const LEVELS = Array.from({ length: 20 }, (_, index) => index + 1)
+export const LEVELS = Object.keys(LEVEL_LABELS).map(Number).sort((left, right) => left - right)
