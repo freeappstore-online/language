@@ -13,6 +13,8 @@
 
 Words, Alphabet, and Syllables use larger Touch cards with the choices inside the card bottom. Answer buttons also support starting a swipe. Spelling and Cloze keep their existing inside-card choices. A drag suppresses its resulting button click, while a tap still chooses an answer.
 
+Sentences uses the same gesture handling for its unscored swipe-to-skip: the release position determines a completed swipe, a cancelled drag returns the card to rest, and dragging the sentence text does not also play it. This does not add a touch-only sentence answer exercise.
+
 Alphabet and Syllables omit the redundant heading/counter above the card and use compact mobile spacing. Touch gestures on the card are reserved for answering; scroll the surrounding area when needed. Spoken Syllables show the Latin reading immediately beside recognized speech, with the highlighted example word below.
 
 Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. In the manual Sentences control, press and hold Enter/Space on the microphone to record, then release to stop; this still requires speech and is not a touch-only sentence builder.
@@ -26,6 +28,8 @@ Syllables Touch uses nearby readings from the real deck as distractors—for exa
 Pronunciation cards in Speak mode show the illustration, target word, reading where available, and native-language translation. Recognized speech sits beside the reading. The native translation remains visible with **Listen first**; Listen first hides the target word and reading until the turn is completed. In the separate “say the meaning” exercise, the native answer is withheld until completion so it does not give away the answer.
 
 Touch cards show no answer-revealing picture and no additional inline native answer. Their two choices are native meanings. Tap the neutral dictionary icon to open the word reference sheet. **Word reference default → Translation** selects the sheet's initial tab; it is not an inline-translation visibility setting.
+
+Distractors exclude identical displayed answers and translations of the same target form known in the active deck. For example, Spanish `sueño` must not offer both “sleep” and “dream” as competing answers. If a deck cannot supply distinct choices, it shows an unavailable-choice explanation rather than a mastered message; Speak practice can continue without a distractor.
 
 ## Preferences
 
@@ -53,6 +57,8 @@ Mastery is a separate local ledger. It counts only successful completed turns, n
 Words and Spelling share progress across levels for the same learned form, but keep differing native/target translations separate: `fire` → `огонь` does not close `fire` → `увольнять`. Earlier English-only mastery records remain usable for unambiguous words; ambiguous records cannot establish which form was learned and are conservatively left out of retirement and level percentages.
 
 Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
+
+An open session respects mastery changes from another tab on its next selection or successful answer. Answering after a reset does not restore that session's old mastered items. The active card is not interrupted mid-answer, and simultaneous tab writes are not a transactional synchronization service.
 
 The level selector shows combined practice-completion percentages with a skill breakdown. Words, Spelling, Missing word, and Sentences have equal weight; each family's distinct speaking/touch exercises stay separate. Phrases share sentence IDs and are counted once. Alphabet and Syllables are language-wide decks outside these themed-level percentages. The selector loads level inventories on demand. See the [learning model](LEARNING-MODEL.md) for the exact formula and its limits.
 

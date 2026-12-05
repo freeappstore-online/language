@@ -30,7 +30,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
 | Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
-| Shared speech lookup / ready-recording preload / playback | `services/sharedSpeech.ts`, `services/speechPreload.ts`, `services/speech.ts` |
+| Shared speech lookup / ready-recording preload / playback / regional voice selection | `services/sharedSpeech.ts`, `services/speechPreload.ts`, `services/speech.ts`, `services/speechVoices.ts` |
 | Alphabet reading choices and Russian prefix matching | `services/alphabetQuiz.ts`, `services/syllableSpeech.ts` |
 | Dictionary sheet, transcript, microphone/speaker, Skip, illustration rendering | `components/practice/` |
 | Daily ledger and detailed statistics | `services/dailyStats.ts`, `scores.ts`, `clozeStats.ts`, `sentenceStats.ts`, `components/StatsTab.tsx` |
@@ -38,6 +38,8 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 Words, Spelling, Cloze, Sentences, and Alphabet/Syllables each retain mode-specific rendering and grading. Reuse the shared policies above rather than adding a second gesture or speech state machine inside a tab. A turn is recorded only after success or exhausted attempts; skips and intermediate retries do not count.
 
 Speech playback is a singleton external store subscribed through `useSpeech.ts`. Explicit audio controls use `speakFromGesture`; automatic prompt hooks use `speak`. Playback errors, including a silent startup timeout, remain visible and can be retried. Prompt completion controls microphone startup, so a failed prompt must not be treated as successfully heard. See [Audio](AUDIO.md).
+
+Preferences diagnostics use `speakFromGestureWithCancel` to retain a request-owned cancellation handle. Leaving the screen cancels its active or pending test, while a newer speech request takes ownership even when it reuses the same text and playback promise. Voice selection prefers an exact requested locale, then another voice in the same language, with local voices preferred within each group.
 
 ## Content and loading
 
@@ -50,6 +52,8 @@ Speech playback is a singleton external store subscribed through `useSpeech.ts`.
 
 Vocabulary and sentence levels load on demand through dynamic imports and are cached in memory. A first visit does not download every level or every recording. The active Words deck can preload ready recordings using two bounded background workers.
 
+Words choice construction excludes the active deck's known native answers for an identical target form, including equivalent answer labels on other cards. Comparisons normalize NFC and display whitespace while retaining case, accents and script distinctions. An unavailable two-choice round is separate from mastered completion; spoken grading does not require a distractor.
+
 `useCardRound` initializes stored scores lazily and memoizes the current display text/reading, avoiding repeated storage reads and text transformation during drag renders. These changes preserve card content; they do not reduce the transliteration library's initial bundle size.
 
 ## Persistence and backend
@@ -57,6 +61,8 @@ Vocabulary and sentence levels load on demand through dynamic imports and are ca
 Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
 
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
+
+Mastery sessions cache selection reads and refresh after relevant storage events or successful local writes. Each successful turn also compares fresh persisted scope counts with the session's last persisted snapshot, so a reset wins before its storage event arrives. Unsaved session progress remains usable while storage is blocked and can be persisted when storage recovers; a changed persisted scope takes precedence. Unreadable storage retains session progress and defers writes rather than overwriting other scopes with an incomplete ledger. This is browser-local consistency, not an atomic cross-tab transaction or cross-device sync.
 
 Word and Spelling identities retain the English key when the active language pair has no differing forms across entries. Otherwise, the key encodes the English identity and exact NFC-trimmed native/target forms. Compact generated metadata identifies varying languages without loading every level at startup. Level inventories are cached by both native and target language because their identities depend on that pair. Legacy ambiguous English-only counters remain stored but cannot close every meaning; historical daily/backend/detailed-stat keys are unchanged.
 
