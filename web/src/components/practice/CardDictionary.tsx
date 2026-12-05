@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
+import { BookOpen } from 'lucide-react'
 import { DictionarySheet } from './DictionarySheet.tsx'
 import type { DictionaryLookupResult } from '../../services/dictionary.ts'
 import { WordIllustration } from './WordIllustration.tsx'
@@ -10,6 +11,7 @@ type Props = Omit<ComponentProps<typeof DictionarySheet>, 'status' | 'data' | 'e
   englishWord: string
   emoji: string
   illustration?: WordIllustrationId
+  showIllustration?: boolean
 }
 
 type Lookup =
@@ -17,7 +19,7 @@ type Lookup =
   | { status: 'ready'; data: DictionaryLookupResult | null }
   | { status: 'error'; message: string }
 
-export function CardDictionary({ englishWord, emoji, illustration, ...sheet }: Props) {
+export function CardDictionary({ englishWord, emoji, illustration, showIllustration = true, ...sheet }: Props) {
   const [open, setOpen] = useState(false)
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
 
@@ -39,11 +41,12 @@ export function CardDictionary({ englishWord, emoji, illustration, ...sheet }: P
   return (
     <>
       <button
-        className="drop-shadow-sm"
+        type="button"
+        className={showIllustration ? 'drop-shadow-sm' : 'grid size-9 place-items-center rounded-full border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--glass-hover)]'}
         aria-label={t(sheet.uiLang, 'openDictionary')}
         onClick={(event) => { event.stopPropagation(); void openDictionary() }}
       >
-        <WordIllustration emoji={emoji} illustration={illustration} />
+        {showIllustration ? <WordIllustration emoji={emoji} illustration={illustration} /> : <BookOpen className="size-5" aria-hidden="true" />}
       </button>
       {open && createPortal(
         <DictionarySheet

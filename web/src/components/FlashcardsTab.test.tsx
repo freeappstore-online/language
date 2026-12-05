@@ -11,6 +11,32 @@ beforeEach(() => {
 
 vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
 
+it.each([
+  { word: 'floor', level: 2, emoji: '🟫', illustrated: true },
+  { word: 'water', level: 1, emoji: '💧', illustrated: false },
+])('hides the $word picture in swipe mode and retains it in Speak mode', async ({ word, level, emoji, illustrated }) => {
+  const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+  const props = {
+    nativeLang: 'en', targetLang: 'ru', audioEnabled: false,
+    dictionaryDefaultView: 'dictionary' as const, uiLang: 'en',
+    level, initialItem: word, listenOnly: false,
+  }
+  const { container, rerender } = render(<FlashcardsTab {...props} inputMode="keyboard" />)
+  const dictionary = await screen.findByRole('button', { name: 'Open meaning' })
+  expect(dictionary.querySelector('img')).toBeNull()
+  expect(dictionary).not.toHaveTextContent(emoji)
+  expect(container.querySelector('.card-text-prompt')).toBeVisible()
+
+  rerender(<FlashcardsTab {...props} inputMode="keyboard" listenOnly />)
+  expect(container.querySelector('.card-text-prompt')).toBeNull()
+  expect(dictionary.querySelector('img')).toBeNull()
+  expect(dictionary).not.toHaveTextContent(emoji)
+
+  rerender(<FlashcardsTab {...props} inputMode="speak" />)
+  if (illustrated) expect(dictionary.querySelector('img')).toHaveAttribute('data-illustration', 'floor-surface')
+  else expect(dictionary).toHaveTextContent(emoji)
+})
+
 it('shows live speech cues and skips unscored cards in Speak mode', async () => {
   class Utterance {
     text: string

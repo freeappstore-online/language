@@ -187,6 +187,7 @@ export function FlashcardsTab({
                     englishWord={round.card.word}
                     emoji={display.emoji}
                     illustration={round.card.illustration}
+                    showIllustration={inputMode === 'speak'}
                     uiLang={uiLang}
                     displayText={display.text}
                     translit={display.translit}
