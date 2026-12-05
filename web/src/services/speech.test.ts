@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { lookupSharedSpeech } from './sharedSpeech.ts'
 import { acquirePreloadedSpeech } from './speechPreload.ts'
 
-vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn() }))
+vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn(), getKnownSharedSpeech: vi.fn().mockReturnValue(null) }))
 vi.mock('./speechPreload.ts', () => ({ acquirePreloadedSpeech: vi.fn().mockReturnValue(null) }))
 
 class FakeAudio {
@@ -244,10 +244,14 @@ it('retries gesture-blocked recorded playback without finishing the word early',
   await Promise.resolve()
   await Promise.resolve()
   expect(finished).toBe(false)
+  expect(speech.state.audioError).toBe('not-allowed')
   await vi.advanceTimersByTimeAsync(30_000)
   expect(finished).toBe(false)
   expect(window.speechSynthesis.speak).not.toHaveBeenCalled()
+  const playsBeforeGesture = audio.play.mock.calls.length
   window.dispatchEvent(new Event('touchend'))
+  expect(audio.play).toHaveBeenCalledTimes(playsBeforeGesture)
+  speech.retryFromGesture()
   audio.onplaying?.()
   expect(speech.state.isSpeaking).toBe(true)
   audio.onended?.()

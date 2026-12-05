@@ -69,3 +69,16 @@ it('handles network failure and rejects invalid inputs and external playback URL
     ? json(profiles) : json({ clips: [{ state: 'ready', url: 'https://other.example/audio.m4a' }] }))
   expect(await lookupSharedSpeech('你好', 'zh')).toBeNull()
 })
+
+it('exposes fresh recording metadata synchronously without skipping undiscovered clips', async () => {
+  fetcher.mockImplementation(input => String(input).endsWith('/profiles') ? json(profiles)
+    : json({ clips: [{ state: 'ready', url: '/v1/generation/speech/id/audio/take.m4a' }] }))
+  const { lookupSharedSpeech, getKnownSharedSpeech } = await import('./sharedSpeech.ts')
+  expect(getKnownSharedSpeech('你好', 'zh')).toBeUndefined()
+  const clip = await lookupSharedSpeech('你好', 'zh')
+  expect(getKnownSharedSpeech('你好', 'zh-CN')).toEqual(clip)
+  expect(getKnownSharedSpeech('再见', 'zh')).toBeUndefined()
+  expect(getKnownSharedSpeech('окно', 'ru')).toBeNull()
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_001)
+  expect(getKnownSharedSpeech('你好', 'zh')).toBeUndefined()
+})

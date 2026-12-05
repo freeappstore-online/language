@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { lookupSharedSpeech } from './sharedSpeech.ts'
+import { getKnownSharedSpeech, lookupSharedSpeech } from './sharedSpeech.ts'
 
-vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn(), warmSharedSpeechProfiles: vi.fn() }))
+vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn(), warmSharedSpeechProfiles: vi.fn(), getKnownSharedSpeech: vi.fn().mockReturnValue(null) }))
 vi.mock('./speechPreload.ts', () => ({ acquirePreloadedSpeech: vi.fn().mockReturnValue(null) }))
 
 class Utterance {
@@ -49,6 +49,7 @@ beforeEach(() => {
     handlers.set(type, handler as (event: Event) => void)
   })
   vi.mocked(lookupSharedSpeech).mockReset().mockResolvedValue(null)
+  vi.mocked(getKnownSharedSpeech).mockReset().mockReturnValue(null)
 })
 
 afterEach(async () => {
@@ -60,21 +61,25 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('starts the real pending prompt in the first gesture even while lookup is unresolved', async () => {
+it('discovers a real recording on an explicit tap instead of bypassing lookup for synthesis', async () => {
   let resolveLookup!: (clip: { url: string }) => void
   vi.mocked(lookupSharedSpeech).mockImplementationOnce(() => new Promise(resolve => { resolveLookup = resolve }))
+  vi.mocked(getKnownSharedSpeech).mockReturnValue(undefined)
+  const audio = { src: '', play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onended: null as (() => void) | null }
+  vi.stubGlobal('Audio', class { constructor() { return audio } })
   const { speech } = await import('./speech.ts')
-  const done = speech.speak('окно', 'ru')
+  inGesture = true
+  const done = speech.speakFromGesture('окно', 'ru')
+  inGesture = false
   expect(synth.speak).not.toHaveBeenCalled()
   gesture()
-  expect(accepted.map(utterance => utterance.text)).toEqual(['окно'])
-  expect(accepted[0].volume).toBe(1)
+  expect(synth.speak).not.toHaveBeenCalled()
   resolveLookup({ url: 'https://api.freeappstore.online/late.m4a' })
   await Promise.resolve()
-  expect(synth.speak).toHaveBeenCalledTimes(1)
-  accepted[0].onstart?.()
-  expect(speech.state.isSpeaking).toBe(true)
-  accepted[0].onend?.()
+  expect(audio.src).toBe('https://api.freeappstore.online/late.m4a')
+  expect(audio.play).toHaveBeenCalledOnce()
+  expect(synth.speak).not.toHaveBeenCalled()
+  audio.onended?.()
   await done
 })
 
@@ -86,6 +91,25 @@ it('speaks an explicit test synchronously without lookup or an empty primer', as
   expect(accepted.map(utterance => utterance.text)).toEqual(['Hello'])
   expect(lookupSharedSpeech).not.toHaveBeenCalled()
   accepted[0].onend?.()
+  await done
+})
+
+it('starts a discovered recording synchronously on a later gesture without requiring a preload', async () => {
+  vi.mocked(getKnownSharedSpeech).mockReturnValue({ url: 'https://api.freeappstore.online/known.m4a' })
+  const audio = { src: '', play: vi.fn().mockImplementation(() => {
+    expect(inGesture).toBe(true)
+    return Promise.resolve()
+  }), pause: vi.fn(), onended: null as (() => void) | null }
+  vi.stubGlobal('Audio', class { constructor() { return audio } })
+  const { speech } = await import('./speech.ts')
+  inGesture = true
+  const done = speech.speakFromGesture('окно', 'ru')
+  inGesture = false
+  expect(audio.src).toBe('https://api.freeappstore.online/known.m4a')
+  expect(audio.play).toHaveBeenCalledOnce()
+  expect(lookupSharedSpeech).not.toHaveBeenCalled()
+  expect(synth.speak).not.toHaveBeenCalled()
+  audio.onended?.()
   await done
 })
 

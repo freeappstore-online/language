@@ -1,5 +1,5 @@
 import { claimPlaybackSession, prepareCaptureSession } from './audioSession.ts'
-import { lookupSharedSpeech, warmSharedSpeechProfiles } from './sharedSpeech.ts'
+import { getKnownSharedSpeech, lookupSharedSpeech, warmSharedSpeechProfiles } from './sharedSpeech.ts'
 import { acquirePreloadedSpeech } from './speechPreload.ts'
 
 export type SpeechState = {
@@ -305,6 +305,7 @@ class SpeechService {
       const token = ++attempt
       const live = () => active() && token === attempt
       clearMediaTimer()
+      this.updateState({ audioError: null })
       this.mediaOwner = finish
       const fallback = () => {
         if (!live()) return
@@ -341,17 +342,20 @@ class SpeechService {
             clearMediaTimer()
             this.unlocked = false
             this.mediaPrimed = false
-            this.updateState({ isSpeaking: false })
-            this.pendingSpeech = () => startMedia(url, durationMs)
+            releaseSession?.()
+            this.updateState({ isSpeaking: false, audioError: 'not-allowed' })
+            this.failedSpeech = () => startMedia(url, durationMs)
           } else fallback()
         })
       } catch { fallback() }
     }
 
-    // Keep the real prompt ready synchronously, including while lookup is pending.
-    // Never queue an empty utterance ahead of it on iOS.
-    const direct = cached ? () => startMedia(cached.clip.url, cached.clip.durationMs) : startBrowser
-    if (this.handlingGesture) { direct(); return done }
+    // A tap must not bypass an available recording merely because it was not
+    // downloaded by the Words preloader. Known clips still start in the gesture;
+    // unknown clips are discovered before considering browser synthesis.
+    const known = cached?.clip ?? getKnownSharedSpeech(text, lang)
+    const direct = known ? () => startMedia(known.url, known.durationMs) : known === null ? startBrowser : null
+    if (this.handlingGesture && direct) { direct(); return done }
     if (this.needsSpeechGesture) this.pendingSpeech = direct
     // Ready deck recordings avoid network discovery and downloads on the playback path.
     void (cached ? Promise.resolve(cached.clip) : lookupSharedSpeech(text, lang)).then(clip => {

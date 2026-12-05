@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 
 vi.mock('../services/sharedSpeech.ts', () => ({
-  lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn(),
+  lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn(), getKnownSharedSpeech: vi.fn().mockReturnValue(null),
 }))
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)

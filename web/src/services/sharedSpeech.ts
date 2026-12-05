@@ -46,6 +46,17 @@ function loadProfiles(): Promise<Profile[]> {
 // Public profile discovery can start while the app loads, before the first word is played.
 export function warmSharedSpeechProfiles() { void loadProfiles() }
 
+/** undefined means discovery is still needed; null means no ready recording is known. */
+export function getKnownSharedSpeech(text: string, language: string): SharedSpeechClip | null | undefined {
+  if (!profiles || profiles.expires <= Date.now()) return undefined
+  const lang = language.toLowerCase()
+  const profile = profiles.value.find(value => value.language.toLowerCase() === lang)
+    ?? profiles.value.find(value => value.language.toLowerCase().split('-')[0] === lang.split('-')[0])
+  if (!profile) return null
+  const cached = clips.get(JSON.stringify([profile.id, text.normalize('NFC').trim()]))
+  return cached && cached.expires > Date.now() ? cached.value : undefined
+}
+
 /** Public, publisher-curated app content only. Never pass microphone transcripts or user-entered text. */
 export async function lookupSharedSpeech(text: string, language: string): Promise<SharedSpeechClip | null> {
   const canonical = text.normalize('NFC').trim()
