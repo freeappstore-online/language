@@ -21,6 +21,8 @@ class FakeAudio {
 
 class FakeUtterance {
   text: string
+  lang = ''
+  voice: SpeechSynthesisVoice | null = null
   onstart?: () => void
   onend?: () => void
   onerror?: (event: { error: string }) => void
@@ -39,6 +41,24 @@ afterEach(async () => {
   speech.stopSpeaking()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('applies the requested regional voice and keeps the full utterance locale', async () => {
+  const getVoices = vi.mocked(window.speechSynthesis.getVoices)
+  const australian: SpeechSynthesisVoice = { name: 'Karen', lang: 'en-AU', localService: true, default: true, voiceURI: 'Karen' }
+  const american: SpeechSynthesisVoice = { name: 'Samantha', lang: 'en-US', localService: true, default: true, voiceURI: 'Samantha' }
+  getVoices.mockReturnValue([australian, american])
+  try {
+    const { speech } = await import('./speech.ts')
+    const done = speech.speakFromGesture('Hello', 'en')
+    const utterance = vi.mocked(window.speechSynthesis.speak).mock.calls[0][0] as unknown as FakeUtterance
+    expect(utterance.lang).toBe('en-US')
+    expect(utterance.voice).toBe(american)
+    utterance.onend?.()
+    await done
+  } finally {
+    getVoices.mockReturnValue([])
+  }
 })
 
 it('waits for a complete final phrase and reports withdrawn interim results', async () => {

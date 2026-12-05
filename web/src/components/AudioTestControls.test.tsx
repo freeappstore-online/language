@@ -6,7 +6,14 @@ import { speech } from '../services/speech.ts'
 
 const state = vi.hoisted(() => ({ isSpeaking: false, audioError: null as string | null }))
 vi.mock('../useSpeech.ts', () => ({ useSpeech: () => state }))
-vi.mock('../services/speech.ts', () => ({ speech: { speakFromGesture: vi.fn(), retryFromGesture: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn() } }))
+vi.mock('../services/speech.ts', () => {
+  const speakFromGesture = vi.fn()
+  return { speech: {
+    speakFromGesture,
+    speakFromGestureWithCancel: (...args: unknown[]) => ({ done: speakFromGesture(...args), cancel: vi.fn() }),
+    retryFromGesture: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
+  } }
+})
 beforeEach(() => {
   state.audioError = null
   vi.clearAllMocks()

@@ -1,6 +1,7 @@
 import { claimPlaybackSession, prepareCaptureSession } from './audioSession.ts'
 import { getKnownSharedSpeech, lookupSharedSpeech, warmSharedSpeechProfiles } from './sharedSpeech.ts'
 import { acquirePreloadedSpeech } from './speechPreload.ts'
+import { selectSpeechVoice } from './speechVoices.ts'
 
 export type SpeechState = {
   isListening: boolean
@@ -42,6 +43,7 @@ class SpeechService {
   private mediaPrimed = false
   private mediaPriming = false
   private mediaOwner: (() => void) | null = null
+  private playbackRequest = 0
   private playback: {
     text: string
     lang: string
@@ -195,11 +197,24 @@ class SpeechService {
     this.cancelListening()
     const current = this.playback
     if (this.failedSpeech && current?.text === text && current.lang === lang && current.rate === rate) {
+      ++this.playbackRequest
       this.retryFromGesture()
       return current.done
     }
     this.handlingGesture = true
     try { return this.speak(text, lang, rate) } finally { this.handlingGesture = false }
+  }
+
+  /** Screen-owned playback may be cancelled without stopping a newer request. */
+  speakFromGestureWithCancel(text: string, lang: string, rate = 0.9) {
+    const done = this.speakFromGesture(text, lang, rate)
+    const request = this.playbackRequest
+    return {
+      done,
+      cancel: () => {
+        if (request === this.playbackRequest && this.playback?.done === done) this.stopSpeaking()
+      },
+    }
   }
 
   private canStartPlayback() {
@@ -222,6 +237,8 @@ class SpeechService {
   }
 
   speak(text: string, lang: string, rate = 0.9): Promise<void> {
+    // Even a deduplicated request transfers ownership to its newest caller.
+    ++this.playbackRequest
     const current = this.playback
     if (current?.text === text && current.lang === lang && current.rate === rate) return current.done
     this.stopSpeaking()
@@ -278,9 +295,7 @@ class SpeechService {
         const utterance = new SpeechSynthesisUtterance(text)
         utterance.lang = recognitionLocales[lang] ?? lang
         utterance.rate = rate
-        const base = lang.toLowerCase().split('-')[0]
-        const voices = synthesis.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().split('-')[0] === base)
-        const match = voices.find(v => v.localService) ?? voices[0]
+        const match = selectSpeechVoice(synthesis.getVoices(), utterance.lang)
         if (match) utterance.voice = match
         const live = () => active() && token === attempt
         utterance.onstart = () => { if (live()) {
