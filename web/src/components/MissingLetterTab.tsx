@@ -24,20 +24,22 @@ import { recordDailyTurn } from '../services/dailyStats.ts'
 import { useMastery } from '../hooks/useMastery.ts'
 import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
 import { MasteryComplete } from './practice/MasteryComplete.tsx'
+import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 type SwipeResult = 'correct' | 'wrong' | null
 
-function nextMissingLetterRound({ words, targetLang, wordStats, exclude, prePickedCard, isMastered }: {
+function nextMissingLetterRound({ words, nativeLang, targetLang, wordStats, exclude, prePickedCard, isMastered }: {
   words: FlashCard[]
+  nativeLang: string
   targetLang: string
   wordStats: WordStatsMap
   exclude?: FlashCard
   prePickedCard?: FlashCard
   isMastered: (item: string) => boolean
 }) {
-  const eligible = words.filter(card => !isMastered(card.word))
+  const eligible = words.filter(card => !isMastered(wordMasteryKey(card, nativeLang, targetLang)))
   if (!eligible.length) return null
-  const pickedCard = prePickedCard && !isMastered(prePickedCard.word) ? prePickedCard : pickWeightedCard(eligible, wordStats, exclude)
+  const pickedCard = prePickedCard && !isMastered(wordMasteryKey(prePickedCard, nativeLang, targetLang)) ? prePickedCard : pickWeightedCard(eligible, wordStats, exclude)
   return createMissingLetterRound({ words, targetLang, exclude, prePickedCard: pickedCard })
 }
 
@@ -93,10 +95,10 @@ export function MissingLetterTab({
       resetAttempts()
       settledRound.current = null
       setTransitioning(false)
-      setRound(nextMissingLetterRound({ isMastered, words: loadedWords, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
+      setRound(nextMissingLetterRound({ isMastered, words: loadedWords, nativeLang, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
     })
     return () => { cancelled = true }
-  }, [initialItem, isMastered, level, targetLang, resetAttempts, resetVersion])
+  }, [initialItem, isMastered, level, nativeLang, targetLang, resetAttempts, resetVersion])
 
   useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled, transitioning, {
     promptId: round?.card.word, rate: speechRate,
@@ -117,7 +119,7 @@ export function MissingLetterTab({
     let nextWordStats = wordStatsRef.current
     if (!retry) {
       recordDailyTurn('spelling', correct)
-      if (correct) recordSuccess(round.card.word)
+      if (correct) recordSuccess(wordMasteryKey(round.card, nativeLang, targetLang))
       scores.current = recordAnswer(scores.current, correct, 'spelling')
       nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
       wordStatsRef.current = nextWordStats
@@ -130,13 +132,13 @@ export function MissingLetterTab({
       if (retry) settledRound.current = null
       else {
         resetAttempts()
-        setRound(nextMissingLetterRound({ isMastered, words, targetLang, wordStats: nextWordStats, exclude: round.card }))
+        setRound(nextMissingLetterRound({ isMastered, words, nativeLang, targetLang, wordStats: nextWordStats, exclude: round.card }))
       }
       setResult(null)
       setRetrying(false)
       setTransitioning(false)
     }, correct ? correctDelay : wrongDelay)
-  }, [correctDelay, isMastered, recordSuccess, resetAttempts, round, shouldRetry, targetLang, words, wrongDelay])
+  }, [correctDelay, isMastered, nativeLang, recordSuccess, resetAttempts, round, shouldRetry, targetLang, words, wrongDelay])
 
   const handleAnswer = useCallback((side: 'left' | 'right') => {
     if (!round || transitioning || result) return
@@ -175,10 +177,10 @@ export function MissingLetterTab({
     resetAttempts()
     setTransitioning(false)
     setRound(nextMissingLetterRound({
-      isMastered, words, targetLang, wordStats: wordStatsRef.current,
+      isMastered, words, nativeLang, targetLang, wordStats: wordStatsRef.current,
       prePickedCard: card, exclude: card ? undefined : round?.card,
     }))
-  }, [isMastered, resetAttempts, round?.card, targetLang, words])
+  }, [isMastered, nativeLang, resetAttempts, round?.card, targetLang, words])
 
   const cardVisible = Boolean(round)
   useEffect(() => {

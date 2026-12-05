@@ -6,6 +6,8 @@ import type { FlashCard, FlashCardScore } from '../types.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 import { masteryScope, recordMasterySuccess, loadMastery } from '../services/mastery.ts'
+import { loadLevel } from '../services/vocabulary.ts'
+import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 vi.mock('../services/vocabulary.ts', () => ({
   getLoadedWords: () => [],
@@ -354,6 +356,29 @@ it('does not count wrong attempts or skips and discards pending feedback when sp
   expect(loadMastery(touchScope)[answered]).toBe(1)
   const speakScope = masteryScope({ exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'speak', variant: 'pronunciation' })
   expect(loadMastery(speakScope)).toEqual({})
+  view.unmount()
+  vi.useRealTimers()
+})
+
+it('does not retire an untaught Words form sharing the English key and reports the existing backend ID', async () => {
+  vi.useFakeTimers()
+  vi.clearAllMocks()
+  localStorage.clear()
+  const flame: FlashCard = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'огонь' } }
+  const dismiss: FlashCard = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'увольнять' } }
+  vi.mocked(loadLevel).mockResolvedValueOnce([flame, dismiss])
+  const scope = masteryScope({ exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  recordMasterySuccess(scope, 'fire')
+  recordMasterySuccess(scope, wordMasteryKey(flame, 'en', 'ru'))
+  const view = renderHook(() => useCardRound({ level: 1, nativeLang: 'en', targetLang: 'ru', masteryThreshold: 1 }))
+  await act(async () => {})
+  expect(view.result.current.display?.text).toBe('увольнять')
+  act(() => view.result.current.answer('left'))
+  act(() => vi.advanceTimersByTime(400))
+  expect(view.result.current.completed).toBe(true)
+  expect(loadMastery(scope)[wordMasteryKey(dismiss, 'en', 'ru')]).toBe(1)
+  expect(loadMastery(scope).fire).toBe(1)
+  expect(reportCardScore).toHaveBeenLastCalledWith('fire', true)
   view.unmount()
   vi.useRealTimers()
 })

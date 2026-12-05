@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import { buildLevelInventory, computeLevelCompletion, readLevelMasteryProgress, type LevelInventory } from './levelMastery.ts'
 import { masteryScope } from './mastery.ts'
+import { wordMasteryKey } from './wordMasteryKey.ts'
 
 const context = { nativeLang: 'en', targetLang: 'ru', masteryThreshold: 2 as const }
 const inventory: LevelInventory = { words: ['water', 'sun'], spelling: ['water', 'sun'], cloze: ['вода', 'солнце'], sentences: ['s1', 's2'] }
@@ -72,4 +73,20 @@ it('reserves 100 percent for fully closed items even when an unfinished ratio wo
   expect(computeLevelCompletion(tinyGap, context, readLevelMasteryProgress(context)).percent).toBe(99)
   save([{ exercise: 'sentences', inputMode: 'speak', counts: Object.fromEntries(items.map(item => [item, 2])) }])
   expect(computeLevelCompletion(tinyGap, context, readLevelMasteryProgress(context)).percent).toBe(100)
+})
+
+it('does not credit another level for different forms sharing an English word', () => {
+  const flame = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'огонь' } }
+  const dismiss = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'увольнять' } }
+  save([
+    { exercise: 'words', inputMode: 'keyboard', counts: { fire: 5, [wordMasteryKey(flame, 'en', 'ru')]: 2 } },
+    { exercise: 'spelling', inputMode: 'speak', counts: { fire: 5, [wordMasteryKey(flame, 'en', 'ru')]: 2 } },
+  ])
+  const progress = readLevelMasteryProgress(context)
+  const taught = computeLevelCompletion(buildLevelInventory([flame], [], 'ru', 'en'), context, progress)
+  const untaught = computeLevelCompletion(buildLevelInventory([dismiss], [], 'ru', 'en'), context, progress)
+  expect(taught.families[0].tracks[0].mastered).toBe(1)
+  expect(taught.families[1].tracks[1].mastered).toBe(1)
+  expect(untaught.percent).toBe(0)
+  expect(buildLevelInventory([flame], [], 'en', 'ru').words).toEqual([wordMasteryKey(flame, 'ru', 'en')])
 })

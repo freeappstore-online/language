@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { LevelSelector } from './LevelSelector.tsx'
 import { loadLevelInventory } from '../services/levelMastery.ts'
 import { masteryScope, recordMasterySuccess, resetMastery } from '../services/mastery.ts'
+import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 vi.mock('../services/levelMastery.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../services/levelMastery.ts')>(),
@@ -32,7 +33,7 @@ it('loads inventories only after opening, shows percentages, and keeps a skill b
   expect(level).toHaveAttribute('data-level-completion', '0')
   expect(within(menu).getByRole('button', { name: '2 · Daily Life, 0%' })).toBeInTheDocument()
   expect(loadLevelInventory).toHaveBeenCalledTimes(2)
-  expect(loadLevelInventory).toHaveBeenCalledWith(1, 'ru')
+  expect(loadLevelInventory).toHaveBeenCalledWith(1, 'ru', 'en')
   fireEvent.click(screen.getByText('Basics · Skill breakdown'))
   expect(within(menu).getByText('Say the word')).toBeVisible()
   expect(within(menu).getByText('Say the translation')).toBeVisible()
@@ -63,6 +64,25 @@ it('recomputes for changed goals and languages without mixing saved progress', a
   await within(menu).findByRole('button', { name: '1 · Basics, 8%' })
   view.rerender(<LevelSelector {...props} context={{ ...context, nativeLang: 'ar', masteryThreshold: 1 }} />)
   await within(menu).findByRole('button', { name: '1 · Basics, 0%' })
+})
+
+it('loads pair-specific form inventories again when the native language changes', async () => {
+  const card = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'огонь', ar: 'نار' } }
+  for (const nativeLang of ['en', 'ar']) {
+    const scope = masteryScope({ exercise: 'words', nativeLang, targetLang: 'ru', inputMode: 'keyboard' })
+    recordMasterySuccess(scope, wordMasteryKey(card, nativeLang, 'ru'))
+    recordMasterySuccess(scope, wordMasteryKey(card, nativeLang, 'ru'))
+  }
+  vi.mocked(loadLevelInventory).mockImplementation(async (_level, targetLang, nativeLang) => ({
+    words: [wordMasteryKey(card, nativeLang ?? 'en', targetLang)], spelling: [], cloze: [], sentences: [],
+  }))
+  const view = render(<LevelSelector {...props} levels={[1]} />)
+  fireEvent.click(screen.getByRole('button', { name: '1 · Basics' }))
+  const menu = screen.getByRole('dialog')
+  await within(menu).findByRole('button', { name: '1 · Basics, 33%' })
+  view.rerender(<LevelSelector {...props} levels={[1]} context={{ ...context, nativeLang: 'ar' }} />)
+  await waitFor(() => expect(loadLevelInventory).toHaveBeenCalledWith(1, 'ru', 'ar'))
+  await within(menu).findByRole('button', { name: '1 · Basics, 33%' })
 })
 
 it('keeps menu keys away from practice shortcuts, selects a level, and restores trigger focus', async () => {

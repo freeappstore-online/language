@@ -3,6 +3,7 @@ import { clozeWordKeys } from './cloze.ts'
 import { loadMasteryScopes, masteryScope, type MasteryThreshold } from './mastery.ts'
 import { loadPracticeDeck } from './practiceContent.ts'
 import { loadLevel } from './vocabulary.ts'
+import { wordMasteryKey } from './wordMasteryKey.ts'
 
 export interface LevelMasteryContext {
   nativeLang: string
@@ -27,11 +28,11 @@ export interface LevelCompletion { ratio: number | null; percent: number | null;
 
 const unique = (items: string[]) => [...new Set(items.filter(Boolean))]
 
-export function buildLevelInventory(words: readonly FlashCard[], sentences: readonly Sentence[], targetLang: string): LevelInventory {
+export function buildLevelInventory(words: readonly FlashCard[], sentences: readonly Sentence[], targetLang: string, nativeLang = 'en'): LevelInventory {
   return {
-    words: unique(words.map(card => card.word)),
+    words: unique(words.map(card => wordMasteryKey(card, nativeLang, targetLang))),
     // This is equivalent to the missing-letter generator's guessable-grapheme check.
-    spelling: unique(words.filter(card => /[\p{L}\p{N}]/u.test(card.translations[targetLang] ?? card.word)).map(card => card.word)),
+    spelling: unique(words.filter(card => /[\p{L}\p{N}]/u.test(card.translations[targetLang] ?? card.word)).map(card => wordMasteryKey(card, nativeLang, targetLang))),
     cloze: clozeWordKeys(sentences, targetLang),
     sentences: unique(sentences.filter(sentence => /[\p{L}\p{N}]/u.test(sentence.text[targetLang] ?? sentence.text.en ?? '')).map(sentence => sentence.id)),
   }
@@ -89,12 +90,12 @@ export function computeLevelCompletion(inventory: LevelInventory, context: Level
 const inventories = new Map<string, Promise<LevelInventory>>()
 
 /** Only called after the level selector is opened; module imports retain their normal cache. */
-export function loadLevelInventory(level: number, targetLang: string): Promise<LevelInventory> {
-  const key = `${level}:${targetLang}`
+export function loadLevelInventory(level: number, targetLang: string, nativeLang = 'en'): Promise<LevelInventory> {
+  const key = JSON.stringify([level, nativeLang, targetLang])
   const cached = inventories.get(key)
   if (cached) return cached
   const loading = Promise.all([loadLevel(level), loadPracticeDeck(level)])
-    .then(([words, sentences]) => buildLevelInventory(words, sentences, targetLang))
+    .then(([words, sentences]) => buildLevelInventory(words, sentences, targetLang, nativeLang))
     .catch(error => { inventories.delete(key); throw error })
   inventories.set(key, loading)
   return loading

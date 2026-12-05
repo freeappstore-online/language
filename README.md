@@ -24,6 +24,7 @@ pnpm test
 pnpm --filter @freelanguageapp/web lint
 pnpm build
 node --experimental-strip-types --test scripts/request-audio.test.mjs
+node --experimental-strip-types scripts/update-word-mastery-forms.mjs --check
 ```
 
 The audio-script tests are read-only. Generation requests are a separate, explicitly operated workflow; see [audio operations](docs/AUDIO.md).

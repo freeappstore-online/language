@@ -16,6 +16,6 @@ Emoji are lightweight context cues, not independently reviewed word illustration
 
 1. Check existing word identities and meanings before adding a new key. Reuse a word in sentence contexts instead of duplicating it solely to populate a new category.
 2. Supply each supported language, stable sentence IDs, and both short and longer communicative contexts. Avoid forcing unnatural translations to fit the English short-phrase filter.
-3. Register the word loader and category label. Sentence levels are discovered automatically.
+3. Register the word loader and category label. Sentence levels are discovered automatically. Regenerate word-form identity metadata with `node --experimental-strip-types scripts/update-word-mastery-forms.mjs`; this prevents a repeated English key from merging different learned forms.
 4. Validate text completeness, identities, usable exercise gaps, inventory totals, and a narrow mobile practice flow. An automated text check cannot establish translation quality.
 5. Update inventory documentation and the read-only audio-request tests. Publishing text does not request or publish audio recordings.

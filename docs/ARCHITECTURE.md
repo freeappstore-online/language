@@ -25,6 +25,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
 | Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
 | Per-exercise mastery, retirement, and completion | `services/mastery.ts`, `hooks/useMastery.ts`, `components/practice/MasteryComplete.tsx` |
+| Word-form mastery identities and generated ambiguity inventory | `services/wordMasteryKey.ts`, `data/wordMasteryForms.ts`, `scripts/update-word-mastery-forms.mjs` |
 | Combined themed-level completion and lazy inventories | `services/levelMastery.ts`, `hooks/useLevelMastery.ts`, `components/LevelSelector.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
@@ -56,6 +57,8 @@ Vocabulary and sentence levels load on demand through dynamic imports and are ca
 Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
 
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
+
+Word and Spelling identities retain the English key when the active language pair has no differing forms across entries. Otherwise, the key encodes the English identity and exact NFC-trimmed native/target forms. Compact generated metadata identifies varying languages without loading every level at startup. Level inventories are cached by both native and target language because their identities depend on that pair. Legacy ambiguous English-only counters remain stored but cannot close every meaning; historical daily/backend/detailed-stat keys are unchanged.
 
 `services/cloud.ts` calls the optional Worker at `https://freelang-api.serge-the-dev.workers.dev`. The frontend can register an anonymous device and report completed card/sentence results. The backend source and schema are in `worker/`.
 

@@ -48,7 +48,11 @@ A completed successful turn earns **+1 point**. A turn that uses all allowed att
 
 Daily history and settings are saved in this browser's localStorage. Per-word/per-sentence statistics and anonymous cloud reporting are separate from the daily-points ledger; daily points are not a cross-device account balance. The detailed Stats mode selector covers Words, Spelling, Cloze, and Sentences; Alphabet and Syllables contribute to the daily totals without separate word-stat rows.
 
-Mastery is a separate local ledger. It counts only successful completed turns, not failed attempts or skips, and starts independently of older aggregate statistics. Words and Spelling track the word across levels; Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
+Mastery is a separate local ledger. It counts only successful completed turns, not failed attempts or skips, and starts independently of older aggregate statistics.
+
+Words and Spelling share progress across levels for the same learned form, but keep differing native/target translations separate: `fire` → `огонь` does not close `fire` → `увольнять`. Earlier English-only mastery records remain usable for unambiguous words; ambiguous records cannot establish which form was learned and are conservatively left out of retirement and level percentages.
+
+Cloze tracks the missing word, so an answer does not retire other gaps in the same sentence. Sentences track the sentence, and Alphabet/Syllables track the letter/syllable. When every eligible item is mastered, a completion screen lets you reset that exercise's progress; increasing the goal in Preferences can also make items eligible again. Resetting mastery leaves scores and daily history intact.
 
 The level selector shows combined practice-completion percentages with a skill breakdown. Words, Spelling, Missing word, and Sentences have equal weight; each family's distinct speaking/touch exercises stay separate. Phrases share sentence IDs and are counted once. Alphabet and Syllables are language-wide decks outside these themed-level percentages. The selector loads level inventories on demand. See the [learning model](LEARNING-MODEL.md) for the exact formula and its limits.
 

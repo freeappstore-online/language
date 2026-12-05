@@ -9,6 +9,7 @@ import { recordDailyTurn } from '../services/dailyStats.ts'
 import { useMastery } from './useMastery.ts'
 import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
 import type { PracticeInputMode, FlashcardSpeechExercise } from '../services/settings.ts'
+import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 export type AnswerResult = 'correct' | 'wrong' | null
 export interface Feedback { nativeWord: string; correctAnswer: string; correct: boolean }
@@ -55,7 +56,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     loadLevel(level).then((w) => {
       if (cancelled) return
       setWords(w)
-      const eligible = w.filter(card => !isMastered(card.word))
+      const eligible = w.filter(card => !isMastered(wordMasteryKey(card, nativeLang, targetLang)))
       const card = eligible.find(card => card.word === initialItem) ?? (eligible.length ? pickWeightedCard(eligible, wordStatsRef.current) : undefined)
       setRound(card ? getFlashCardRound(nativeLang, targetLang, w, undefined, card) : null)
       setLoaded(true)
@@ -76,7 +77,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
 
   const advanceToNext = useCallback((excludeCard?: FlashCard, statsOverride?: WordStatsMap) => {
     const stats = statsOverride ?? wordStatsRef.current
-    const eligible = words.filter(card => !isMastered(card.word))
+    const eligible = words.filter(card => !isMastered(wordMasteryKey(card, nativeLang, targetLang)))
     const nextCard = eligible.length ? pickWeightedCard(eligible, stats, excludeCard) : undefined
     setResult(null)
     setRetrying(false)
@@ -107,7 +108,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     setFeedback(retry ? null : { nativeWord: cardDisplay.text, correctAnswer, correct })
     if (!retry) {
       recordDailyTurn('flashcards', correct)
-      if (correct) recordSuccess(round.card.word)
+      if (correct) recordSuccess(wordMasteryKey(round.card, nativeLang, targetLang))
       scoresRef.current = recordAnswer(scoresRef.current, correct)
       nextWordStats = recordWordAnswer(wordStatsRef.current, round.card.word, correct)
       wordStatsRef.current = nextWordStats
@@ -143,10 +144,10 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     feedbackTimer.current = window.setTimeout(() => setFeedback(null), 3500)
 
     return correct
-  }, [advanceToNext, correctDelay, onTransitionStart, recordSuccess, result, round, shouldRetry, targetLang, transitioning, words, wrongDelay])
+  }, [advanceToNext, correctDelay, nativeLang, onTransitionStart, recordSuccess, result, round, shouldRetry, targetLang, transitioning, words, wrongDelay])
 
   const focusCard = useCallback((card: FlashCard) => {
-    if (isMastered(card.word)) return
+    if (isMastered(wordMasteryKey(card, nativeLang, targetLang))) return
     advanceTimers.current.forEach(t => window.clearTimeout(t))
     advanceTimers.current = []
     window.clearTimeout(feedbackTimer.current)

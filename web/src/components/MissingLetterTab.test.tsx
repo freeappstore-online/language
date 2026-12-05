@@ -6,6 +6,8 @@ import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 import { masteryScope, recordMasterySuccess, loadMastery } from '../services/mastery.ts'
+import { loadLevel } from '../services/vocabulary.ts'
+import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
   speak: vi.fn().mockResolvedValue(undefined),
@@ -176,5 +178,25 @@ it('retires the final unmastered Spelling word, resets this exercise, and resume
   await act(async () => {})
   expect(view.container.querySelector('.card-text-choices')).toBeInTheDocument()
   expect(loadMastery(scope)).toEqual({})
+  view.unmount()
+})
+
+it('keeps distinct Spelling forms eligible without changing score-reporting identifiers', async () => {
+  const flame = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'огонь' } }
+  const dismiss = { word: 'fire', emoji: '', translations: { en: 'fire', ru: 'увольнять' } }
+  vi.mocked(loadLevel).mockResolvedValueOnce([flame, dismiss])
+  const scope = masteryScope({ exercise: 'spelling', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  recordMasterySuccess(scope, 'fire')
+  recordMasterySuccess(scope, wordMasteryKey(flame, 'en', 'ru'))
+  const view = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled={false}
+    inputMode="keyboard" uiLang="en" level={1} masteryThreshold={1} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('у▢ольнять')
+  fireEvent.click(view.container.querySelector('.card-text-choices')!.closest('button')!)
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+  expect(screen.getByRole('status')).toHaveTextContent('mastered this deck')
+  expect(loadMastery(scope)[wordMasteryKey(dismiss, 'en', 'ru')]).toBe(1)
+  expect(loadMastery(scope).fire).toBe(1)
+  expect(reportCardScore).toHaveBeenLastCalledWith('fire', true)
   view.unmount()
 })

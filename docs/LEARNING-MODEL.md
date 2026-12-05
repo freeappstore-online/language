@@ -42,7 +42,7 @@ The level percentage is the mean of available family fractions, multiplied by 10
 
 Example: Words 100%, Spelling 80%, Cloze 60%, Sentences 40% gives **70% level practice completion**. A 90% summary still has unfinished work; its breakdown should show where. The equal weights are an understandable product convention, not research-validated learning weights.
 
-Count a sentence ID once even if it appears under both Phrases and Sentences views. For the two existing sentence speech controls, an item counts as closed when either control's independent count reaches the goal; do not add two partial counts together. Word keys may belong to multiple themes, so closing the same scoped word can contribute to more than one level. Keep Alphabet and Syllables separate from themed-level percentages because they are language-wide foundations.
+Count a sentence ID once even if it appears under both Phrases and Sentences views. For the two existing sentence speech controls, an item counts as closed when either control's independent count reaches the goal; do not add two partial counts together. The same learned word form may belong to multiple themes, so closing it can contribute to more than one level. Different visible translations stay separate even when an English key repeats: learning `fire` as `огонь` cannot close `увольнять`. Keep Alphabet and Syllables separate from themed-level percentages because they are language-wide foundations.
 
 Changing the learning goal, language pair, exercise progress, or content membership can change the percentage. Adding useful material can legitimately reduce a previously complete level's percentage. Do not mix this measure with daily points or historical answer accuracy.
 

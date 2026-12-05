@@ -26,9 +26,9 @@ export function useLevelMastery(levels: readonly number[], currentLevel: number,
     const worker = async () => {
       while (!cancelled && queue.length) {
         const level = queue.shift()!
-        const key = `${level}:${targetLang}`
+        const key = JSON.stringify([level, nativeLang, targetLang])
         try {
-          const inventory = await loadLevelInventory(level, targetLang)
+          const inventory = await loadLevelInventory(level, targetLang, nativeLang)
           if (!cancelled) {
             setContent(previous => previous[key] === inventory ? previous : { ...previous, [key]: inventory })
             setErrors(previous => {
@@ -45,7 +45,7 @@ export function useLevelMastery(levels: readonly number[], currentLevel: number,
     }
     void Promise.all([worker(), worker()])
     return () => { cancelled = true }
-  }, [currentLevel, levelsKey, open, targetLang])
+  }, [currentLevel, levelsKey, nativeLang, open, targetLang])
 
   // Storage is external state: menu opening and change notifications invalidate
   // this snapshot even when the scope is unchanged. Inventory arrivals do not.
@@ -54,10 +54,10 @@ export function useLevelMastery(levels: readonly number[], currentLevel: number,
   const summaries = useMemo(() => {
     const options = { nativeLang, targetLang, masteryThreshold }
     return Object.fromEntries(levelsKey.split(',').map(Number).flatMap(level => {
-      const inventory = content[`${level}:${targetLang}`]
+      const inventory = content[JSON.stringify([level, nativeLang, targetLang])]
       return inventory ? [[level, computeLevelCompletion(inventory, options, progress)]] : []
     }))
   }, [content, levelsKey, masteryThreshold, nativeLang, progress, targetLang])
 
-  return { summaries, errors: Object.fromEntries(levels.map(level => [level, errors[`${level}:${targetLang}`] ?? false])) }
+  return { summaries, errors: Object.fromEntries(levels.map(level => [level, errors[JSON.stringify([level, nativeLang, targetLang])] ?? false])) }
 }
