@@ -1,0 +1,52 @@
+# Practice and preferences
+
+## Modes
+
+| Mode | Touch input | Speak input |
+| --- | --- | --- |
+| Words | Swipe, tap an inside-card meaning choice, or use left/right arrow keys. Illustrations are hidden so the picture cannot reveal the answer. | Repeat the target word, or select the separate exercise that asks for its native-language meaning. |
+| Alphabet | Choose the letter's reading. For example, Russian Я offers `ya` and `a`. | Say the letter or its name. |
+| Russian Syllables | Choose the syllable's reading. | Say the example word; only its initial syllable is checked. |
+| Spelling | Choose the missing letter. | Say the missing letter or its accepted letter name. The whole-word audio is a cue, not an accepted whole-word answer. |
+| Missing word (Cloze) | Choose the omitted word. | Say the missing word; recognized text appears in that word's gap. |
+| Sentences | A genuine touch-only answer builder is **not implemented**; the current manual control still records speech. | Repeat a sentence and receive a word-by-word transcript comparison. |
+
+Words, Alphabet, and Syllables use larger Touch cards with the choices inside the card bottom. Answer buttons also support starting a swipe. Spelling and Cloze keep their existing inside-card choices. A drag suppresses its resulting button click, while a tap still chooses an answer.
+
+Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. In the manual Sentences control, press and hold Enter/Space on the microphone to record, then release to stop; this still requires speech and is not a touch-only sentence builder.
+
+Alphabet decks are offered only for supported target languages. Their readings use conventional Latin spellings, not a complete phonetic conversion into every possible native language. Russian Syllables show context such as **МЕ**нять: an STT result beginning with `ме`, including `меня`, passes; `не`, Latin `ne`, `поменять`, and `это меня` do not. This is a check of recognized text, not a measurement of pronunciation acoustics. The matcher preserves the distinction between `е` and `ё`.
+
+## Words card content
+
+Pronunciation cards in Speak mode show the illustration, target word, reading where available, and native-language translation. Recognized speech sits beside the reading. The native translation remains visible with **Listen first**; Listen first hides the target word and reading until the turn is completed. In the separate “say the meaning” exercise, the native answer is withheld until completion so it does not give away the answer.
+
+Touch cards show no answer-revealing picture and no additional inline native answer. Their two choices are native meanings. Tap the neutral dictionary icon to open the word reference sheet. **Word reference default → Translation** selects the sheet's initial tab; it is not an inline-translation visibility setting.
+
+## Preferences
+
+Preferences has one set of learning, answer, and interface language controls. Practice pages retain their contextual toolbar; Preferences does not duplicate it.
+
+- **Card appearance:** separate font and size controls for prompt, reading, choices, answer, and feedback, plus illustration size. UI label size and overall content size are separate controls.
+- **Word audio / speech speed:** enable card prompts and choose a playback speed. Independent English and learning-language audio tests are available in the speech-speed panel, even when card audio is off.
+- **Listen first:** hides the Words target text and reading until answering; enabling it also enables word audio.
+- **Attempts per card:** one, two, or three attempts; the default is one. A failed attempt retries the same card while attempts remain. This applies to all scored practice, including Alphabet and Syllables.
+- **Show skip button:** shows or hides Skip across practice sections. Skips do not award or deduct daily points.
+- **Microphone mode:** Auto or Hold. iOS Chrome uses an explicit **Tap to speak** start in Auto mode to avoid automatically restarting capture on every card. The browser owns its native microphone indicators and permission UI.
+- **Card delay, theme, motion, and surface style:** control feedback timing and presentation.
+
+## Scores and statistics
+
+Statistics live on the dedicated Stats page, opened from the toolbar. Practice cards do not contain the old statistics panels or Spelling-only stats bar.
+
+A completed successful turn earns **+1 point**. A turn that uses all allowed attempts without success earns **−1 point**. Intermediate failures and skips score zero. Sentence turns use the existing 70% transcript-match pass threshold. Daily totals include Words, Spelling, Cloze, Sentences, Alphabet, and Syllables and follow the device's local calendar date.
+
+Daily history and settings are saved in this browser's localStorage. Per-word/per-sentence statistics and anonymous cloud reporting are separate from the daily-points ledger; daily points are not a cross-device account balance. The detailed Stats mode selector covers Words, Spelling, Cloze, and Sentences; Alphabet and Syllables contribute to the daily totals without separate word-stat rows.
+
+## Mobile and offline limits
+
+The installed app name is **Language**. The manifest requests a black splash background. OS-created icons, splash screens, and system navigation bars may retain cached metadata or apply platform-specific styling; desktop/headless checks do not verify those native surfaces.
+
+The service worker caches the app shell and fetched assets. Previously loaded content can work offline; an unvisited level, dictionary lookup, remote browser voice, or speech-recognition service may still need a connection. See [audio diagnostics](AUDIO.md) for silent playback and slow-network behavior.
+
+A touch-only Sentences word builder remains a design follow-up in [#16](https://github.com/freeappstore-online/language/issues/16). Shared vocabulary publication and broader illustration review are tracked separately in [#19](https://github.com/freeappstore-online/language/issues/19) and [#20](https://github.com/freeappstore-online/language/issues/20).

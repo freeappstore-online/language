@@ -1,99 +1,78 @@
-# FreeLanguageApp Architecture
+# Language architecture
 
-Hosted at https://language.freeappstore.online from `freeappstore-online/language`.
-A single-page React app deployed to Cloudflare R2, with a Workers + D1 backend.
+Language is a React/TypeScript single-page PWA hosted at [language.freeappstore.online](https://language.freeappstore.online), from `freeappstore-online/language`. Vite builds the frontend; the repository's GitHub workflow deploys it through FAS to Cloudflare R2. An optional Cloudflare Worker with D1 receives anonymous progress reports.
 
-## Tabs
+## Routes and composition
 
-### 1. Cards (Flashcards)
-- **What**: Show a word in target language, swipe left/right to choose the native language meaning
-- **Content**: 986 word cards covering 821 distinct words across 20 levels
-- **Levels**: Basics, Daily Life, Actions, Society, Nature, Food, Sports, School, Shopping, Home, Health, City, Environment, Animals, Feelings, Work, Media, Time, Relationships, Abstract
-- **Smart selection**: Weighted by error rate + time since last seen. Words you struggle with appear more often
-- **Transliteration**: Runtime library (`transliteration` npm) for non-Latin scripts — no baked data
-- **Audio**: Browser TTS, tap card to replay, mute toggle in top bar
-- **Listen-only mode**: Hides card text, forces answer from audio only
-- **Dictionary**: Tap emoji to look up word definition/synonyms/translations
-- **Stats**: Per-word correct/wrong tracking in localStorage, sortable stats panel
-- **Cloud**: Anonymous device-ID, scores reported to Cloudflare D1
+`web/src/useAppState.ts` owns History API navigation, selected practice items, sentence-length filters, and active settings. `App.tsx` passes that state into `shells/AppShell.tsx`; `components/TabContent.tsx` lazy-loads the active screen.
 
-### 2. Spelling (Missing Letters)
-- **What**: Word shown with missing letters, swipe to choose the correct letter
-- **Content**: Same 986 word cards as flashcards
-- **Scoring**: Same per-word stats system
+| Route | Screen / behavior |
+| --- | --- |
+| `/`, `/cards` | Words, or the selected Alphabet/Syllables deck when supported |
+| `/spelling` | Missing-letter practice; `/missing-letters` is an alias |
+| `/cloze` | Missing-word practice |
+| `/sentences` | Sentence pronunciation; `?length=short` selects sentences of at most three English words |
+| `/phrases`, `/speak` | Sentence aliases; `/phrases` selects the short filter |
+| `/preferences` | Appearance, language, input, audio, attempts, and Skip settings |
+| `/stats` | Daily totals and detailed statistics; `?mode=...&length=...` preserves the source view |
 
-### 3. Missing word (Fill in the Blank)
-- **What**: Sentence with a missing word, swipe to choose the correct word
-- **Content**: Sentence data with gaps
-- **Voice mode**: Say the missing word instead of swiping
+Stats can open a specific word or sentence for practice using `?item=...`. Preferences returns to the previous practice screen. User-facing behavior and current gaps are described in [Practice](PRACTICE.md).
 
-### 4. Sentences (Speak)
-- **What**: Hear a sentence in target language, speak it back, get word-by-word scoring
-- **Content**: 400 sentences across 20 levels, 20 sentences per level
-- **Scoring**: Web Speech API transcribes user attempt, compared word-by-word
-- **Real-time**: Shows transcription as you speak (blue italic)
-- **Word diff**: Green (correct) / red (wrong) per word, shows what was misheard
-- **Smart selection**: Weighted by average score + time since last seen
-- **Stats**: Per-sentence tracking (attempts, best/avg/last score)
+## Practice modules
 
-### 5. Preferences
-- Theme (system/light/dark), label size, content size, motion, surface
-- Language defaults (native + target)
-- Audio toggle, input mode (keyboard/voice)
+| Responsibility | Main code |
+| --- | --- |
+| Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
+| Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
+| Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
+| Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
+| Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
+| Shared speech lookup / ready-recording preload / playback | `services/sharedSpeech.ts`, `services/speechPreload.ts`, `services/speech.ts` |
+| Alphabet reading choices and Russian prefix matching | `services/alphabetQuiz.ts`, `services/syllableSpeech.ts` |
+| Dictionary sheet, transcript, microphone/speaker, Skip, illustration rendering | `components/practice/` |
+| Daily ledger and detailed statistics | `services/dailyStats.ts`, `scores.ts`, `clozeStats.ts`, `sentenceStats.ts`, `components/StatsTab.tsx` |
 
-## Tech Stack
+Words, Spelling, Cloze, Sentences, and Alphabet/Syllables each retain mode-specific rendering and grading. Reuse the shared policies above rather than adding a second gesture or speech state machine inside a tab. A turn is recorded only after success or exhausted attempts; skips and intermediate retries do not count.
 
-### Frontend
-- React 19 + TypeScript 6
-- Vite 8 (build tool)
-- Tailwind CSS v4 (styling — `@layer base` required for cascade)
-- No router library — History API + `window.location.pathname`
+Speech playback is a singleton external store subscribed through `useSpeech.ts`. Explicit audio controls use `speakFromGesture`; automatic prompt hooks use `speak`. Playback errors, including a silent startup timeout, remain visible and can be retried. Prompt completion controls microphone startup, so a failed prompt must not be treated as successfully heard. See [Audio](AUDIO.md).
 
-### Backend
-- **Cloudflare Workers**: REST API (`freelang-api.serge-the-dev.workers.dev`)
-- **Cloudflare D1**: SQLite database (users, word_stats, sentence_stats)
+## Content and loading
 
-### Data
-- Vocabulary: TypeScript files in `web/src/data/level{1-20}.ts`
-- Sentences: TypeScript files in `web/src/data/sentences{1-20}.ts`
-- Each file code-split by Vite (lazy loaded ~7-8KB gzipped each)
-- All preloaded in background via `requestIdleCallback`
+- `data/level1.ts`–`level20.ts`: 986 word cards and 821 distinct English keys, with translations in 16 languages. Repeated English keys are not necessarily interchangeable senses.
+- `data/sentences1.ts`–`sentences20.ts`: 400 sentences. `services/practiceContent.ts` loads and caches levels and applies short/long filtering using English word counts.
+- `data/alphabet.ts` and `data/syllables.ts`: curated letter readings and Russian context words.
+- `services/vocabulary.ts`: word-level loading, display text/reading, and answer choice construction. Explicit card readings take precedence over runtime fallback.
+- `services/translit.ts`: fallback runtime transliteration, with a bounded 256-entry in-memory LRU keyed by exact text and language; inputs longer than 1,024 characters bypass the cache.
+- `services/wordIllustrations.ts` and `components/practice/WordIllustration.tsx`: explicitly reviewed illustrations with emoji fallback. See [illustration licences and review scope](ILLUSTRATIONS.md).
 
-### PWA
-- Service worker: network-first for assets, SPA fallback for navigation
-- Manifest: standalone, portrait, starts at /cards
-- Works offline after first visit
+Vocabulary and sentence levels load on demand through dynamic imports and are cached in memory. A first visit does not download every level or every recording. The active Words deck can preload ready recordings using two bounded background workers.
 
-## Mobile UI Rules
+`useCardRound` initializes stored scores lazily and memoizes the current display text/reading, avoiding repeated storage reads and text transformation during drag renders. These changes preserve card content; they do not reduce the transliteration library's initial bundle size.
 
-1. **Top bar**: ALL control buttons (flag, level, mode, mute, headphones, stats)
-2. **Middle**: ONLY cards + feedback text + action buttons (mic/speaker/next)
-3. **Bottom bar**: Tab navigation (icons only, no labels)
-4. **No vertical scroll** on practice tabs (`overflow: hidden`)
-5. **No text selection** (`user-select: none`, except inputs)
-6. **No zoom** (`touch-action: manipulation`)
-7. **Dark Reader blocked** (`<meta name="darkreader-lock">`)
+## Persistence and backend
 
-## Cloud API
+Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
 
-### Endpoints (Workers)
-- `POST /api/user` — Register/update anonymous user (device ID)
-- `POST /api/score` — Report card answer (word, correct/wrong)
-- `POST /api/sentence-score` — Report sentence attempt (id, score)
-- `GET /api/leaderboard` — Top users sorted by score/words/streak
-- `GET /api/my-stats` — User's word + sentence stats from cloud
+`services/cloud.ts` calls the optional Worker at `https://freelang-api.serge-the-dev.workers.dev`. The frontend can register an anonymous device and report completed card/sentence results. The backend source and schema are in `worker/`.
 
-### Database (D1)
-- `users` — id, display_name, total_score, words_learned, streak, etc.
-- `word_stats` — user_id, word, correct, wrong, last_seen
-- `sentence_stats` — user_id, sentence_id, attempts, best_score, total_score
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/user` | Register/update an anonymous device |
+| `POST /api/score` | Report a word-card result |
+| `POST /api/sentence-score` | Report a sentence result |
+| `GET /api/leaderboard` | Read anonymous rankings |
+| `GET /api/my-stats` | Read device-specific cloud statistics |
 
-## Key Design Decisions
+These reports do not provide account login or cross-device synchronization of the local daily ledger. Failed network reporting does not block normal practice.
 
-- **No registration for free app** — anonymous device ID, zero friction
-- **All data local-first** — localStorage for stats, cloud sync is fire-and-forget
-- **Code-split vocabulary** — each level loads on demand, cached by service worker
-- **Runtime transliteration** — npm library, not baked into word data
-- **Browser TTS** — uses the device’s available voices
-- **Cloudflare free tier** — hard limits, no surprise charges
-- **Single codebase** — responsive, not separate mobile/desktop apps
+## PWA and responsive layout
+
+`web/public/manifest.json` defines the installed **Language** name, standalone portrait display, `/cards` start URL, icons, and black splash background. Theme metadata follows the selected light/dark appearance separately from the splash background.
+
+`web/public/sw.js` uses network-first app navigation with a cached shell fallback, cache-first immutable hashed assets, and network-first other GET assets. Standalone HTML documents such as `/illustrations.html` keep their own cache key. Offline availability depends on what has already been fetched; remote speech, dictionary, and cloud services are not guaranteed offline.
+
+The app uses a practice toolbar, a card area that can scroll when needed, and labelled bottom navigation. Card content should wrap at narrow widths and enlarged font sizes; do not force a no-scroll layout that clips controls. WebKit standalone viewport handling and safe-area spacing are platform-specific. Native iOS audio, microphone UI, and Android/iOS installed surfaces require physical-device checks in addition to browser tests.
+
+## Checks and release
+
+See the [README](../README.md#checks) for commands and the repository [delivery instructions](../AGENTS.md). Push reviewed commits on `main`, monitor **Deploy to R2** and **Platform Compliance**, then verify the deployed assets and affected flows. The frontend's normal release workflow does not deploy unrelated Worker schema changes automatically.

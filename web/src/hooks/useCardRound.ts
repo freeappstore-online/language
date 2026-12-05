@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { getFlashCardRound, getCardDisplay, loadLevel, getLoadedWords } from '../services/vocabulary.ts'
 import { loadScores, recordAnswer, loadWordStats, recordWordAnswer, pickWeightedCard, type WordStatsMap } from '../services/scores.ts'
 import { reportCardScore } from '../services/cloud.ts'
@@ -24,7 +24,8 @@ interface UseCardRoundOptions {
 export function useCardRound({ initialItem, level, nativeLang, targetLang, correctDelay = 400, wrongDelay = 1100, attemptLimit = 1, onTransitionStart }: UseCardRoundOptions) {
   const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
   const [round, setRound] = useState<FlashCardRound | null>(null)
-  const scoresRef = useRef(loadScores())
+  const [initialScores] = useState(loadScores)
+  const scoresRef = useRef(initialScores)
   const [wordStats, setWordStats] = useState<WordStatsMap>(loadWordStats)
   const [result, setResult] = useState<AnswerResult>(null)
   const [transitioning, setTransitioning] = useState(false)
@@ -144,7 +145,7 @@ export function useCardRound({ initialItem, level, nativeLang, targetLang, corre
     setRound(getFlashCardRound(nativeLang, targetLang, words, undefined, card))
   }, [nativeLang, targetLang, words, resetAttempts])
 
-  const display = round ? getCardDisplay(round.card, targetLang) : null
+  const display = useMemo(() => round ? getCardDisplay(round.card, targetLang) : null, [round, targetLang])
   const correctAnswer = round ? (round.card.translations[nativeLang] ?? round.card.word) : ''
 
   return {

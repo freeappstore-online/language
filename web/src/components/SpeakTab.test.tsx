@@ -34,6 +34,36 @@ const props = {
   onLengthFilterChange: vi.fn(),
 }
 
+it.each(['Enter', ' '])('preserves focused sentence button activation for %j without skipping or recording', async key => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled />)
+  await act(async () => {})
+  const prompt = view.container.querySelector('.card-text-prompt')!
+  prompt.closest('button')!.focus()
+  expect(fireEvent.keyDown(prompt, { key })).toBe(true)
+  expect(speech.startListening).not.toHaveBeenCalled()
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  fireEvent.click(prompt)
+  expect(speech.speak).toHaveBeenCalledTimes(2)
+  view.unmount()
+})
+
+it.each(['Enter', ' '])('allows holding the manual sentence microphone with %j and retains card shortcuts', async key => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  expect(fireEvent.keyDown(mic, { key })).toBe(false)
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  expect(fireEvent.keyUp(mic, { key })).toBe(false)
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+  fireEvent.keyDown(view.container.querySelector('.card-text-answer')!, { key: 'Enter' })
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+  view.unmount()
+})
+
 it('retries an incomplete automatic sentence and advances once the attempt limit is reached', async () => {
   const view = render(<SentencesTab {...props} inputMode="speak" audioEnabled={false} attemptLimit={2} wrongDelay={700} />)
   await act(async () => {})

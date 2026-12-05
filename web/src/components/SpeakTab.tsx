@@ -244,10 +244,14 @@ export function SentencesTab({
         goNext()
         return
       }
+      if (target?.closest('button, a, [role="button"], [role="dialog"]')) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Enter') { e.preventDefault(); goNext() }
       if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); startRecording() }
     }
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable], button, a, [role="button"], [role="dialog"]')) return
       if (inputMode === 'keyboard' && (e.key === ' ' || e.key === 'ArrowDown')) { e.preventDefault(); stopRecording() }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -366,10 +370,21 @@ export function SentencesTab({
                 <Volume2 className="h-5 w-5" strokeWidth={2} />
               </button>
               <button
+                type="button"
                 className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${sp.isListening ? 'border-[var(--error)] bg-[var(--error)] text-white pulse-ring' : 'border-[var(--accent)] bg-[var(--accent)] text-white'}`}
                 aria-label={t(uiLang, 'holdToSpeak')}
                 disabled={!!attempt || transitioning}
                 onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); startRecording() }} onPointerUp={stopRecording} onPointerCancel={stopRecording} onLostPointerCapture={stopRecording} onBlur={stopRecording}
+                onKeyDown={event => {
+                  if (event.key !== ' ' && event.key !== 'Enter') return
+                  event.preventDefault()
+                  if (!event.repeat) startRecording()
+                }}
+                onKeyUp={event => {
+                  if (event.key !== ' ' && event.key !== 'Enter') return
+                  event.preventDefault()
+                  stopRecording()
+                }}
               >
                 <Mic className="h-6 w-6" strokeWidth={2.2} />
               </button>

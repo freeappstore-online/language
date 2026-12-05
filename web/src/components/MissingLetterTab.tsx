@@ -189,6 +189,7 @@ export function MissingLetterTab({
       if (event.key === 'ArrowRight') { event.preventDefault(); handleAnswer('right') }
       if (event.key === 'ArrowUp' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.leftOption, targetLang, speechRate) }
       if (event.key === 'ArrowDown' && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.rightOption, targetLang, speechRate) }
+      if (activationKey && target?.closest('button, a, [role="button"], [role="dialog"]')) return
       if (activationKey && audioEnabled) { event.preventDefault(); void speech.speakFromGesture(round.displayText, targetLang, speechRate) }
     }
     window.addEventListener('keydown', onKeyDown)

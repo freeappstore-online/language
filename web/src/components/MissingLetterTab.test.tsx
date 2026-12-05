@@ -26,6 +26,23 @@ vi.mock('../services/vocabulary.ts', async (original) => {
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); vi.useFakeTimers(); vi.spyOn(Math, 'random').mockReturnValue(0) })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
+it.each(['Enter', ' '])('preserves native %j activation for touch answer and Skip buttons with audio enabled', async key => {
+  const view = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled inputMode="keyboard" uiLang="en" level={1} />)
+  await act(async () => {})
+  const choice = view.container.querySelector('.card-text-choices')!.closest('button')!
+  const promptCalls = vi.mocked(speech.speak).mock.calls.length
+  choice.focus()
+  expect(fireEvent.keyDown(choice, { key })).toBe(true)
+  expect(speech.speak).toHaveBeenCalledTimes(promptCalls)
+  expect(view.container.querySelector('[data-result]')).toBeNull()
+  const skip = screen.getByRole('button', { name: 'Skip' })
+  expect(fireEvent.keyDown(skip, { key })).toBe(true)
+  fireEvent.click(choice)
+  expect(view.container.querySelector('[data-result="correct"]')).toBeInTheDocument()
+  expect(dailyTotals(loadDailyStats()).points).toBe(1)
+  view.unmount()
+})
+
 it.each(['auto', 'hold'] as const)('recognizes target-language interim speech and advances once in %s mode', async micMode => {
   const { container, unmount } = render(<MissingLetterTab nativeLang="en" targetLang="ru" audioEnabled inputMode="speak" micMode={micMode}
     uiLang="en" level={1}  correctDelay={400} />)

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCardRound } from './useCardRound.ts'
-import type { WordStatsMap } from '../services/scores.ts'
+import { loadScores, type WordStatsMap } from '../services/scores.ts'
 import type { FlashCard, FlashCardScore } from '../types.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
@@ -27,7 +27,7 @@ vi.mock('../services/vocabulary.ts', () => ({
 }))
 
 vi.mock('../services/scores.ts', () => ({
-  loadScores: () => ({ correct: 0, total: 0 }),
+  loadScores: vi.fn(() => ({ correct: 0, total: 0 })),
   recordAnswer: (prev: FlashCardScore) => prev,
   loadWordStats: () => ({}),
   recordWordAnswer: (prev: WordStatsMap) => prev,
@@ -54,6 +54,22 @@ describe('useCardRound', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('loads stored scores once and reuses prompt display data until the card or language changes', async () => {
+    const { result, rerender } = renderHook(({ targetLang }) => useCardRound({
+      level: 1, nativeLang: 'en', targetLang,
+    }), { initialProps: { targetLang: 'ru' } })
+    await act(async () => { await vi.runAllTimersAsync() })
+    const display = result.current.display
+    rerender({ targetLang: 'ru' })
+    expect(result.current.display).toBe(display)
+    expect(loadScores).toHaveBeenCalledTimes(1)
+    rerender({ targetLang: 'en' })
+    await act(async () => { await vi.runAllTimersAsync() })
+    expect(result.current.display).not.toBe(display)
+    expect(result.current.display?.text).toBe('cat')
+    expect(loadScores).toHaveBeenCalledTimes(1)
   })
 
   it('loads words and sets initial round', async () => {

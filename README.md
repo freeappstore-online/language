@@ -1,21 +1,49 @@
 # Language
 
-Flashcards, cloze exercises, and speech practice across multiple languages.
+A language-practice PWA with Words, Alphabet, Russian Syllables, Spelling, Missing word, and sentence pronunciation exercises.
 
-**Category:** Learning  
-**Live:** [language.freeappstore.online](https://language.freeappstore.online)
+**Live:** [language.freeappstore.online](https://language.freeappstore.online) · **Category:** Learning
+
+The curated local content contains 986 word cards (821 distinct English keys), 400 sentences, and translations in 16 languages. Ready pronunciation recordings come from the shared FAS speech catalog; browser speech supplies the fallback.
 
 ## Development
 
-```bash
+Use Node 22 and pnpm 9.15.4. The app package declares Node ≥20.19; the audio-maintenance scripts use Node 22's TypeScript stripping.
+
+```sh
 pnpm install
 pnpm dev
 ```
 
-## Deploy
+`pnpm dev` starts the Vite web app. The optional anonymous-progress backend lives in `worker/`; its endpoint is configured in `web/src/services/cloud.ts`.
 
-Push to main — auto-deploys to R2 via GitHub Actions.
+## Checks
+
+```sh
+pnpm test
+pnpm --filter @freelanguageapp/web lint
+pnpm build
+node --experimental-strip-types --test scripts/request-audio.test.mjs
+```
+
+The audio-script tests are read-only. Generation requests are a separate, explicitly operated workflow; see [audio operations](docs/AUDIO.md).
+
+## Delivery
+
+Commit and integrate reviewed changes into `main`, then push `origin/main`. GitHub Actions runs **Deploy to R2** and **Platform Compliance**. Check both workflows and verify the public app before reporting a change as live. The normal production path is the repository workflow, rather than the legacy `cf:deploy` convenience script.
+
+For card changes, check a narrow mobile viewport, enlarged card text, touch/swipe and keyboard input, retry limits, and scoring. Browser tests can model speech events but cannot prove audible playback or native home-screen appearance on an actual phone.
+
+## Documentation
+
+- [Practice modes, preferences, scoring, and known gaps](docs/PRACTICE.md)
+- [Architecture and code ownership](docs/ARCHITECTURE.md)
+- [Audio playback, diagnostics, and generation](docs/AUDIO.md)
+- [Illustration review and attribution](docs/ILLUSTRATIONS.md)
+- [Implemented work and open follow-ups](docs/ROADMAP.md)
+- [Refactoring approach](docs/REFACTOR-PLAN.md)
+- [Repository delivery instructions](AGENTS.md)
 
 ## License
 
-MIT
+Application code is MIT. Bundled third-party illustrations retain their own licences and credits; see [illustration documentation](docs/ILLUSTRATIONS.md) and the shipped [credit page](https://language.freeappstore.online/illustrations.html).

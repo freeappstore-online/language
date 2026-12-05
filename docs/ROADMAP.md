@@ -1,39 +1,41 @@
 # Roadmap
 
-## Done
-- [x] 986 word cards covering 821 distinct words across 20 themed levels (16 languages)
-- [x] 400 sentences across 20 levels (16 languages)
-- [x] Flashcard swipe game with smart card selection
-- [x] Spelling (missing letters) game
-- [x] Missing word (fill in blank) game
-- [x] Sentence pronunciation with word-by-word scoring
-- [x] Runtime transliteration for non-Latin scripts
-- [x] Per-word and per-sentence stats with sortable panels
-- [x] Listen-only mode (audio-only practice)
-- [x] Dictionary lookup (tap emoji)
-- [x] Keyboard/voice input modes
-- [x] Dark/light theme (OLED black, pure white)
-- [x] Label size + content size preferences
-- [x] PWA with offline support
-- [x] Cloudflare D1 backend (anonymous leaderboard)
-- [x] Mobile-first UI: single top bar, no scroll on practice
+This file separates implemented behavior from open follow-ups. Repository issues carry current investigation and release evidence.
 
-## Next
-- [ ] Fix card vertical centering on all screen sizes
-- [ ] Consistent card design across all four practice tabs
-- [ ] More sentences (match 20 levels of words)
-- [ ] Google OAuth via Workers (no Firebase dependency)
-- [ ] Real-time multiplayer word challenges
-- [ ] Cloud sync of progress across devices
-- [ ] Spaced repetition algorithm (SM-2 or Leitner)
-- [ ] Export/import progress data
-- [ ] Accessibility audit (screen readers, keyboard nav)
-- [ ] Performance audit (Core Web Vitals)
+## Implemented
 
-## Ideas
-- Achievement badges for milestones
-- Daily streak rewards
-- Friend challenges (1v1 word battles)
-- Custom word lists (user-created levels)
-- Pronunciation accuracy scoring (beyond word matching)
-- Integration with language certification levels (A1-C2)
+- 986 word cards covering 821 distinct English keys across 20 themed levels; 400 sentences; translations in 16 languages.
+- Words Touch meaning choices, with answer-revealing pictures hidden; Speak pronunciation and native-meaning exercises.
+- Inline native translation for Words pronunciation, plus recognized speech beside the reading.
+- Alphabet reading-choice quizzes and Russian Syllables with example words and initial-syllable text matching.
+- Spelling and Missing word exercises with touch and speech input; recognized Cloze text fills the actual missing-word gap.
+- Inside-card choices and swipe-from-answer support; larger Touch surfaces for Words, Alphabet, and Syllables.
+- One/two/three attempts, consistent Skip visibility, and terminal-turn daily points (+1 success / −1 exhausted attempts).
+- Dedicated Stats page with daily totals/history and detailed word/sentence views.
+- Independent choices font/size and other card appearance controls; language, theme, motion, timing, and input preferences.
+- Shared FAS recording lookup and ready-clip preloading for Words, with browser-speech fallback and visible retry/diagnostic controls.
+- Installed app name Language, black manifest splash background, responsive toolbar, and platform-specific viewport/theme handling.
+- Anonymous progress-reporting backend and service-worker caching of fetched content.
+- Correct floor illustration with attribution; broader semantic review is still open.
+
+## Active follow-ups
+
+| Work | Status / issue |
+| --- | --- |
+| Genuine touch-only sentence exercise | Word-tile builder design; not implemented. [#16](https://github.com/freeappstore-online/language/issues/16) |
+| Audio latency and recording coverage | Ready Words clips are preloaded; unavailable/generated-pending content still uses browser speech. [#5](https://github.com/freeappstore-online/language/issues/5), [#18](https://github.com/freeappstore-online/language/issues/18) |
+| iOS audible playback and repeated microphone UI | App-side retry/gesture and explicit-start controls exist; physical-device confirmation is still needed. [#23](https://github.com/freeappstore-online/language/issues/23), [#25](https://github.com/freeappstore-online/language/issues/25) |
+| Installed mobile viewport/system bars | App-side layout/theme fixes need native home-screen verification. [#22](https://github.com/freeappstore-online/language/issues/22), [#24](https://github.com/freeappstore-online/language/issues/24) |
+| Shared vocabulary/content packs | Assessment exists; no shared vocabulary migration/publication has shipped. [#19](https://github.com/freeappstore-online/language/issues/19) |
+| Broader illustration review | Two floor entries reviewed; remaining card mappings are not semantically approved. [#20](https://github.com/freeappstore-online/language/issues/20) |
+
+## Future candidates
+
+- Account-based cross-device progress sync and export/import.
+- A formal spaced-repetition algorithm beyond the existing weighted selection.
+- Accessibility review across keyboard, screen readers, text scaling, and reduced motion.
+- Measured startup/performance improvements and broader offline-content support.
+- More sentence content, custom word lists, and new language decks.
+- Pronunciation assessment beyond matching recognized text.
+
+These are candidates, not release commitments. Multiplayer, social challenges, achievements, and certification-level mappings need separate product decisions.
