@@ -1,6 +1,6 @@
 {
-  "name": "Language Practice",
-  "short_name": "Language Practice",
+  "name": "Language",
+  "short_name": "Language",
   "description": "Language practice with flashcards, voice, and translation",
   "id": "/",
   "start_url": "/cards",
