@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Tap the speaker to hear the prompt, then tap the mic to answer.",
+  "autoCaptureTapDetail": "Tap to start listening; answers are checked automatically.",
+  "tapToSpeak": "Tap to speak",
+  "stopListening": "Stop listening",
+  "tapMicrophoneHelp": "Tap the mic for each answer. This avoids automatic microphone pop-ups in this browser.",
   "illustrationCredits": "Illustration credits",
   "skipCard": "Skip",
   "showSkipButton": "Show skip button",

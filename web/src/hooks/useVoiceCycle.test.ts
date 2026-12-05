@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { speech } from '../services/speech.ts'
 import { useVoiceCycle } from './useVoiceCycle.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { FlashCardRound } from '../types.ts'
 
 vi.mock('../services/speech.ts', () => ({ speech: {
@@ -10,8 +11,9 @@ vi.mock('../services/speech.ts', () => ({ speech: {
   startListening: vi.fn(), stopListening: vi.fn(), cancelListening: vi.fn(), stopSpeaking: vi.fn(),
 } }))
 vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
+vi.mock('../services/speechRecognitionPolicy.ts', () => ({ requiresExplicitSpeechStart: vi.fn(() => false) }))
 
-afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.mocked(requiresExplicitSpeechStart).mockReturnValue(false) })
 
 it('grades target pronunciation without waiting for a source-language meaning', async () => {
   vi.useFakeTimers()
@@ -197,5 +199,59 @@ it('speaks a separate prompt and lets the caller provide scored feedback', async
   act(() => capture[2]?.onInterim?.('ВИЖУ extra words'))
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'вижу')
   expect(playSpeechFeedback).not.toHaveBeenCalled()
+  unmount()
+})
+
+it('waits for an explicit mic start on each iOS Chrome card while preserving automatic grading', async () => {
+  vi.mocked(requiresExplicitSpeechStart).mockReturnValue(true)
+  const first: FlashCardRound = { card: { word: 'window', emoji: '🪟', translations: { ru: 'окно' } }, correctSide: 'left', leftOption: 'window', rightOption: 'door' }
+  const second: FlashCardRound = { ...first, card: { word: 'door', emoji: '🚪', translations: { ru: 'дверь' } } }
+  const onAnswer = vi.fn()
+  const { result, rerender, unmount } = renderHook(({ round }) => useVoiceCycle({
+    round, targetLang: 'ru', nativeLang: 'en', audioEnabled: true, micMode: 'auto', exercise: 'pronunciation',
+    speechRate: 0.9, active: true, transitioning: false, onAnswer,
+  }), { initialProps: { round: first } })
+  await act(async () => {})
+  expect(speech.speak).toHaveBeenCalledWith('окно', 'ru', 0.9)
+  expect(result.current).toMatchObject({ tapToStart: true, status: 'ready-repeat' })
+  expect(speech.startListening).not.toHaveBeenCalled()
+  act(() => result.current.pressMic())
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  expect(capture[2]?.continuous).toBe(false)
+  act(() => capture[1]('окно'))
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true, 'окно')
+  rerender({ round: second })
+  await act(async () => {})
+  expect(result.current.status).toBe('ready-repeat')
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  act(() => result.current.pressMic())
+  expect(speech.startListening).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(speech.startListening).mock.lastCall![0]).toBe('ru')
+  unmount()
+})
+
+it('does not automatically reopen iOS Chrome capture after silence, end, or permission denial', async () => {
+  vi.mocked(requiresExplicitSpeechStart).mockReturnValue(true)
+  const { capture, result, unmount } = renderFastCapture()
+  // Explicit-start mode does not create a capture until the user presses the mic.
+  expect(capture).toBeUndefined()
+  act(() => result.current.pressMic())
+  const first = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => first[2]?.onError?.('no-speech'))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  expect(result.current.status).toBe('ready-repeat')
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  act(() => result.current.pressMic())
+  const second = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => second[2]?.onEnd?.())
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  expect(result.current.status).toBe('ready-repeat')
+  expect(speech.startListening).toHaveBeenCalledTimes(2)
+  act(() => result.current.pressMic())
+  const third = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => third[2]?.onError?.('not-allowed'))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  expect(result.current.status).toBe('blocked')
+  expect(speech.startListening).toHaveBeenCalledTimes(3)
   unmount()
 })

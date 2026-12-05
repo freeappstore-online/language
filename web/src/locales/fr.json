@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Appuyez sur le haut-parleur pour écouter, puis sur le micro pour répondre.",
+  "autoCaptureTapDetail": "Appuyez pour écouter ; les réponses sont vérifiées automatiquement.",
+  "tapToSpeak": "Appuyer pour parler",
+  "stopListening": "Arrêter l’écoute",
+  "tapMicrophoneHelp": "Appuyez sur le micro pour chaque réponse afin d’éviter les demandes automatiques dans ce navigateur.",
   "skipCard": "Passer",
   "cardChoicesText": "Choix de réponse",
   "alphabet": "Alphabet",

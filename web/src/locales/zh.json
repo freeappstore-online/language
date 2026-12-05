@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "点按扬声器听题，再点按麦克风回答。",
+  "autoCaptureTapDetail": "点按开始聆听，回答会自动检查。",
+  "tapToSpeak": "点按后说话",
+  "stopListening": "停止聆听",
+  "tapMicrophoneHelp": "每次回答前请点按麦克风，避免此浏览器自动弹出麦克风提示。",
   "skipCard": "跳过",
   "cardChoicesText": "答案选项",
   "alphabet": "字母",

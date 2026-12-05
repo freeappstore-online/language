@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "スピーカーをタップして聞いた後、マイクをタップして答えてください。",
+  "autoCaptureTapDetail": "タップして聞き取り開始。回答は自動で判定されます。",
+  "tapToSpeak": "タップして話す",
+  "stopListening": "聞き取りを停止",
+  "tapMicrophoneHelp": "回答するたびにマイクをタップしてください。このブラウザでマイクの確認が自動表示されるのを防ぎます。",
   "skipCard": "スキップ",
   "cardChoicesText": "回答の選択肢",
   "alphabet": "かな",

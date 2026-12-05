@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Toca el altavoz para escuchar y luego el micrófono para responder.",
+  "autoCaptureTapDetail": "Toca para escuchar; las respuestas se comprueban automáticamente.",
+  "tapToSpeak": "Toca para hablar",
+  "stopListening": "Dejar de escuchar",
+  "tapMicrophoneHelp": "Toca el micrófono para cada respuesta. Así evitas avisos automáticos del micrófono en este navegador.",
   "skipCard": "Omitir",
   "cardChoicesText": "Opciones de respuesta",
   "alphabet": "Alfabeto",

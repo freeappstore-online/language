@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Tippe zum Anhören auf den Lautsprecher und zum Antworten auf das Mikrofon.",
+  "autoCaptureTapDetail": "Zum Zuhören tippen; Antworten werden automatisch geprüft.",
+  "tapToSpeak": "Zum Sprechen tippen",
+  "stopListening": "Zuhören beenden",
+  "tapMicrophoneHelp": "Tippe für jede Antwort auf das Mikrofon. So vermeidest du automatische Mikrofonmeldungen in diesem Browser.",
   "skipCard": "Überspringen",
   "cardChoicesText": "Antwortmöglichkeiten",
   "alphabet": "Alphabet",

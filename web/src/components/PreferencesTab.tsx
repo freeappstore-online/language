@@ -4,6 +4,7 @@ import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
 import { CardAppearanceControls } from './CardAppearanceControls.tsx'
 import { t } from '../services/i18n.ts'
+import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { Settings, ThemePreference, FontSizePreference, MotionPreference, SurfacePreference, PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
 
 export function PreferencesTab({
@@ -16,6 +17,7 @@ export function PreferencesTab({
   onClose: () => void
 }) {
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
+  const explicitMicStart = requiresExplicitSpeechStart()
 
   return (
     <div className="space-y-4">
@@ -202,7 +204,7 @@ export function PreferencesTab({
                 value={settings.flashcardMicMode}
                 onChange={(flashcardMicMode) => update({ flashcardMicMode })}
                 options={[
-                  { value: 'auto', label: tt('auto'), detail: tt('autoCaptureDetail') },
+                  { value: 'auto', label: tt('auto'), detail: tt(explicitMicStart ? 'autoCaptureTapDetail' : 'autoCaptureDetail') },
                   { value: 'hold', label: tt('holdToSpeak'), detail: tt('holdToSpeakDetail') },
                 ]}
               />

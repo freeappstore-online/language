@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Dotknij głośnika, aby posłuchać, a potem mikrofonu, aby odpowiedzieć.",
+  "autoCaptureTapDetail": "Dotknij, aby rozpocząć słuchanie; odpowiedzi są sprawdzane automatycznie.",
+  "tapToSpeak": "Dotknij, aby mówić",
+  "stopListening": "Zatrzymaj nasłuchiwanie",
+  "tapMicrophoneHelp": "Dotknij mikrofonu przed każdą odpowiedzią, aby uniknąć automatycznych komunikatów mikrofonu w tej przeglądarce.",
   "skipCard": "Pomiń",
   "cardChoicesText": "Opcje odpowiedzi",
   "alphabet": "Alfabet",

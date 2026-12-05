@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Dinlemek için hoparlöre, ardından yanıtlamak için mikrofona dokun.",
+  "autoCaptureTapDetail": "Dinlemeyi başlatmak için dokun; yanıtlar otomatik kontrol edilir.",
+  "tapToSpeak": "Konuşmak için dokun",
+  "stopListening": "Dinlemeyi durdur",
+  "tapMicrophoneHelp": "Her yanıt için mikrofona dokun. Böylece bu tarayıcıda otomatik mikrofon açılır pencereleri görünmez.",
   "skipCard": "Atla",
   "cardChoicesText": "Yanıt seçenekleri",
   "alphabet": "Alfabe",

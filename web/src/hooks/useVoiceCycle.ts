@@ -3,6 +3,7 @@ import { findMatchingSpeechPrefix, isSpeechMatch } from '../services/flashcardsV
 import { speech } from '../services/speech.ts'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
 import { getCardDisplay } from '../services/vocabulary.ts'
+import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { FlashcardMicMode, FlashcardSpeechExercise } from '../services/settings.ts'
 import type { FlashCardRound } from '../types.ts'
 
@@ -47,6 +48,7 @@ export function useVoiceCycle({
   const [transcript, setTranscript] = useState<{ round: FlashCardRound; lang: string; text: string; matches: boolean } | null>(null)
   const micControls = useRef<{ start: () => void; stop: () => void } | null>(null)
   const submitAnswer = useEffectEvent(onAnswer)
+  const tapToStart = micMode === 'auto' && requiresExplicitSpeechStart()
 
   useEffect(() => {
     if (!active || !round || transitioning) return
@@ -76,7 +78,7 @@ export function useVoiceCycle({
         return
       }
       if (error === 'no-speech') {
-        if (micMode === 'hold') { retry(); return }
+        if (micMode === 'hold' || tapToStart) { retry(); return }
         setStatus('waiting')
         speakTimer = window.setTimeout(retry, 250)
         return
@@ -123,6 +125,8 @@ export function useVoiceCycle({
             if (ended) finishCapture()
             else speech.stopListening()
           }
+        } else if (tapToStart) {
+          stopOnRelease = () => speech.stopListening()
         }
         setStatus('waiting')
         speech.startListening(lang, (text) => {
@@ -154,7 +158,7 @@ export function useVoiceCycle({
         })
       }
 
-      if (micMode === 'hold') {
+      if (micMode === 'hold' || tapToStart) {
         startOnPress = capture
         setStatus(stage === 'listening-repeat' ? 'ready-repeat' : 'ready-answer')
       } else {
@@ -197,9 +201,10 @@ export function useVoiceCycle({
       speech.cancelListening()
       speech.stopSpeaking()
     }
-  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, feedbackEnabled, micMode, nativeLang, promptText, restart, round, speechRate, targetLang, transitioning])
+  }, [active, audioEnabled, exercise, expectedTarget, fastMatch, feedbackEnabled, micMode, nativeLang, promptText, restart, round, speechRate, tapToStart, targetLang, transitioning])
 
   return {
+    tapToStart,
     status: active && !transitioning ? status : 'idle',
     recognitionLang: exercise === 'meaning' || status === 'ready-answer' || status === 'listening-answer' ? nativeLang : targetLang,
     transcript: transcript?.round === round ? transcript : null,

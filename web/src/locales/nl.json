@@ -1,4 +1,9 @@
 {
+  "tapSpeakerToStart": "Tik op de luidspreker om te luisteren en daarna op de microfoon om te antwoorden.",
+  "autoCaptureTapDetail": "Tik om te luisteren; antwoorden worden automatisch gecontroleerd.",
+  "tapToSpeak": "Tik om te spreken",
+  "stopListening": "Stop met luisteren",
+  "tapMicrophoneHelp": "Tik voor elk antwoord op de microfoon. Zo voorkom je automatische microfoonmeldingen in deze browser.",
   "skipCard": "Overslaan",
   "cardChoicesText": "Antwoordkeuzes",
   "alphabet": "Alfabet",
