@@ -140,6 +140,7 @@
   "micLive": "Mic live",
   "prompting": "Prompting",
   "loading": "Loading...",
+  "wordChoicesUnavailable": "No distinct answer choices are available. Try Speak mode, another level, or another language.",
   "interfaceLanguage": "Interface language",
   "languageDefaults": "Languages",
   "languageDefaultsDesc": "Choose your learning, answer and interface languages.",

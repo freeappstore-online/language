@@ -6,7 +6,7 @@ import type { FlashCard, FlashCardScore } from '../types.ts'
 import { reportCardScore } from '../services/cloud.ts'
 import { dailyTotals, loadDailyStats } from '../services/dailyStats.ts'
 import { masteryScope, recordMasterySuccess, loadMastery } from '../services/mastery.ts'
-import { loadLevel } from '../services/vocabulary.ts'
+import { getFlashCardRound, loadLevel } from '../services/vocabulary.ts'
 import { wordMasteryKey } from '../services/wordMasteryKey.ts'
 
 vi.mock('../services/vocabulary.ts', () => ({
@@ -21,12 +21,12 @@ vi.mock('../services/vocabulary.ts', () => ({
     emoji: card.emoji,
     translit: null,
   }),
-  getFlashCardRound: (native: string, _target: string, _words: FlashCard[], _exclude: FlashCard | undefined, card: FlashCard) => ({
+  getFlashCardRound: vi.fn((native: string, _target: string, _words: FlashCard[], _exclude: FlashCard | undefined, card: FlashCard) => ({
     card,
     correctSide: 'left' as const,
     leftOption: card.translations[native] ?? card.word,
     rightOption: 'wrong',
-  }),
+  })),
 }))
 
 vi.mock('../services/scores.ts', () => ({
@@ -85,6 +85,27 @@ describe('useCardRound', () => {
     await act(async () => { await vi.runAllTimersAsync() })
     expect(result.current.round).not.toBeNull()
     expect(result.current.words.length).toBe(3)
+  })
+
+  it('keeps unavailable choices separate from mastery completion and permits speech without choices', async () => {
+    vi.mocked(getFlashCardRound).mockReturnValueOnce(null)
+    const view = renderHook(({ inputMode }: { inputMode: 'keyboard' | 'speak' }) => useCardRound({
+      level: 1, nativeLang: 'en', targetLang: 'ru', inputMode,
+    }), { initialProps: { inputMode: 'keyboard' } })
+    await act(async () => {})
+    expect(view.result.current.round).toBeNull()
+    expect(view.result.current.completed).toBe(false)
+    expect(view.result.current.choicesUnavailable).toBe(true)
+    expect(view.result.current.answer('left')).toBe(false)
+    expect(reportCardScore).not.toHaveBeenCalled()
+    view.rerender({ inputMode: 'speak' })
+    await act(async () => {})
+    expect(view.result.current.round?.card.word).toBe('cat')
+    expect(view.result.current.choicesUnavailable).toBe(false)
+    expect(view.result.current.completed).toBe(false)
+    act(() => { view.result.current.answer('left') })
+    expect(reportCardScore).toHaveBeenCalledExactlyOnceWith('cat', true)
+    expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
   })
 
   it('answer returns correct boolean and sets result', async () => {

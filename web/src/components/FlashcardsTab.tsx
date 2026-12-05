@@ -57,7 +57,7 @@ export function FlashcardsTab({
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, completed, resetMastery, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
+    words, round, completed, choicesUnavailable, resetMastery, result, transitioning, retrying, feedback, display, correctAnswer, answer, skip,
   } = useCardRound({
     level,
     initialItem,
@@ -148,6 +148,7 @@ export function FlashcardsTab({
 
   // --- Render ---
   if (completed) return <MasteryComplete uiLang={uiLang} onReset={resetMastery} />
+  if (choicesUnavailable) return <div role="status" className="flex flex-1 items-center justify-center p-4 text-center text-[var(--muted)]">{t(uiLang, 'wordChoicesUnavailable')}</div>
   if (!round || !display) {
     return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   }

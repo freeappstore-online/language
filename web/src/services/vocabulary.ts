@@ -43,13 +43,24 @@ export function getLoadedWords(level: number): FlashCard[] {
   return loadedLevels.get(level) ?? []
 }
 
-export function getFlashCardRound(nativeLang: string, _targetLang: string, words: FlashCard[], _exclude?: FlashCard, prePickedCard?: FlashCard): FlashCardRound {
-  if (words.length === 0) return { card: { word: '', emoji: '', translations: {} }, correctSide: 'left', leftOption: '', rightOption: '' }
+function visibleForm(text: string) {
+  return text.normalize('NFC').trim().replace(/\s+/gu, ' ')
+}
+
+export function getFlashCardRound(nativeLang: string, targetLang: string, words: FlashCard[], _exclude?: FlashCard, prePickedCard?: FlashCard): FlashCardRound | null {
+  if (words.length === 0) return null
 
   const card = prePickedCard ?? words[Math.floor(Math.random() * words.length)]
   const correct = card.translations[nativeLang] ?? card.word
-
-  const others = words.filter(c => c.word !== card.word)
+  const prompt = visibleForm(card.translations[targetLang] ?? card.word)
+  // A homograph can have more than one valid translation. Exclude every known
+  // answer for this prompt, even when another card also uses that answer.
+  const validAnswers = new Set([visibleForm(correct), ...words
+    .filter(candidate => visibleForm(candidate.translations[targetLang] ?? candidate.word) === prompt)
+    .map(candidate => visibleForm(candidate.translations[nativeLang] ?? candidate.word))])
+  const others = words.filter(candidate => candidate.word !== card.word
+    && !validAnswers.has(visibleForm(candidate.translations[nativeLang] ?? candidate.word)))
+  if (others.length === 0) return null
   const wrongCard = others[Math.floor(Math.random() * others.length)]
   const wrong = wrongCard.translations[nativeLang] ?? wrongCard.word
 

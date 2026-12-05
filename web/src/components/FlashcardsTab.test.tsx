@@ -1,12 +1,34 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { playSpeechFeedback } from '../services/speechFeedback.ts'
+import * as vocabulary from '../services/vocabulary.ts'
 
 vi.mock('../services/sharedSpeech.ts', () => ({
   lookupSharedSpeech: vi.fn().mockResolvedValue(null), warmSharedSpeechProfiles: vi.fn(), getKnownSharedSpeech: vi.fn().mockReturnValue(null),
 }))
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+})
+
+it('explains unavailable choices without claiming mastery and keeps Speak mode available', async () => {
+  const onlyCard = { word: 'water', emoji: '💧', translations: { en: 'water', ru: 'вода' } }
+  const load = vi.spyOn(vocabulary, 'loadLevel').mockResolvedValue([onlyCard])
+  try {
+    const { FlashcardsTab } = await import('./FlashcardsTab.tsx')
+    const props = {
+      nativeLang: 'en', targetLang: 'ru', audioEnabled: false,
+      dictionaryDefaultView: 'dictionary' as const, uiLang: 'en',
+      level: 1, listenOnly: false,
+    }
+    const view = render(<FlashcardsTab {...props} inputMode="keyboard" />)
+    expect(await screen.findByRole('status')).toHaveTextContent('No distinct answer choices are available')
+    expect(screen.queryByText('You’ve mastered this deck')).toBeNull()
+    expect(view.container.querySelector('.card-text-choices')).toBeNull()
+    view.rerender(<FlashcardsTab {...props} inputMode="speak" />)
+    await screen.findByRole('button', { name: 'Open meaning' })
+    expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('вода')
+    expect(view.container.querySelector('[data-word-translation]')).toHaveTextContent('water')
+  } finally { load.mockRestore() }
 })
 
 vi.mock('../services/speechFeedback.ts', () => ({ playSpeechFeedback: vi.fn(() => 140) }))
