@@ -76,7 +76,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
 
   return (
     <section
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 sm:p-6"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto p-1 sm:p-6"
       style={{ background: 'var(--warm-gradient)' }}
       onKeyDown={(event) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -91,7 +91,7 @@ export function AlphabetTab({ targetLang, uiLang, audioEnabled, rate, inputMode 
         </div>
         <button
           type="button"
-          className="grid min-h-44 w-full place-items-center gap-2 rounded-[1.5rem] border border-[var(--line-strong)] px-4 py-6 shadow-[var(--shadow-soft)] data-[result=correct]:border-[var(--success)] data-[result=correct]:bg-[var(--mint-soft)] data-[result=wrong]:border-[var(--error)] data-[result=wrong]:ring-2 data-[result=wrong]:ring-[var(--error)] data-[result=wrong]:ring-inset"
+          className="grid min-h-44 w-full place-items-center gap-2 rounded-[1.5rem] border border-[var(--line-strong)] p-2 shadow-[var(--shadow-soft)] sm:px-4 sm:py-6 data-[result=correct]:border-[var(--success)] data-[result=correct]:bg-[var(--mint-soft)] data-[result=wrong]:border-[var(--error)] data-[result=wrong]:ring-2 data-[result=wrong]:ring-[var(--error)] data-[result=wrong]:ring-inset"
           style={result === true ? undefined : { background: 'var(--card-gradient)' }}
           data-result={result === null ? undefined : result ? 'correct' : 'wrong'}
           onClick={() => setRevealed(value => !value)}

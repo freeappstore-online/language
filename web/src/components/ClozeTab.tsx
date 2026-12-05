@@ -205,10 +205,10 @@ export function ClozeTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto lg:h-auto">
         <>
-          <div className="flex flex-1 shrink-0 items-center justify-center py-2">
+          <div className="flex flex-1 shrink-0 items-center justify-center py-1 sm:py-2">
             <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
               aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined} data-result={result ?? undefined}
-              className={`relative flex w-full max-w-2xl flex-col items-center gap-2.5 rounded-[1.5rem] border px-4 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${
+              className={`relative flex w-full max-w-2xl flex-col items-center gap-2.5 rounded-[1.5rem] border p-2 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${
                 result === 'correct' ? 'border-[var(--success)] bg-[var(--mint-soft)]'
                   : result === 'wrong' ? 'border-[var(--error)] bg-[var(--error)]/10 ring-2 ring-[var(--error)] ring-inset'
                     : 'border-[var(--line-strong)]'

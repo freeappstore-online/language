@@ -301,7 +301,7 @@ export function SentencesTab({
             <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
               aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
               data-result={attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'correct' : 'wrong' : undefined}
-              className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] px-4 py-4 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] p-2 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
               style={{
                 background: attempt ? undefined : 'var(--card-gradient)',
                 transform: inputMode === 'keyboard' ? `translateX(${dragX}px) rotate(${dragX * 0.05}deg)` : 'none',

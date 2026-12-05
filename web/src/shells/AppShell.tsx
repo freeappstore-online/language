@@ -48,13 +48,13 @@ export function AppShell({ state }: { state: AppState }) {
           </div>
         </div>
 
-        <div className="ml-auto flex w-full min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto">
+        <div className="ml-auto flex w-full min-w-0 max-w-full items-center justify-end gap-1.5 sm:w-auto">
 
         {isPracticeMode && (
-          <div>
+          <div className="min-w-0 flex-1 sm:flex-none">
             <button
               type="button"
-              className="flex h-9 max-w-44 items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 text-xs font-bold text-[var(--muted)] hover:bg-[var(--glass-hover)]"
+              className="flex h-9 w-full max-w-44 items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 text-xs font-bold text-[var(--muted)] hover:bg-[var(--glass-hover)]"
               aria-label={deckLabel}
               title={deckLabel}
               onClick={() => setLevelOpen(!levelOpen)}
@@ -104,7 +104,7 @@ export function AppShell({ state }: { state: AppState }) {
         )}
 
         {isPracticeMode && (
-          <div className="[&>div]:rounded-xl [&>div]:p-0.5 [&_button]:h-9 [&_button]:min-w-9 [&_button]:rounded-lg">
+          <div className="shrink-0 [&>div]:rounded-xl [&>div]:p-0.5 [&_button]:h-9 [&_button]:min-w-9 [&_button]:rounded-lg">
           <FlashcardModeSwitch
             value={activeInputMode}
             uiLang={settings.interfaceLang}
@@ -133,14 +133,13 @@ export function AppShell({ state }: { state: AppState }) {
         {mode === 'flashcards' && !characterDeckActive && (
           <button
             type="button"
-            className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold hover:bg-[var(--glass-hover)] ${listenOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-deep)]' : 'border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'}`}
+            className={`flex size-9 shrink-0 items-center justify-center rounded-xl border hover:bg-[var(--glass-hover)] ${listenOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-deep)]' : 'border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]'}`}
             aria-label={tt('listenFirst')}
             title={tt('listenFirstDesc')}
             aria-pressed={listenOnly}
             onClick={toggleListenOnly}
           >
             <EyeOff className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span>{tt('listenFirst')}</span>
           </button>
         )}
 
