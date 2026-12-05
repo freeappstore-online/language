@@ -70,3 +70,121 @@ it('keeps session mastery usable if local storage writes are blocked', () => {
   session.reset()
   expect(session.isMastered('water')).toBe(false)
 })
+
+it('retains existing and new session progress when storage becomes unreadable', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'water')
+  const session = createMasterySession(scope, 2)
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+
+  session.recordSuccess('dog')
+  session.recordSuccess('dog')
+
+  expect(session.isMastered('water')).toBe(true)
+  expect(session.isMastered('dog')).toBe(true)
+  session.reset()
+  expect(session.isMastered('water')).toBe(false)
+  expect(session.isMastered('dog')).toBe(false)
+})
+
+it('does not overwrite unreadable scopes when writes remain available', () => {
+  const scope = masteryScope(options)
+  const other = masteryScope({ ...options, exercise: 'spelling' })
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(other, 'cat')
+  const session = createMasterySession(scope, 2)
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  session.recordSuccess('water')
+  read.mockRestore()
+  session.recordSuccess('dog')
+
+  expect(loadMastery(scope)).toEqual({ water: 2, dog: 1 })
+  expect(loadMastery(other)).toEqual({ cat: 1 })
+})
+
+it('does not restore reset cards when another open session records a success', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'cat')
+  const stale = createMasterySession(scope, 2)
+  const resetting = createMasterySession(scope, 2)
+
+  resetting.reset()
+  stale.recordSuccess('dog')
+
+  expect(loadMastery(scope)).toEqual({ dog: 1 })
+  expect(stale.isMastered('water')).toBe(false)
+})
+
+it('respects a persisted reset before its cross-tab storage event is delivered', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'water')
+  const session = createMasterySession(scope, 2)
+  // Another tab updates storage before this tab receives the queued event.
+  localStorage.setItem('freelang-mastery-v1', '{}')
+  session.recordSuccess('dog')
+
+  expect(loadMastery(scope)).toEqual({ dog: 1 })
+  expect(session.isMastered('water')).toBe(false)
+})
+
+it('persists pending in-memory successes when blocked writes recover', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  const session = createMasterySession(scope, 2)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+  session.recordSuccess('water')
+  expect(session.isMastered('water')).toBe(true)
+  write.mockRestore()
+  // An unrelated successful write must not erase this scope's pending success.
+  recordMasterySuccess(masteryScope({ ...options, exercise: 'spelling' }), 'cat')
+  session.recordSuccess('water')
+
+  expect(loadMastery(scope)).toEqual({ water: 3 })
+})
+
+it('keeps an in-memory reset authoritative while storage writes are blocked', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'water')
+  const session = createMasterySession(scope, 2)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+  session.reset()
+  session.recordSuccess('dog')
+
+  expect(session.isMastered('water')).toBe(false)
+})
+
+it('uses progress recorded by another open session for subsequent selection', () => {
+  const scope = masteryScope(options)
+  const first = createMasterySession(scope, 2)
+  const second = createMasterySession(scope, 2)
+  first.recordSuccess('water')
+  second.recordSuccess('water')
+
+  expect(first.isMastered('water')).toBe(true)
+  expect(second.isMastered('water')).toBe(true)
+})
+
+it('refreshes once after another tab changes or clears the mastery ledger', () => {
+  const scope = masteryScope(options)
+  recordMasterySuccess(scope, 'water')
+  recordMasterySuccess(scope, 'water')
+  const session = createMasterySession(scope, 2)
+  localStorage.removeItem('freelang-mastery-v1')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'freelang-mastery-v1' }))
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+
+  expect(session.isMastered('water')).toBe(false)
+  expect(session.isMastered('cat')).toBe(false)
+  expect(read).toHaveBeenCalledTimes(1)
+
+  localStorage.setItem('freelang-mastery-v1', JSON.stringify({ [scope]: { cat: 2 } }))
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
+  expect(session.isMastered('cat')).toBe(true)
+  expect(read).toHaveBeenCalledTimes(2)
+})
