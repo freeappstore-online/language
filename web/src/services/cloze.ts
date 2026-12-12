@@ -82,7 +82,10 @@ function getScriptBucket(segment: string) {
 function pickSentence(sentences: Sentence[], targetLang: string, exclude?: Sentence, prePickedSentence?: Sentence, isWordEligible?: (word: string) => boolean) {
   const eligible = isWordEligible ? sentences.filter(sentence => hasEligibleClozeWord(sentence, targetLang, isWordEligible)) : sentences
   const suitable = eligible.filter((sentence) => sentence.id !== exclude?.id && isSuitableSentence(sentence, targetLang))
-  if (prePickedSentence && (!isWordEligible || eligible.includes(prePickedSentence)) && isSuitableSentence(prePickedSentence, targetLang)) return prePickedSentence
+  // An explicit Stats/deep-link choice can be a playable one-word translation.
+  // The ordinary random pool still prefers sentences with surrounding context.
+  if (prePickedSentence && (!isWordEligible || eligible.includes(prePickedSentence))
+    && hasEligibleClozeWord(prePickedSentence, targetLang, isWordEligible ?? (() => true))) return prePickedSentence
   if (suitable.length === 0) return eligible[0]
   return suitable[Math.floor(Math.random() * suitable.length)]
 }
