@@ -82,6 +82,8 @@ Saved status refreshes when returning to the app or another tab changes download
 
 If the browser refuses to save a preference, the change still applies for the current session and a notice explains that it may reset after reopening. A later successful preference change saves the accumulated session choices.
 
+Malformed saved preferences fall back per field, and invalid saved statistics are normalized before practice and grading. Valid preferences and history are retained; this recovery does not clear mastery or daily points. A device-clock rollback no longer gives previously seen cards a negative recency weight.
+
 Touch/keyboard practice can use downloaded lessons offline. Speech recognition, dictionary lookup, remote browser voices, and cloud reporting may still need a connection. Speech-recognition models are not downloaded or processed by this app; installing on the Home Screen does not change that. Saved recordings play without a catalog lookup after restarting. See [audio diagnostics](AUDIO.md) for silent playback and slow-network behavior.
 
 A touch-only Sentences word builder remains a design follow-up in [#16](https://github.com/freeappstore-online/language/issues/16). Shared vocabulary publication and broader illustration review are tracked separately in [#19](https://github.com/freeappstore-online/language/issues/19) and [#20](https://github.com/freeappstore-online/language/issues/20).

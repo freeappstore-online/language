@@ -66,6 +66,12 @@ Settings, device identity, progress, and the daily ledger use separate localStor
 
 Settings write failures keep edits in session state and show a session-only notice. A later successful edit saves the accumulated session choices and clears the notice; denied storage does not blank the app.
 
+Saved preferences are normalized field by field before rendering: supported languages, enums, lesson levels, booleans, fonts, and finite appearance sizes. Invalid fields fall back independently, preserving valid preferences and legacy migrations. Reads do not rewrite storage, and each load receives fresh nested appearance defaults.
+
+`services/statValues.ts` validates persisted statistics maps and numeric counters before selection or grading. `services/attemptStats.ts` shares the matching Sentence/Cloze attempt schema while their public APIs and storage keys remain separate. Valid legacy history is retained, including records without right/wrong breakdowns; malformed entries cannot introduce string arithmetic or nonfinite counters. These readers do not reset mastery or the daily ledger.
+
+`services/practiceRecency.ts` supplies the shared recency weight for Words, Cloze, and Sentences. Future timestamps after a device-clock rollback contribute zero age weight; older attempts retain the existing cap of two after 48 hours. Each exercise keeps its other selection and grading rules.
+
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
 
 The Words card reads its visible success count from the same cached session used by retirement. Completed themed decks receive their current practice context through `TabContent` and suggest up to three categories with remaining playable items in that exact scope. Suggestions load only on completion, use two workers and one mastery snapshot per scan, and refresh on progress changes. The central `practiceCategory` navigation action persists the selected category and clears selected-item state and query parameters. Alphabet/Syllables do not receive themed category context. Continuing never invokes a mastery reset.
