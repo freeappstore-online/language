@@ -101,3 +101,20 @@ it('bounds retained bytes and rejects oversized or failed downloads', async () =
   expect(getPreloadedSpeech('unavailable', 'en')).toBeNull()
   expect(createObjectURL).toHaveBeenCalledTimes(17)
 })
+
+it.each([
+  ['HTML error page', () => new Response('<html>Unavailable</html>', { headers: { 'content-type': 'text/html' } })],
+  ['missing media type', () => new Response(new Uint8Array(10))],
+  ['partial response', () => new Response(new Uint8Array(10), { status: 206, headers: { 'content-type': 'audio/mp4', 'content-range': 'bytes 0-9/20' } })],
+  ['partial body marked 200', () => new Response(new Uint8Array(10), { headers: { 'content-type': 'audio/mp4', 'content-range': 'bytes 0-9/20' } })],
+  ['truncated body', () => new Response(new Uint8Array(5), { headers: { 'content-type': 'audio/mp4', 'content-length': '10' } })],
+] as const)('does not pin a %s as ready audio and can recover on a later preload', async (_name, invalid) => {
+  const { preloadWordSpeech, getPreloadedSpeech } = await import('./speechPreload.ts')
+  fetcher.mockResolvedValueOnce(invalid())
+  await preloadWordSpeech(['hello'], 'en').done
+  expect(getPreloadedSpeech('hello', 'en')).toBeNull()
+  expect(createObjectURL).not.toHaveBeenCalled()
+  await preloadWordSpeech(['hello'], 'en').done
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  expect(getPreloadedSpeech('hello', 'en')).not.toBeNull()
+})

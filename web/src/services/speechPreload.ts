@@ -1,4 +1,5 @@
 import { lookupSharedSpeech, type SharedSpeechClip } from './sharedSpeech.ts'
+import { readAudioRecording } from './audioRecording.ts'
 
 const MAX_CLIPS = 64
 const MAX_BYTES = 8 * 1024 * 1024
@@ -18,26 +19,6 @@ function trimRecordings() {
     totalBytes -= clip.bytes
     recordings.delete(key)
   }
-}
-
-async function readRecording(response: Response): Promise<Blob | null> {
-  if (!response.body) return null
-  const reader = response.body.getReader()
-  const chunks: Uint8Array<ArrayBuffer>[] = []
-  let bytes = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      bytes += value.byteLength
-      if (bytes > MAX_CLIP_BYTES) {
-        await reader.cancel()
-        return null
-      }
-      chunks.push(new Uint8Array(value))
-    }
-  } finally { reader.releaseLock() }
-  return bytes ? new Blob(chunks, { type: response.headers.get('content-type') ?? 'audio/mp4' }) : null
 }
 
 /** Ready recordings bypass both network discovery and media downloads during playback. */
@@ -85,11 +66,7 @@ export function preloadWordSpeech(texts: string[], language: string) {
     const timer = window.setTimeout(abort, DOWNLOAD_TIMEOUT_MS)
     try {
       const response = await fetch(clip.url, { signal: timeout.signal, priority: 'low' })
-      if (!response.ok || Number(response.headers.get('content-length')) > MAX_CLIP_BYTES) {
-        await response.body?.cancel()
-        return
-      }
-      const blob = await readRecording(response)
+      const blob = await readAudioRecording(response, MAX_CLIP_BYTES)
       if (controller.signal.aborted || !blob || recordings.has(key)) return
       recordings.set(key, { ...clip, url: URL.createObjectURL(blob), bytes: blob.size, users: 0 })
       totalBytes += blob.size
