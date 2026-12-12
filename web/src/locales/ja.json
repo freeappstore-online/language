@@ -166,7 +166,7 @@
   "repeatAnswerAutoAdvance": "声で繰り返して回答、自動で次へ",
   "sentenceMode": "例文モード",
   "sentenceModeDesc": "ボタンと長押し録音を使うか、ハンズフリーで進めるか選べます。",
-  "tapNextHoldRecord": "次へタップ＆長押しで録音",
+  "tapNextHoldRecord": "単語を選ぶ、または単語タイルを並べて文を作る",
   "promptListenScoreMoveOn": "お手本→聞く→採点→自動で次へ",
   "labels": "ラベル",
   "completeTheWord": "単語を完成させる",

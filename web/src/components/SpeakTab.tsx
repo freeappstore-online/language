@@ -3,11 +3,9 @@ import { useLessonContent } from '../hooks/useLessonContent.ts'
 import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { Mic, Volume2 } from 'lucide-react'
+import { Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
-import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
-import { useHoldToSpeak } from '../hooks/useHoldToSpeak.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
 import { SkipButton } from './practice/SkipButton.tsx'
@@ -29,6 +27,8 @@ import { recordDailyTurn } from '../services/dailyStats.ts'
 import { masteryScope, type MasteryThreshold } from '../services/mastery.ts'
 import { useMastery } from '../hooks/useMastery.ts'
 import { MasteryComplete } from './practice/MasteryComplete.tsx'
+import { SentenceBuilder } from './practice/SentenceBuilder.tsx'
+import { isSentenceTileOrderCorrect, sentenceTiles, type SentenceTile } from '../services/sentenceBuilder.ts'
 
 function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
   const filtered = exclude ? pool.filter(s => s.id !== exclude.id) : pool
@@ -48,7 +48,7 @@ function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude
 
 // --- Scoring ---
 interface WordResult { expected: string; got: string; ok: boolean }
-interface AttemptResult { score: number; words: WordResult[]; raw: string }
+interface AttemptResult { score: number; words: WordResult[]; raw: string; terminal?: boolean }
 
 function scoreAttempt(expected: string, attempt: string): AttemptResult {
   const expectedWords = normalizeSpeech(expected).split(' ').filter(Boolean)
@@ -104,7 +104,7 @@ export function SentencesTab({
   const { shouldRetry, resetAttempts } = useCardAttempts(attemptLimit)
   const advanceTimer = useRef<number>(0)
   const sentenceStatsRef = useRef(sentenceStats)
-  const manualCaptureEpoch = useRef(0)
+  const [touchAttempt, setTouchAttempt] = useState(0)
   const answerPending = useRef(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -139,7 +139,6 @@ export function SentencesTab({
   const loaded = !!lesson.data
   useEffect(() => {
     window.clearTimeout(advanceTimer.current)
-    manualCaptureEpoch.current++
     speech.cancelListening()
     speech.stopSpeaking()
   }, [lesson.key])
@@ -156,19 +155,14 @@ export function SentencesTab({
 
   const playAudio = useCallback(() => {
     if (!targetText || !audioEnabled) return
-    manualCaptureEpoch.current++
     speech.cancelListening()
     void speech.speakFromGesture(targetText, targetLang, speechRate)
   }, [audioEnabled, speechRate, targetText, targetLang])
 
-  useCardAudio(targetText, targetLang, audioEnabled && inputMode === 'keyboard', transitioning, {
-    promptId: sentence?.id, rate: speechRate,
-  })
-
   const selectNextSentence = useCallback((exclude?: Sentence, statsOverride = sentenceStatsRef.current) => {
     if (sentences.length === 0) return
-    manualCaptureEpoch.current++
     speech.cancelListening()
+    speech.stopSpeaking()
     const eligible = sentences.filter(sentence => !isMastered(sentence.id))
     setSentence(eligible.length ? pickWeightedSentence(eligible, statsOverride, exclude) : null)
     setAttempt(null)
@@ -190,43 +184,29 @@ export function SentencesTab({
       setSentenceStats(nextSentenceStats)
       void reportSentenceScore(currentSentence.id, result.score)
     }
-    setAttempt(result)
+    setAttempt({ ...result, terminal: !retry })
 
     window.clearTimeout(advanceTimer.current)
     advanceTimer.current = window.setTimeout(() => {
       if (retry) {
         answerPending.current = false
         setAttempt(null)
+        setTouchAttempt(version => version + 1)
       } else selectNextSentence(currentSentence, nextSentenceStats)
     }, result.score >= SENTENCE_PASS_SCORE ? correctDelay : wrongDelay)
   }, [correctDelay, recordSuccess, selectNextSentence, shouldRetry, wrongDelay])
 
-  const startRecording = useCallback(() => {
-    if (inputMode !== 'keyboard' || transitioning || answerPending.current || !sentence) return
-    const epoch = ++manualCaptureEpoch.current
-    speech.stopSpeaking()
-    setAttempt(null)
-    let settled = false
-    speech.startListening(targetLang, (transcript) => {
-      if (settled || epoch !== manualCaptureEpoch.current) return
-      settled = true
-      speech.cancelListening()
-      const result = scoreAttempt(targetText, transcript)
-      if (sentence) {
-        commitAttempt(sentence, result)
-      }
-    })
-  }, [commitAttempt, inputMode, targetLang, targetText, sentence, transitioning])
-
-  const stopRecording = useCallback(() => { speech.stopListening() }, [])
-  const manualHold = useHoldToSpeak({
-    enabled: inputMode === 'keyboard' && !attempt && !transitioning && !!sentence,
-    canStart: !!sentence, onStart: startRecording, onEnd: stopRecording,
-  })
+  const checkTiles = (selected: SentenceTile[]) => {
+    if (!sentence || transitioning || answerPending.current) return
+    const expected = sentenceTiles(targetText, targetLang)
+    const correct = isSentenceTileOrderCorrect(expected, selected)
+    if (audioEnabled) playSpeechFeedback(correct)
+    commitAttempt(sentence, { score: correct ? 100 : 0, words: [], raw: selected.map(tile => tile.text).join(' ') })
+    cardRef.current?.focus({ preventScroll: true })
+  }
 
   const goNext = useCallback(() => {
-    if (transitioning || sentences.length === 0 || (inputMode === 'speak' && attempt)) return
-    manualCaptureEpoch.current++
+    if (transitioning || sentences.length === 0 || attempt) return
     speech.cancelListening()
     speech.stopSpeaking()
     setTransitioning(true)
@@ -234,10 +214,10 @@ export function SentencesTab({
     advanceTimer.current = window.setTimeout(() => {
       selectNextSentence(sentence ?? undefined)
     }, 300)
-  }, [attempt, inputMode, selectNextSentence, sentence, sentences.length, transitioning])
+  }, [attempt, selectNextSentence, sentence, sentences.length, transitioning])
 
   const swipe = useSwipeGesture({
-    disabled: transitioning || inputMode !== 'keyboard',
+    disabled: transitioning || !!attempt || inputMode !== 'keyboard',
     onSwipe: goNext,
   })
   const { resetDrag } = swipe
@@ -245,32 +225,18 @@ export function SentencesTab({
     if (!transitioning) resetDrag()
   }, [resetDrag, sentence, transitioning])
 
-  const { onKeyDown: holdKeyDown, onKeyUp: holdKeyUp } = manualHold
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
       const target = e.target instanceof Element ? e.target : null
-      if (target?.closest('input, textarea, select, [contenteditable]')) return
-      if (inputMode === 'speak') {
-        if (e.repeat) return
-        if ((e.key !== ' ' && e.key !== 'Enter') || target?.closest('button, a, [role="button"], [role="dialog"]')) return
-        e.preventDefault()
-        goNext()
-        return
-      }
-      if (target?.closest('button, a, [role="button"], [role="dialog"]')) return
-      if (e.repeat) { holdKeyDown(e, [' ', 'ArrowDown']); return }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Enter') { e.preventDefault(); goNext() }
-      holdKeyDown(e, [' ', 'ArrowDown'])
-    }
-    const onKeyUp = (e: KeyboardEvent) => {
-      // A shortcut remains owned when focus moves before its matching release.
-      if (inputMode === 'keyboard') holdKeyUp(e, [])
+      if (target?.closest('input, textarea, select, [contenteditable], button, a, [role="button"], [role="dialog"]')) return
+      const skipKey = inputMode === 'speak' ? e.key === ' ' || e.key === 'Enter'
+        : e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Enter'
+      if (skipKey) { e.preventDefault(); goNext() }
     }
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
-  }, [goNext, holdKeyDown, holdKeyUp, inputMode])
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [goNext, inputMode])
 
   const voiceRound = useMemo<FlashCardRound | null>(() => sentence ? {
     card: { word: sentence.id, emoji: sentence.emoji, translations: { [targetLang]: targetText } },
@@ -302,7 +268,6 @@ export function SentencesTab({
   }, [inputMode, sentence])
 
   useEffect(() => () => {
-    manualCaptureEpoch.current++
     window.clearTimeout(advanceTimer.current)
     speech.stopSpeaking()
     speech.cancelListening()
@@ -312,47 +277,50 @@ export function SentencesTab({
   if (!sentence && loaded && sentences.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!sentence) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   const cardDragX = transitioning ? 300 : swipe.dragX
+  const revealTarget = inputMode === 'speak' || !!attempt?.terminal
 
   return (
-    <div className="flex flex-1 flex-col gap-2 overflow-hidden lg:h-auto">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 lg:h-auto">
         <>
           {/* Card */}
-          <div className="flex flex-1 items-center justify-center overflow-hidden">
-            <div ref={cardRef} tabIndex={inputMode === 'speak' ? -1 : undefined}
+          <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto py-2">
+            <div ref={cardRef} tabIndex={-1}
               aria-keyshortcuts={inputMode === 'speak' ? 'Space Enter' : undefined}
               data-swipe-card
               data-result={attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'correct' : 'wrong' : undefined}
-              className={`relative flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] p-2 text-center shadow-[var(--shadow-soft)] select-none touch-none sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              className={`relative my-auto flex w-full max-w-md flex-col items-center gap-2.5 rounded-[1.5rem] border border-[var(--line-strong)] p-2 text-center shadow-[var(--shadow-soft)] select-none touch-pan-y sm:gap-3 sm:rounded-[2rem] sm:px-6 sm:py-8 ${attempt ? attempt.score >= SENTENCE_PASS_SCORE ? 'border-[var(--success)]! bg-[var(--mint-soft)]' : 'border-[var(--error)]! ring-2 ring-[var(--error)] ring-inset' : ''} ${inputMode === 'keyboard' ? 'cursor-grab active:cursor-grabbing' : ''}`}
               style={{
                 background: attempt ? undefined : 'var(--card-gradient)',
                 transform: inputMode === 'keyboard' ? `translateX(${cardDragX}px) rotate(${cardDragX * 0.05}deg)` : 'none',
                 transition: transitioning ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : 'none',
                 opacity: transitioning && inputMode === 'keyboard' ? 0 : 1,
               }}
-              onPointerDown={inputMode === 'keyboard' ? swipe.handlers.onPointerDown : undefined}
+              onPointerDown={inputMode === 'keyboard' ? event => {
+                if (!(event.target instanceof Element) || !event.target.closest('button, [data-sentence-builder]')) swipe.handlers.onPointerDown(event)
+              } : undefined}
               onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
               onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
               onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
               onLostPointerCapture={inputMode === 'keyboard' ? swipe.handlers.onLostPointerCapture : undefined}
-              onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
+              onClickCapture={inputMode === 'keyboard' ? event => {
+                if (!(event.target instanceof Element) || !event.target.closest('[data-sentence-builder]')) swipe.handlers.onClickCapture(event)
+              } : undefined}
               onClick={inputMode === 'speak' ? replay : undefined}
             >
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{sentence.emoji}</div>
-              <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-                <button type="button" className="card-text-prompt display-font min-w-0 break-words leading-snug text-[var(--ink)]" style={cardTextStyle('prompt', 1.5)} onClick={event => { event.stopPropagation(); replay() }}>{targetText}</button>
-                {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
-              </div>
-              {getTranslit(targetText, targetLang) && (
-                <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>
-              )}
-              <div className="card-text-answer text-sm text-[var(--muted)]" style={cardTextStyle('answer', 0.875)}>{nativeText}</div>
-
-              {/* Live transcription */}
-              {inputMode === 'keyboard' && sp.isListening && sp.transcript && (
-                <div className="card-text-feedback italic text-[var(--sky)]" style={cardTextStyle('feedback', 0.875)}>
-                  {sp.transcript}
+              {inputMode === 'keyboard' && <div className="card-text-prompt display-font w-full break-words leading-snug text-[var(--ink)]" dir="auto" lang={nativeLang} style={cardTextStyle('prompt', 1.5)}>{nativeText}</div>}
+              {revealTarget && <>
+                <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+                  <button type="button" dir="auto" lang={targetLang} className={`${inputMode === 'speak' ? 'card-text-prompt' : 'card-text-answer'} display-font min-w-0 break-words leading-snug text-[var(--ink)]`} style={cardTextStyle('prompt', 1.5)} onClick={event => { event.stopPropagation(); replay() }}>{targetText}</button>
+                  {inputMode === 'speak' && <RecognizedSpeech transcript={voice.transcript} uiLang={uiLang} />}
                 </div>
-              )}
+                {getTranslit(targetText, targetLang) && <div className="card-text-reading italic text-[var(--muted)]" style={cardTextStyle('reading', 1)}>{getTranslit(targetText, targetLang)}</div>}
+              </>}
+              {inputMode === 'speak' && <div className="card-text-answer text-sm text-[var(--muted)]" dir="auto" lang={nativeLang} style={cardTextStyle('answer', 0.875)}>{nativeText}</div>}
+              {inputMode === 'keyboard' && <SentenceBuilder key={JSON.stringify([lesson.key, sentence.id, targetText, touchAttempt])}
+                text={targetText} targetLang={targetLang} uiLang={uiLang} disabled={!!attempt || transitioning}
+                feedback={attempt ? attempt.terminal ? attempt.score === 100 ? 'correct' : 'wrong' : 'retry' : null}
+                onCheck={checkTiles} />}
 
               {inputMode === 'speak' && (
                 <SpeechControls voice={voice} uiLang={uiLang} audioEnabled={audioEnabled} micMode={micMode}
@@ -362,7 +330,7 @@ export function SentencesTab({
               )}
 
               {/* Scored result */}
-              {attempt && (
+              {attempt && inputMode === 'speak' && (
                 <div className="space-y-2">
                   <div className="flex flex-wrap justify-center gap-1">
                     {attempt.words.map((w, i) => (
@@ -384,26 +352,10 @@ export function SentencesTab({
 
           {/* Controls */}
           <div className="flex items-center justify-center gap-3 py-1">
-            {inputMode === 'keyboard' && (
-              <>
-              <button className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={playAudio} disabled={sp.isSpeaking || !audioEnabled} aria-label={t(uiLang, 'speaker')}>
-                <Volume2 className="h-5 w-5" strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${sp.isListening ? 'border-[var(--error)] bg-[var(--error)] text-white pulse-ring' : 'border-[var(--accent)] bg-[var(--accent)] text-white'}`}
-                aria-label={t(uiLang, 'holdToSpeak')}
-                disabled={!!attempt || transitioning}
-                onPointerDown={manualHold.onPointerDown} onPointerUp={manualHold.onPointerUp} onPointerCancel={manualHold.onPointerCancel}
-                onLostPointerCapture={manualHold.onLostPointerCapture} onBlur={manualHold.onBlur}
-                onKeyDown={event => manualHold.onKeyDown(event)} onKeyUp={event => manualHold.onKeyUp(event)}
-                onClick={manualHold.onClick}
-              >
-                <Mic className="h-6 w-6" strokeWidth={2.2} />
-              </button>
-              </>
-            )}
-            {showSkipButton && <SkipButton uiLang={uiLang} onClick={goNext} disabled={transitioning || (inputMode === 'speak' && !!attempt)} />}
+            {inputMode === 'keyboard' && revealTarget && <button type="button" className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={playAudio} disabled={sp.isSpeaking || !audioEnabled} aria-label={t(uiLang, 'speaker')}>
+              <Volume2 className="h-5 w-5" strokeWidth={2} />
+            </button>}
+            {showSkipButton && <SkipButton uiLang={uiLang} onClick={goNext} disabled={transitioning || !!attempt} />}
           </div>
         </>
     </div>
