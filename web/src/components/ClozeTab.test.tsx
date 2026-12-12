@@ -225,3 +225,13 @@ it('bounces a wrong swipe back with a red frame instead of hiding the card', asy
   expect(card).toHaveClass('ring-[var(--error)]')
   expect(loadClozeStats().cats).toMatchObject({ attempts: 1, wrong: 1 })
 })
+
+it('keeps weighted Cloze selection valid when the clock moves backward', async () => {
+  localStorage.setItem('freelang-cloze-stats', JSON.stringify({ cats: {
+    attempts: 1, bestScore: 100, lastScore: 100, totalScore: 100,
+    right: 1, wrong: 0, lastSeen: Date.now() + 100 * 86_400_000,
+  } }))
+  const view = render(<ClozeTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я ▢▢▢▢ кота.')
+})

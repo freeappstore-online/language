@@ -1,5 +1,6 @@
 import type { FlashCardScore } from '../types.ts'
 import { loadStatMap, nextStatCount, statCount, statRecord } from './statValues.ts'
+import { practiceRecencyWeight } from './practiceRecency.ts'
 
 const SCORES_KEY = 'freelang-flashcard-scores'
 const SPELLING_SCORES_KEY = 'freelang-spelling-scores'
@@ -107,8 +108,7 @@ export function pickWeightedCard<T extends { word: string }>(
 
     const total = s.correct + s.wrong
     const errorRate = total > 0 ? s.wrong / total : 0.5
-    const hoursSince = (now - s.lastSeen) / (1000 * 60 * 60)
-    const timeFactor = Math.min(hoursSince / 24, 2) // caps at 2x after 48h
+    const timeFactor = practiceRecencyWeight(s.lastSeen, now)
 
     // Higher weight for: more errors, longer since last seen, fewer attempts
     return 1 + errorRate * 3 + timeFactor + (total < 3 ? 1 : 0)

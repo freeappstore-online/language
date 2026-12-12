@@ -311,3 +311,13 @@ it('discards a manual recording when Next is selected before its final result', 
   expect(loadSentenceStats()).toEqual({})
   view.unmount()
 })
+
+it('keeps weighted Sentences selection valid when the clock moves backward', async () => {
+  localStorage.setItem('freelang-sentence-stats', JSON.stringify({ dog: {
+    attempts: 1, bestScore: 100, lastScore: 100, totalScore: 100,
+    right: 1, wrong: 0, lastSeen: Date.now() + 100 * 86_400_000,
+  } }))
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+})

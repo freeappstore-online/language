@@ -1,3 +1,4 @@
+import { practiceRecencyWeight } from '../services/practiceRecency.ts'
 import { useLessonContent } from '../hooks/useLessonContent.ts'
 import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
@@ -36,8 +37,7 @@ function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude
     const st = stats[s.id]
     if (!st) return 3
     const avgScore = st.attempts > 0 ? st.totalScore / st.attempts : 50
-    const hoursSince = (now - st.lastSeen) / 3600000
-    return 1 + (100 - avgScore) / 25 + Math.min(hoursSince / 24, 2) + (st.attempts < 2 ? 1 : 0)
+    return 1 + (100 - avgScore) / 25 + practiceRecencyWeight(st.lastSeen, now) + (st.attempts < 2 ? 1 : 0)
   })
   const total = weights.reduce((a, b) => a + b, 0)
   let r = Math.random() * total
