@@ -140,7 +140,11 @@ export function flushCloudReports(): Promise<void> {
   running = flush().catch(() => {
     update({ syncing: false, error: 'Cloud reports could not be sent. Local learning progress is kept.' })
     scheduleRetry()
-  }).finally(() => { running = undefined })
+  }).finally(() => {
+    running = undefined
+    // An enqueue can share the finishing promise after its final empty read.
+    if (state.pending > 0) scheduleRetry()
+  })
   return running
 }
 

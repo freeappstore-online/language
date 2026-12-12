@@ -123,6 +123,33 @@ it('retains independently appended reports and tolerates another tab deleting an
   expect(events()).toHaveLength(0)
 })
 
+it('sends an event queued after the final empty read when the previous flush is still completing', async () => {
+  const outbox = await import('./cloudOutbox.ts')
+  await outbox.queueCloudReport('device', card)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  const fetch = acknowledgeFetch()
+  let queued: Promise<boolean> | undefined
+  let wasSyncing = false
+  const unsubscribe = outbox.subscribeCloudSync(() => {
+    const state = outbox.getCloudSyncState()
+    if (state.syncing) wasSyncing = true
+    else if (wasSyncing && !queued) {
+      // A completed flush has already read an empty queue, but its promise still owns running.
+      queued = outbox.queueCloudReport('device', { ...card, word: 'late report' })
+    }
+  })
+  const stop = outbox.startCloudSync()
+  await outbox.flushCloudReports()
+  await queued
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(events()).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(events()).toHaveLength(0)
+  unsubscribe()
+  stop()
+})
+
 it('uses separate append and flush Web Locks when the browser supports them', async () => {
   const original = Object.getOwnPropertyDescriptor(navigator, 'locks')
   const request = vi.fn(async (_name: string, work: () => unknown) => work())
