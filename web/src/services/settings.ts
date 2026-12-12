@@ -1,7 +1,9 @@
 import type { UiLocale } from './i18n.ts'
-import { CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearance } from './cardAppearance.ts'
+import { CARD_FONTS, CARD_TEXT_ROLES, DEFAULT_CARD_APPEARANCE, type CardAppearance, type CardFont } from './cardAppearance.ts'
 import { normalizeCardAttemptLimit, type CardAttemptLimit } from './cardAttempts.ts'
 import { normalizeMasteryThreshold, type MasteryThreshold } from './mastery.ts'
+import { LANGUAGES } from '../types.ts'
+import { LEVELS } from './levelMetadata.ts'
 
 const STORAGE_KEY = 'freelang-settings'
 
@@ -81,41 +83,87 @@ const defaults: Settings = {
   masteryThreshold: 2,
 }
 
-export function loadSettings(): Settings {
-  try {
-    const legacyListenFirst = localStorage.getItem('freelang-listen-only') === '1'
-    const raw = localStorage.getItem(STORAGE_KEY)
-      ?? localStorage.getItem('lango-settings') // migrate old key
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      // Replace the old two-answer default with one correct pronunciation per card.
-      if (parsed.flashcardSpeechExercise === 'repeat-and-meaning') {
-        parsed.flashcardSpeechExercise = 'pronunciation'
-      }
-      // migrate old fontSize to new split
-      if (parsed.fontSize && !parsed.labelSize) {
-        parsed.labelSize = parsed.fontSize
-        parsed.contentSize = parsed.fontSize
-        delete parsed.fontSize
-      }
-      const cardAppearance = { ...DEFAULT_CARD_APPEARANCE, ...parsed.cardAppearance }
-      for (const role of CARD_TEXT_ROLES) {
-        cardAppearance[role] = { ...DEFAULT_CARD_APPEARANCE[role], ...parsed.cardAppearance?.[role] }
-      }
-      // Choices previously shared the translation style; retain their saved appearance.
-      if (!parsed.cardAppearance?.choices) {
-        cardAppearance.choices = { ...cardAppearance.answer }
-      }
-      const settings = { ...defaults, flashcardListenFirst: legacyListenFirst, ...parsed, cardAppearance }
-      settings.showSkipButton = typeof parsed.showSkipButton === 'boolean' ? parsed.showSkipButton : defaults.showSkipButton
-      settings.cardAttemptLimit = normalizeCardAttemptLimit(settings.cardAttemptLimit)
-      settings.masteryThreshold = normalizeMasteryThreshold(settings.masteryThreshold)
-      if (!settings.flashcardAudio) settings.flashcardListenFirst = false
-      return settings
+const languageCodes = LANGUAGES.map(language => language.code)
+const fontSizes = ['small', 'medium', 'large', 'xlarge'] as const
+const cardFonts = Object.keys(CARD_FONTS) as CardFont[]
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : {}
+}
+
+function choice<T extends string>(value: unknown, allowed: readonly string[], fallback: T): T {
+  return typeof value === 'string' && allowed.includes(value) ? value as T : fallback
+}
+
+function boolean(value: unknown, fallback: boolean) {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function appearanceSize(value: unknown, fallback: number) {
+  // Match the controls' supported range; do not coerce strings into styles.
+  return typeof value === 'number' && Number.isFinite(value) && value >= 60 && value <= 160 ? value : fallback
+}
+
+function normalizeAppearance(value: unknown): CardAppearance {
+  const stored = record(value)
+  const normalized = { imageSize: appearanceSize(stored.imageSize, DEFAULT_CARD_APPEARANCE.imageSize) } as CardAppearance
+  for (const role of CARD_TEXT_ROLES) {
+    const style = record(stored[role])
+    normalized[role] = {
+      font: choice(style.font, cardFonts, DEFAULT_CARD_APPEARANCE[role].font),
+      size: appearanceSize(style.size, DEFAULT_CARD_APPEARANCE[role].size),
     }
-    return { ...defaults, flashcardListenFirst: legacyListenFirst }
-  } catch { /* ignore */ }
-  return defaults
+  }
+  // Choices previously shared the answer style. Copy after validating it.
+  if (!stored.choices || typeof stored.choices !== 'object' || Array.isArray(stored.choices)) {
+    normalized.choices = { ...normalized.answer }
+  }
+  return normalized
+}
+
+function normalizeSettings(value: unknown, legacyListenFirst = false): Settings {
+  const stored = record(value)
+  const legacySize = !stored.labelSize ? choice(stored.fontSize, fontSizes, defaults.labelSize) : defaults.labelSize
+  const audio = boolean(stored.flashcardAudio, defaults.flashcardAudio)
+  return {
+    interfaceLang: choice(stored.interfaceLang, languageCodes, defaults.interfaceLang),
+    nativeLang: choice(stored.nativeLang, languageCodes, defaults.nativeLang),
+    targetLang: choice(stored.targetLang, languageCodes, defaults.targetLang),
+    theme: choice(stored.theme, ['system', 'light', 'dark'], defaults.theme),
+    labelSize: choice(stored.labelSize, fontSizes, legacySize),
+    contentSize: choice(stored.contentSize, fontSizes, legacySize),
+    motion: choice(stored.motion, ['full', 'reduced'], defaults.motion),
+    surface: choice(stored.surface, ['soft', 'bold'], defaults.surface),
+    flashcardAudio: audio,
+    flashcardListenFirst: audio && boolean(stored.flashcardListenFirst, legacyListenFirst),
+    flashcardInputMode: choice(stored.flashcardInputMode, ['keyboard', 'speak'], defaults.flashcardInputMode),
+    flashcardMicMode: choice(stored.flashcardMicMode, ['auto', 'hold'], defaults.flashcardMicMode),
+    // The legacy two-answer exercise maps to the current default pronunciation mode.
+    flashcardSpeechExercise: choice(stored.flashcardSpeechExercise, ['meaning', 'pronunciation'], defaults.flashcardSpeechExercise),
+    sentenceInputMode: choice(stored.sentenceInputMode, ['keyboard', 'speak'], defaults.sentenceInputMode),
+    dictionaryDefaultView: choice(stored.dictionaryDefaultView, ['dictionary', 'thesaurus', 'translation'], defaults.dictionaryDefaultView),
+    cardLevel: typeof stored.cardLevel === 'number' && LEVELS.includes(stored.cardLevel) ? stored.cardLevel : defaults.cardLevel,
+    flashcardDeck: choice(stored.flashcardDeck, ['words', 'alphabet', 'syllables'], defaults.flashcardDeck),
+    cardAppearance: normalizeAppearance(stored.cardAppearance),
+    speechSpeed: choice(stored.speechSpeed, ['slow', 'normal', 'fast'], defaults.speechSpeed),
+    cardDelay: choice(stored.cardDelay, ['none', 'short', 'medium', 'long'], defaults.cardDelay),
+    showSkipButton: boolean(stored.showSkipButton, defaults.showSkipButton),
+    cardAttemptLimit: normalizeCardAttemptLimit(stored.cardAttemptLimit),
+    masteryThreshold: normalizeMasteryThreshold(stored.masteryThreshold),
+  }
+}
+
+export function loadSettings(): Settings {
+  let legacyListenFirst = false
+  try {
+    legacyListenFirst = localStorage.getItem('freelang-listen-only') === '1'
+    const raw = localStorage.getItem(STORAGE_KEY)
+      ?? localStorage.getItem('lango-settings')
+    return normalizeSettings(raw ? JSON.parse(raw) : undefined, legacyListenFirst)
+  } catch {
+    return normalizeSettings(undefined, legacyListenFirst)
+  }
 }
 
 export function saveSettings(settings: Settings): boolean {

@@ -165,3 +165,49 @@ describe('settings service', () => {
     }
   })
 })
+
+it('repairs malformed fields independently while retaining supported preferences', () => {
+  localStorage.clear()
+  localStorage.setItem('freelang-settings', JSON.stringify({
+    theme: 'dark', targetLang: null, nativeLang: 'unknown', interfaceLang: ['ru'],
+    cardDelay: 'broken', speechSpeed: 'warp', cardLevel: -3,
+    labelSize: 'giant', contentSize: 'large', motion: null, surface: 'bold',
+    flashcardAudio: 'false', flashcardListenFirst: 'true', flashcardInputMode: {},
+    flashcardMicMode: 'continuous', sentenceInputMode: null,
+    flashcardSpeechExercise: 'other', flashcardDeck: 'other', dictionaryDefaultView: 'other',
+    unexpected: 'must not reach rendering',
+  }))
+  expect(loadSettings()).toMatchObject({
+    theme: 'dark', targetLang: 'es', nativeLang: 'en', interfaceLang: 'en',
+    cardDelay: 'short', speechSpeed: 'normal', cardLevel: 1,
+    labelSize: 'medium', contentSize: 'large', motion: 'full', surface: 'bold',
+    flashcardAudio: true, flashcardListenFirst: false, flashcardInputMode: 'keyboard',
+    flashcardMicMode: 'auto', sentenceInputMode: 'keyboard',
+    flashcardSpeechExercise: 'pronunciation', flashcardDeck: 'words', dictionaryDefaultView: 'dictionary',
+  })
+  expect(loadSettings()).not.toHaveProperty('unexpected')
+})
+
+it('normalizes appearance shapes, fonts, and bounded numeric sizes without losing valid roles', () => {
+  localStorage.clear()
+  localStorage.setItem('freelang-settings', JSON.stringify({ cardAppearance: {
+    prompt: { font: 'invented', size: '130' }, reading: null,
+    answer: { font: 'serif', size: 145 }, feedback: { font: 'mono', size: -100 }, imageSize: 999999,
+  } }))
+  expect(loadSettings().cardAppearance).toEqual({
+    prompt: { font: 'default', size: 100 }, reading: { font: 'default', size: 100 },
+    answer: { font: 'serif', size: 145 }, choices: { font: 'serif', size: 145 },
+    feedback: { font: 'mono', size: 100 }, imageSize: 100,
+  })
+})
+
+it.each(['null', '[]', 'true', '3', '"preferences"', '{broken'])('rejects a non-settings storage value %s and returns independent defaults', value => {
+  localStorage.clear()
+  localStorage.setItem('freelang-settings', value)
+  const first = loadSettings()
+  const second = loadSettings()
+  expect(first.cardDelay).toBe('short')
+  expect(first.cardLevel).toBe(1)
+  expect(first.cardAppearance).not.toBe(second.cardAppearance)
+  expect(first.cardAppearance.prompt).not.toBe(second.cardAppearance.prompt)
+})
