@@ -51,6 +51,21 @@ it('reports a language with no published voice honestly and does not issue per-c
   expect(fetcher).toHaveBeenCalledTimes(1)
 })
 
+it('keeps saved clips discoverable while offline and skips catalog work for unsaved clips and profile warming', async () => {
+  const { saveDownloadedSpeech } = await import('./offlineStorage.ts')
+  await saveDownloadedSpeech('你好', 'zh', await new Response('saved recording', { headers: { 'content-type': 'audio/mp4' } }).blob())
+  // Restart the module state so synchronous metadata has not been warmed yet.
+  vi.resetModules()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  fetcher.mockRejectedValue(new Error('offline'))
+  const { lookupSharedSpeech, getKnownSharedSpeech, warmSharedSpeechProfiles } = await import('./sharedSpeech.ts')
+  expect(getKnownSharedSpeech('你好', 'zh')).toBeUndefined()
+  expect(await lookupSharedSpeech('你好', 'zh')).toMatchObject({ url: '/__offline__/speech?lang=zh&text=%E4%BD%A0%E5%A5%BD' })
+  expect(await lookupSharedSpeech('世界', 'zh')).toBeNull()
+  warmSharedSpeechProfiles()
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
 it('keeps network failure distinct from missing recordings', async () => {
   fetcher.mockRejectedValue(new Error('network disconnected'))
   const downloads = await import('./offlineDownloads.ts')

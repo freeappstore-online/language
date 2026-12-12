@@ -48,7 +48,7 @@ function loadProfiles(): Promise<Profile[]> {
 // Public profile discovery can start while the app loads, before the first word is played.
 export function warmSharedSpeechProfiles() {
   void refreshDownloadedSpeech().catch(() => {})
-  void loadProfiles()
+  if (navigator.onLine !== false) void loadProfiles()
 }
 
 /** undefined means discovery is still needed; null means no ready recording is known. */
@@ -70,6 +70,7 @@ export async function lookupSharedSpeech(text: string, language: string): Promis
   if (!canonical || canonical.length > 500 || /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(canonical)) return null
   const downloaded = await downloadedSpeech(canonical, language)
   if (downloaded) return downloaded
+  if (navigator.onLine === false) return null
   const lang = language.toLowerCase()
   const base = lang.split('-')[0]
   const available = await loadProfiles()
