@@ -19,7 +19,13 @@ type Lookup =
   | { status: 'ready'; data: DictionaryLookupResult | null }
   | { status: 'error'; message: string }
 
-export function CardDictionary({ englishWord, emoji, illustration, showIllustration = true, ...sheet }: Props) {
+export function CardDictionary(props: Props) {
+  // A new prompt owns a new session, including any pending lookup and open sheet.
+  const lookupKey = JSON.stringify([props.englishWord, props.displayText, props.targetLang])
+  return <DictionaryLookupSession key={lookupKey} {...props} />
+}
+
+function DictionaryLookupSession({ englishWord, emoji, illustration, showIllustration = true, ...sheet }: Props) {
   const [open, setOpen] = useState(false)
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
 
