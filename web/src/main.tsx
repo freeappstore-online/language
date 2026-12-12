@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { registerDevice } from './services/cloud.ts'
+import { startCloudSync } from './services/cloudOutbox.ts'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -12,6 +13,7 @@ createRoot(document.getElementById('root')!).render(
 
 // Keep background network work off the critical path.
 const warmBackgroundServices = () => {
+  startCloudSync()
   void registerDevice('Learner', 'en', 'es')
 }
 

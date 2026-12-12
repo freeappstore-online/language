@@ -30,7 +30,8 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Word-form mastery identities and generated ambiguity inventory | `services/wordMasteryKey.ts`, `data/wordMasteryForms.ts`, `scripts/update-word-mastery-forms.mjs` |
 | Combined themed-level completion and lazy inventories | `services/levelMastery.ts`, `hooks/useLevelMastery.ts`, `components/LevelSelector.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
-| Owned pointer/key/assistive hold-to-speak input | `hooks/useHoldToSpeak.ts`, `components/practice/SpeechControls.tsx`, `components/SpeakTab.tsx` |
+| Owned pointer/key/assistive hold-to-speak input | `hooks/useHoldToSpeak.ts`, `components/practice/SpeechControls.tsx` |
+| Touch sentence tiles, segmentation, and exact order | `components/practice/SentenceBuilder.tsx`, `services/sentenceBuilder.ts` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
 | Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
 | Shared speech lookup / ready-recording preload / playback / regional voice selection | `services/sharedSpeech.ts`, `services/speechPreload.ts`, `services/speech.ts`, `services/speechVoices.ts` |
@@ -40,7 +41,9 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 
 Words, Spelling, Cloze, Sentences, and Alphabet/Syllables each retain mode-specific rendering and grading. Reuse the shared policies above rather than adding a second gesture or speech state machine inside a tab. A turn is recorded only after success or exhausted attempts; skips and intermediate retries do not count.
 
-Swipe state belongs to the primary initiating pointer. Unrelated pointer events and non-primary mouse buttons cannot complete it; reset, availability changes, lost capture, and unmount cancel unfinished gestures. Capture remains on the actual target to preserve answer-button taps, and drag-click suppression does not block keyboard activation. `useHoldToSpeak` separately owns a microphone hold by exact pointer, key, or assistive click, releasing once on its matching end or focus/visibility loss. Manual Sentences shortcuts share that owner with its microphone button.
+Swipe state belongs to the primary initiating pointer. Unrelated pointer events and non-primary mouse buttons cannot complete it; reset, availability changes, lost capture, and unmount cancel unfinished gestures. Capture remains on the actual target to preserve answer-button taps, and drag-click suppression does not block keyboard activation. `useHoldToSpeak` separately owns a microphone hold by exact pointer, key, or assistive click, releasing once on its matching end or focus/visibility loss. Sentences Touch uses tiles without microphone capture; card-body swipes skip without scoring, while tile controls allow vertical scrolling and retain keyboard focus.
+
+The sentence builder keeps occurrence IDs for repeated tiles and source punctuation alongside locale-aware word segmentation, with a Unicode fallback. Touch Check requires exact tile text order (NFC), records 100 or 0, and shares terminal scoring/attempt/mastery rules with Speak. Nonterminal retry hides the source; terminal feedback reveals it. Speak retains its 70% transcript threshold. Builder state is keyed by lesson context, sentence, target text, and retry version.
 
 Dictionary dialogs keep keyboard focus inside their current controls and restore the opening control on close when it remains available. Lookup sessions are keyed by English identity, displayed form, and target language, so direct component updates cannot reuse another entry's results or pending state. Current practice navigation already remounts these contexts; the session boundary also protects the component contract.
 
@@ -83,6 +86,8 @@ Saved preferences are normalized field by field before rendering: supported lang
 
 `services/practiceRecency.ts` supplies the shared recency weight for Words, Cloze, and Sentences. Future timestamps after a device-clock rollback contribute zero age weight; older attempts retain the existing cap of two after 48 hours. Each exercise keeps its other selection and grading rules.
 
+`services/progressBackup.ts` owns a versioned, 5 MB JSON backup for eight whitelisted settings/progress datasets. Shared pure reader normalizers validate imports before any write; unknown/missing fields and future versions are rejected. Restore replaces datasets with rollback on storage failure and reloads to invalidate active caches. Browser storage cannot provide a multi-key transaction; a failed rollback is reported explicitly. Device IDs, cloud outbox keys, media caches, and unrelated origin storage are excluded.
+
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
 
 The Words card reads its visible success count from the same cached session used by retirement. Completed themed decks receive their current practice context through `TabContent` and suggest up to three categories with remaining playable items in that exact scope. Suggestions load only on completion, use two workers and one mastery snapshot per scan, and refresh on progress changes. The central `practiceCategory` navigation action persists the selected category and clears selected-item state and query parameters. Alphabet/Syllables do not receive themed category context. Continuing never invokes a mastery reset.
@@ -98,10 +103,13 @@ Word and Spelling identities retain the English key when the active language pai
 | `POST /api/user` | Register/update an anonymous device |
 | `POST /api/score` | Report a word-card result |
 | `POST /api/sentence-score` | Report a sentence result |
+| `POST /api/progress-events` | Idempotent delivery of queued card/sentence events |
 | `GET /api/leaderboard` | Read anonymous rankings |
 | `GET /api/my-stats` | Read device-specific cloud statistics |
 
-These reports do not provide account login or cross-device synchronization of the local daily ledger. Failed network reporting does not block normal practice.
+`services/cloudOutbox.ts` stores up to 1,000 immutable per-event keys with stable IDs. Startup, reconnect, and bounded backoff retry serialized deliveries with a ten-second request/body deadline. Web Locks coordinate tabs when available; immutable keys and server deduplication protect fallback concurrent sends. Queue/storage failures preserve local practice and show a local-only notice. `CloudSyncStatus` exposes delivery state in Preferences. These reports do not provide account login or cross-device synchronization of the local daily ledger.
+
+The additive `worker/migrations/0001_progress_events.sql` creates receipt-triggered atomic score updates. Duplicate event IDs do not repeat increments; conflicting reuse is rejected. Legacy endpoints remain compatible. Deploy this migration and Worker before the new frontend; a legacy backend's missing endpoint leaves reports queued. `node --experimental-strip-types --test scripts/cloud-events.test.mjs` checks SQLite deduplication and rollback.
 
 ## PWA and responsive layout
 

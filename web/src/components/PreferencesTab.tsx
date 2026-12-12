@@ -5,6 +5,7 @@ import { LanguagePicker } from './LanguagePicker.tsx'
 import { CardAppearanceControls } from './CardAppearanceControls.tsx'
 import { AudioTestControls } from './AudioTestControls.tsx'
 import { OfflineDownloads } from './OfflineDownloads.tsx'
+import { CloudSyncStatus } from './CloudSyncStatus.tsx'
 import { ProgressBackup } from './ProgressBackup.tsx'
 import { t } from '../services/i18n.ts'
 import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
@@ -35,6 +36,7 @@ export function PreferencesTab({
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="lg:col-span-2"><OfflineDownloads targetLang={settings.targetLang} /></div>
             <div className="lg:col-span-2"><ProgressBackup settings={settings} /></div>
+            <div className="lg:col-span-2"><CloudSyncStatus /></div>
             <div className="lg:col-span-2">
               <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
                 <div className="grid gap-3 sm:grid-cols-2">

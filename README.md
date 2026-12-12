@@ -8,6 +8,8 @@ The curated local content contains 1,002 word cards (837 distinct English keys),
 
 Preferences → **Offline downloads** can save every lesson and practice screen, plus available pronunciation recordings by language and selected levels. Downloads persist across app restarts. Speech recognition, dictionary lookups, and cloud features may still require internet; speech-recognition models are not downloaded.
 
+Sentences Touch builds answers from word tiles and works with downloaded lessons without a microphone. Preferences also provides JSON progress backup/restore and pending cloud-report status; reports retry after reconnecting, without synchronizing local progress between devices.
+
 ## Development
 
 Use Node 22 and pnpm 9.15.4. The app package declares Node ≥20.19; the audio-maintenance scripts use Node 22's TypeScript stripping.

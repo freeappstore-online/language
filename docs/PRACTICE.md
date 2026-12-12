@@ -9,17 +9,17 @@
 | Russian Syllables | Choose the syllable's reading. | Say the example word; only its initial syllable is checked. |
 | Spelling | Choose the missing letter. | Say the missing letter or its accepted letter name. The whole-word audio is a cue, not an accepted whole-word answer. |
 | Missing word (Cloze) | Choose the omitted word. | Say the missing word; recognized text appears in that word's gap. |
-| Sentences | A genuine touch-only answer builder is **not implemented**; the current manual control still records speech. | Repeat a sentence and receive a word-by-word transcript comparison. |
+| Sentences | Build the target sentence from shuffled word tiles using the native-language prompt. No microphone is needed. | Repeat a sentence and receive a word-by-word transcript comparison. |
 
 Words, Alphabet, and Syllables use larger Touch cards with the choices inside the card bottom. Answer buttons also support starting a swipe. Spelling and Cloze keep their existing inside-card choices. A drag suppresses its resulting button click, while a tap still chooses an answer.
 
-Sentences uses the same gesture handling for its unscored swipe-to-skip: the release position determines a completed swipe, a cancelled drag returns the card to rest, and dragging the sentence text does not also play it. This does not add a touch-only sentence answer exercise.
+Sentences Touch supports unscored card-body swipe-to-skip and an optional Skip button. Tiles and controls are separate from card gestures, and tall exercises scroll vertically. Tap available tiles to append them, tap chosen tiles to remove them, or clear the answer. Check becomes available when every tile is selected. Punctuation stays with its word, including in non-space-delimited and right-to-left languages.
 
 Alphabet and Syllables omit the redundant heading/counter above the card and use compact mobile spacing. Touch gestures on the card are reserved for answering; scroll the surrounding area when needed. Spoken Syllables show the Latin reading immediately beside recognized speech, with the highlighted example word below.
 
-Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. In the manual Sentences control, press and hold Enter/Space on the microphone to record, then release to stop; this still requires speech and is not a touch-only sentence builder.
+Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. Sentence tiles retain keyboard focus as words move between the bank and answer. Touch hides the full target sentence, reading, and target playback until success or exhausted attempts; a failed intermediate Check allows another attempt without revealing the source order.
 
-Only the pointer that begins a card drag can finish it; right-button drags and unrelated touches do not answer. Losing capture or changing cards cancels an unfinished drag. A microphone hold likewise ends only when its initiating pointer or key is released, or when the page loses focus/visibility. Accessibility click activation toggles the manual microphone on and off.
+Only the pointer that begins a card drag can finish it; right-button drags and unrelated touches do not answer. Losing capture or changing cards cancels an unfinished drag. A microphone hold likewise ends only when its initiating pointer or key is released, or when the page loses focus/visibility. Accessibility click activation toggles a hold microphone on and off.
 
 Alphabet decks are offered only for supported target languages. Their readings use conventional Latin spellings, not a complete phonetic conversion into every possible native language. Russian Syllables show context such as **МЕ**нять: an STT result beginning with `ме`, including `меня`, passes; `не`, Latin `ne`, `поменять`, and `это меня` do not. This is a check of recognized text, not a measurement of pronunciation acoustics. The matcher preserves the distinction between `е` and `ё`.
 
@@ -54,9 +54,13 @@ Preferences has one set of learning, answer, and interface language controls. Pr
 
 Statistics live on the dedicated Stats page, opened from the toolbar. Practice cards do not contain the old statistics panels or Spelling-only stats bar.
 
-A completed successful turn earns **+1 point**. A turn that uses all allowed attempts without success earns **−1 point**. Intermediate failures and skips score zero. Sentence turns use the existing 70% transcript-match pass threshold. Daily totals include Words, Spelling, Cloze, Sentences, Alphabet, and Syllables and follow the device's local calendar date.
+A completed successful turn earns **+1 point**. A turn that uses all allowed attempts without success earns **−1 point**. Intermediate failures and skips score zero. Spoken Sentence turns use the existing 70% transcript-match pass threshold. Touch Sentences require the complete source tile order and score 100 or 0; equivalent duplicate tiles are interchangeable. Daily totals include Words, Spelling, Cloze, Sentences, Alphabet, and Syllables and follow the device's local calendar date.
 
 Daily history and settings are saved in this browser's localStorage. Per-word/per-sentence statistics and anonymous cloud reporting are separate from the daily-points ledger; daily points are not a cross-device account balance. The detailed Stats mode selector covers Words, Spelling, Cloze, and Sentences; Alphabet and Syllables contribute to the daily totals without separate word-stat rows.
+
+Preferences → **Progress backup** exports current settings and saved mastery, daily history, and practice statistics to a JSON file. Import first validates and previews the file; **Replace local progress and reload** replaces those datasets rather than merging them. Close other app tabs before restoring. The 5 MB backup excludes downloaded files, device identity, and pending cloud reports. Keep the file safe; restoring it does not upload past turns.
+
+Preferences → **Cloud reports** shows pending delivery. Completed card/sentence reports are saved for retry after reconnecting or reopening the app, and server event IDs prevent a retry from counting twice. Reports need storage and a connection; a full or blocked queue shows a local-only notice. This does not synchronize local progress between devices.
 
 Mastery is a separate local ledger. It counts only successful completed turns, not failed attempts or skips, and starts independently of older aggregate statistics.
 
@@ -92,4 +96,4 @@ Malformed saved preferences fall back per field, and invalid saved statistics ar
 
 Touch/keyboard practice can use downloaded lessons offline. Speech recognition, dictionary lookup, remote browser voices, and cloud reporting may still need a connection. Speech-recognition models are not downloaded or processed by this app; installing on the Home Screen does not change that. Saved recordings play without a catalog lookup after restarting. See [audio diagnostics](AUDIO.md) for silent playback and slow-network behavior.
 
-A touch-only Sentences word builder remains a design follow-up in [#16](https://github.com/freeappstore-online/language/issues/16). Shared vocabulary publication and broader illustration review are tracked separately in [#19](https://github.com/freeappstore-online/language/issues/19) and [#20](https://github.com/freeappstore-online/language/issues/20).
+Shared vocabulary publication and broader illustration review remain tracked separately in [#19](https://github.com/freeappstore-online/language/issues/19) and [#20](https://github.com/freeappstore-online/language/issues/20). Picker keyboard follow-up [#63](https://github.com/freeappstore-online/language/issues/63) remains open.
