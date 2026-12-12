@@ -30,6 +30,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Word-form mastery identities and generated ambiguity inventory | `services/wordMasteryKey.ts`, `data/wordMasteryForms.ts`, `scripts/update-word-mastery-forms.mjs` |
 | Combined themed-level completion and lazy inventories | `services/levelMastery.ts`, `hooks/useLevelMastery.ts`, `components/LevelSelector.tsx` |
 | Pointer drag, tap, cancellation, and drag-click suppression | `hooks/useSwipeGesture.ts` |
+| Owned pointer/key/assistive hold-to-speak input | `hooks/useHoldToSpeak.ts`, `components/practice/SpeechControls.tsx`, `components/SpeakTab.tsx` |
 | Prompt → listening → grading cycle | `hooks/useVoiceCycle.ts` |
 | Touch-mode prompt lifecycle | `hooks/useCardAudio.ts` |
 | Shared speech lookup / ready-recording preload / playback / regional voice selection | `services/sharedSpeech.ts`, `services/speechPreload.ts`, `services/speech.ts`, `services/speechVoices.ts` |
@@ -38,6 +39,8 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Daily ledger and detailed statistics | `services/dailyStats.ts`, `scores.ts`, `clozeStats.ts`, `sentenceStats.ts`, `components/StatsTab.tsx` |
 
 Words, Spelling, Cloze, Sentences, and Alphabet/Syllables each retain mode-specific rendering and grading. Reuse the shared policies above rather than adding a second gesture or speech state machine inside a tab. A turn is recorded only after success or exhausted attempts; skips and intermediate retries do not count.
+
+Swipe state belongs to the primary initiating pointer. Unrelated pointer events and non-primary mouse buttons cannot complete it; reset, availability changes, lost capture, and unmount cancel unfinished gestures. Capture remains on the actual target to preserve answer-button taps, and drag-click suppression does not block keyboard activation. `useHoldToSpeak` separately owns a microphone hold by exact pointer, key, or assistive click, releasing once on its matching end or focus/visibility loss. Manual Sentences shortcuts share that owner with its microphone button.
 
 Speech playback is a singleton external store subscribed through `useSpeech.ts`. Explicit audio controls use `speakFromGesture`; automatic prompt hooks use `speak`. Playback errors, including a silent startup timeout, remain visible and can be retried. Prompt completion controls microphone startup, so a failed prompt must not be treated as successfully heard. See [Audio](AUDIO.md).
 
@@ -53,6 +56,8 @@ Preferences diagnostics use `speakFromGestureWithCancel` to retain a request-own
 - `services/wordIllustrations.ts` and `components/practice/WordIllustration.tsx`: explicitly reviewed illustrations with emoji fallback. See [illustration licences and review scope](ILLUSTRATIONS.md).
 
 Vocabulary and sentence levels load on demand through dynamic imports and are cached in memory. A first visit does not download every level or every recording. The active Words deck can preload ready recordings using two bounded background workers.
+
+Cloze inventories include playable single-word translations using the same segmentation and mastery keys as practice. An explicitly selected eligible single-word sentence is honored even when other multiword choices remain; ordinary unpreferred selection retains its existing preference. Without `Intl.Segmenter`, fallback word tokens retain Unicode combining marks and source UTF-16 offsets. Fallback placeholder length remains the existing NFC code-point approximation rather than a new grapheme implementation.
 
 `useLessonContent` handles rejected loads and ignores superseded results while each mode retains its own round initialization and grading. A failed lesson shows recovery controls instead of indefinite loading. Browsers can retain a failed module import; **Reload app** retries the module graph when **Try again** cannot recover. The lazy-screen error boundary provides the same reload path. Practice screen keys already isolate level/language changes; the loading hook also protects direct component updates.
 

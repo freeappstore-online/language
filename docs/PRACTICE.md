@@ -19,6 +19,8 @@ Alphabet and Syllables omit the redundant heading/counter above the card and use
 
 Focused buttons retain their Enter/Space activation rather than triggering the card's global shortcut. In the manual Sentences control, press and hold Enter/Space on the microphone to record, then release to stop; this still requires speech and is not a touch-only sentence builder.
 
+Only the pointer that begins a card drag can finish it; right-button drags and unrelated touches do not answer. Losing capture or changing cards cancels an unfinished drag. A microphone hold likewise ends only when its initiating pointer or key is released, or when the page loses focus/visibility. Accessibility click activation toggles the manual microphone on and off.
+
 Alphabet decks are offered only for supported target languages. Their readings use conventional Latin spellings, not a complete phonetic conversion into every possible native language. Russian Syllables show context such as **МЕ**нять: an STT result beginning with `ме`, including `меня`, passes; `не`, Latin `ne`, `поменять`, and `это меня` do not. This is a check of recognized text, not a measurement of pronunciation acoustics. The matcher preserves the distinction between `е` and `ё`.
 
 Syllables Touch uses nearby readings from the real deck as distractors—for example, `му` offers `mu` versus `myu` (the reading of `мю`)—rather than unrelated choices that are easy to eliminate.
@@ -65,6 +67,8 @@ After checking every category, the screen explains when all categories for that 
 An open session respects mastery changes from another tab on its next selection or successful answer. Answering after a reset does not restore that session's old mastered items. The active card is not interrupted mid-answer, and simultaneous tab writes are not a transactional synchronization service.
 
 The level selector shows combined practice-completion percentages with a skill breakdown. Words, Spelling, Missing word, and Sentences have equal weight; each family's distinct speaking/touch exercises stay separate. Phrases share sentence IDs and are counted once. Alphabet and Syllables are language-wide decks outside these themed-level percentages. The selector loads level inventories on demand. See the [learning model](LEARNING-MODEL.md) for the exact formula and its limits.
+
+Missing word completion and category suggestions include single-word translations such as Spanish **Mírame**, and selecting one from Stats opens that item. Correcting previously omitted gaps can reduce a displayed percentage without clearing any learned progress. Fallback word segmentation preserves combining marks in scripts such as Hindi and Arabic.
 
 ## Mobile and offline limits
 
