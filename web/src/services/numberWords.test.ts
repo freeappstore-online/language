@@ -38,6 +38,12 @@ describe('tokensMatch', () => {
     expect(tokensMatch('6', 'seven')).toBe(false)
   })
 
+  it('treats prototype-named speech tokens as ordinary unrelated words', () => {
+    expect(tokensMatch('constructor', 'six')).toBe(false)
+    expect(tokensMatch('six', 'constructor')).toBe(false)
+    expect(tokensMatch('constructor', 'constructor')).toBe(true)
+  })
+
   it('handles multi-digit numbers', () => {
     expect(tokensMatch('10', 'ten')).toBe(true)
     expect(tokensMatch('20', 'twenty')).toBe(true)
@@ -62,5 +68,9 @@ describe('getNumberEquivalents', () => {
 
   it('returns just the token for non-number words', () => {
     expect(getNumberEquivalents('hello')).toEqual(['hello'])
+  })
+
+  it.each(['constructor', '__proto__'])('does not read inherited number forms for %s', token => {
+    expect(getNumberEquivalents(token)).toEqual([token])
   })
 })

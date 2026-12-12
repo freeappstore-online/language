@@ -35,6 +35,23 @@ const props = {
   onLengthFilterChange: vi.fn(),
 }
 
+it('grades a manual transcript containing constructor without crashing or stalling advancement', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  micPointer(screen.getByRole('button', { name: 'Hold to speak' }), 'pointerdown', 1)
+  const capture = vi.mocked(speech.startListening).mock.lastCall!
+  act(() => capture[1]('constructor вижу'))
+  expect(screen.getByText('25%')).toBeInTheDocument()
+  expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, lastScore: 25, right: 0, wrong: 1 })
+  expect(dailyTotals(loadDailyStats())).toEqual({ correct: 0, failed: 1, points: -1 })
+  const scope = masteryScope({ exercise: 'sentences', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard' })
+  expect(loadMastery(scope)).toEqual({})
+  act(() => capture[1]('Я вижу большую собаку.'))
+  expect(loadSentenceStats().dog.attempts).toBe(1)
+  await act(async () => vi.advanceTimersByTimeAsync(1100))
+  expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Ты читаешь новую книгу.')
+})
+
 it.each([-110, 110])('skips once from the sentence swipe release position (%ipx) without grading a pending recording', async distance => {
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
   await act(async () => {})

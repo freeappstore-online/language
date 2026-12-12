@@ -46,8 +46,8 @@ for (const [digit, words] of Object.entries(DIGIT_TO_WORD)) {
 export function getNumberEquivalents(token: string): string[] {
   const lower = token.toLowerCase()
 
-  // If it's a digit string, return itself + all word equivalents
-  if (DIGIT_TO_WORD[lower]) {
+  // Speech tokens may name inherited object properties; only table keys are numbers.
+  if (Object.hasOwn(DIGIT_TO_WORD, lower)) {
     return [lower, ...DIGIT_TO_WORD[lower]]
   }
 
