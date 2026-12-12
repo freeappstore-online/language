@@ -24,22 +24,26 @@ const count = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 export function loadDailyStats(): DailyStats {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const stats: DailyStats = {}
-    for (const [day, raw] of Object.entries(parsed)) {
-      if (!validDay(day) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue
-      const modes: DailyStats[string] = {}
-      for (const mode of MODES) {
-        const entry = (raw as Record<string, unknown>)[mode]
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
-        const values = entry as Record<string, unknown>
-        const counts = { correct: count(values.correct), failed: count(values.failed) }
-        if (counts.correct || counts.failed) modes[mode] = counts
-      }
-      if (Object.keys(modes).length) stats[day] = modes
-    }
-    return stats
+    return normalizeDailyStats(parsed)
   } catch { return {} }
+}
+
+export function normalizeDailyStats(parsed: unknown): DailyStats {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+  const stats: DailyStats = {}
+  for (const [day, raw] of Object.entries(parsed)) {
+    if (!validDay(day) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const modes: DailyStats[string] = {}
+    for (const mode of MODES) {
+      const entry = (raw as Record<string, unknown>)[mode]
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const values = entry as Record<string, unknown>
+      const counts = { correct: count(values.correct), failed: count(values.failed) }
+      if (counts.correct || counts.failed) modes[mode] = counts
+    }
+    if (Object.keys(modes).length) stats[day] = modes
+  }
+  return stats
 }
 
 /** Call once for a completed turn; intermediate retries and skips never reach this function. */

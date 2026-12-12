@@ -11,7 +11,7 @@ export interface AttemptStat {
   wrong: number
 }
 
-function normalizeAttemptStat(value: unknown): AttemptStat {
+export function normalizeAttemptStat(value: unknown): AttemptStat {
   const input = statRecord(value) ?? {}
   const attempts = statCount(input.attempts)
   const right = Math.min(attempts, statCount(input.right))

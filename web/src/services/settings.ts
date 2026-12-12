@@ -122,7 +122,7 @@ function normalizeAppearance(value: unknown): CardAppearance {
   return normalized
 }
 
-function normalizeSettings(value: unknown, legacyListenFirst = false): Settings {
+export function normalizeSettings(value: unknown, legacyListenFirst = false): Settings {
   const stored = record(value)
   const legacySize = !stored.labelSize ? choice(stored.fontSize, fontSizes, defaults.labelSize) : defaults.labelSize
   const audio = boolean(stored.flashcardAudio, defaults.flashcardAudio)

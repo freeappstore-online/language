@@ -22,7 +22,7 @@ export function loadScores(scope: ScoreScope = 'flashcards'): FlashCardScore {
   return { correct: 0, total: 0, streak: 0, bestStreak: 0 }
 }
 
-function normalizeScores(value: unknown): FlashCardScore {
+export function normalizeScores(value: unknown): FlashCardScore {
   const input = statRecord(value) ?? {}
   const correct = statCount(input.correct)
   const total = Math.max(correct, statCount(input.total))
@@ -65,7 +65,7 @@ export function loadWordStats(): WordStatsMap {
   return loadStatMap(WORD_STATS_KEY, normalizeWordStat)
 }
 
-function normalizeWordStat(value: unknown): WordStat {
+export function normalizeWordStat(value: unknown): WordStat {
   const input = statRecord(value) ?? {}
   return { correct: statCount(input.correct), wrong: statCount(input.wrong), lastSeen: statCount(input.lastSeen) }
 }
