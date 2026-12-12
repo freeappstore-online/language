@@ -1,3 +1,5 @@
+import { queueCloudReport, reportCloudQueueFailure } from './cloudOutbox.ts'
+
 const API = 'https://freelang-api.serge-the-dev.workers.dev'
 
 function getDeviceId(): string {
@@ -36,12 +38,14 @@ export async function registerDevice(displayName: string, nativeLang: string, ta
 
 // Report a card answer
 export async function reportCardScore(word: string, correct: boolean) {
-  return post('/api/score', { word, correct })
+  try { return await queueCloudReport(getDeviceId(), { kind: 'card', word, correct }) }
+  catch { reportCloudQueueFailure(); return false }
 }
 
 // Report a sentence attempt
 export async function reportSentenceScore(sentenceId: string, score: number) {
-  return post('/api/sentence-score', { sentenceId, score })
+  try { return await queueCloudReport(getDeviceId(), { kind: 'sentence', sentenceId, score }) }
+  catch { reportCloudQueueFailure(); return false }
 }
 
 // Get leaderboard

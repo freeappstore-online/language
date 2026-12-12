@@ -1,3 +1,5 @@
+import { recordProgressEvent } from './progressEvents.ts'
+
 interface Env {
   DB: D1Database
 }
@@ -25,6 +27,16 @@ export default {
     const path = url.pathname
 
     try {
+      // New clients never retry legacy increment endpoints: only this route deduplicates.
+      if (path === '/api/progress-events' && request.method === 'POST') {
+        const raw = await request.text()
+        if (raw.length > 16_384) return json({ error: 'Progress event is too large' }, 413)
+        let body: unknown
+        try { body = JSON.parse(raw) } catch { return json({ error: 'Invalid JSON' }, 400) }
+        const result = await recordProgressEvent(env.DB, body)
+        return json(result.body, result.status)
+      }
+
       // Register / get user (anonymous — device ID based)
       if (path === '/api/user' && request.method === 'POST') {
         const { deviceId, displayName, nativeLang, targetLang } = await request.json() as {
