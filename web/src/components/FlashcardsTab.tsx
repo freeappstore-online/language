@@ -191,6 +191,7 @@ export function FlashcardsTab({
                   onPointerMove={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerMove : undefined}
                   onPointerUp={inputMode === 'keyboard' && !result && !transitioning ? swipe.handlers.onPointerUp : undefined}
                   onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
+                  onLostPointerCapture={inputMode === 'keyboard' ? swipe.handlers.onLostPointerCapture : undefined}
                   onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
                   onClick={inputMode === 'speak' && audioEnabled ? voice.replay : undefined}
                 >

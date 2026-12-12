@@ -241,7 +241,7 @@ it.each(['alphabet', 'syllables'] as const)('keeps %s card gestures out of brows
   card.setPointerCapture = vi.fn()
   fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
   fireEvent(card, new MouseEvent('pointermove', { clientX: 300, bubbles: true }))
-  fireEvent.pointerCancel(card)
+  fireEvent(card, new MouseEvent('pointercancel', { bubbles: true }))
   fireEvent(card, new MouseEvent('pointerup', { clientX: 300, bubbles: true }))
   expect(card).not.toHaveAttribute('data-result')
   expect(card).toHaveStyle({ transform: 'translateX(0px)' })

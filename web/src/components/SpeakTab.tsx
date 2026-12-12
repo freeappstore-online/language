@@ -327,6 +327,7 @@ export function SentencesTab({
               onPointerMove={inputMode === 'keyboard' ? swipe.handlers.onPointerMove : undefined}
               onPointerUp={inputMode === 'keyboard' ? swipe.handlers.onPointerUp : undefined}
               onPointerCancel={inputMode === 'keyboard' ? swipe.handlers.onPointerCancel : undefined}
+              onLostPointerCapture={inputMode === 'keyboard' ? swipe.handlers.onLostPointerCapture : undefined}
               onClickCapture={inputMode === 'keyboard' ? swipe.handlers.onClickCapture : undefined}
               onClick={inputMode === 'speak' ? replay : undefined}
             >

@@ -238,7 +238,7 @@ export function ClozeTab({
                 opacity: transitioning && result === 'correct' && inputMode === 'keyboard' ? 0 : 1,
               }}
               onPointerDown={swipe.handlers.onPointerDown} onPointerMove={swipe.handlers.onPointerMove} onPointerUp={swipe.handlers.onPointerUp}
-              onPointerCancel={swipe.handlers.onPointerCancel} onClickCapture={swipe.handlers.onClickCapture}>
+              onPointerCancel={swipe.handlers.onPointerCancel} onLostPointerCapture={swipe.handlers.onLostPointerCapture} onClickCapture={swipe.handlers.onClickCapture}>
               <div className="drop-shadow-sm" style={{ fontSize: cardImageSize(3) }}>{round.sentence.emoji}</div>
               <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
                 <button type="button" className="card-text-prompt display-font min-w-0 max-w-full break-words leading-snug text-[var(--ink)]"

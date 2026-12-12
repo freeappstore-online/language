@@ -62,7 +62,7 @@ it('resets cancelled sentence drags and ignores further events from that gesture
   fireEvent(card, new MouseEvent('pointerdown', { clientX: 200, bubbles: true }))
   fireEvent(card, new MouseEvent('pointermove', { clientX: 310, bubbles: true }))
   expect(card.style.transform).toContain('translateX(110px)')
-  fireEvent.pointerCancel(card)
+  fireEvent(card, new MouseEvent('pointercancel', { bubbles: true }))
   expect(card.style.transform).toContain('translateX(0px)')
   fireEvent(card, new MouseEvent('pointermove', { clientX: 350, bubbles: true }))
   fireEvent(card, new MouseEvent('pointerup', { clientX: 350, bubbles: true }))
