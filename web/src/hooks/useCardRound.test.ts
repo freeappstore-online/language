@@ -403,3 +403,33 @@ it('does not retire an untaught Words form sharing the English key and reports t
   view.unmount()
   vi.useRealTimers()
 })
+
+
+it('does not grade the previous lesson while a new chunk is pending or failed and can retry', async () => {
+  localStorage.clear()
+  vi.clearAllMocks()
+  const cards = [
+    { word: 'cat', emoji: '🐱', translations: { en: 'cat', ru: 'кот' } },
+    { word: 'dog', emoji: '🐶', translations: { en: 'dog', ru: 'собака' } },
+  ]
+  let fail!: (reason: Error) => void
+  vi.mocked(loadLevel).mockResolvedValueOnce(cards).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject }))
+  const { result, rerender } = renderHook(({ level }) => useCardRound({ level, nativeLang: 'en', targetLang: 'ru' }), { initialProps: { level: 1 } })
+  await act(async () => {})
+  expect(result.current.round).not.toBeNull()
+  rerender({ level: 2 })
+  expect(result.current.round).toBeNull()
+  act(() => { expect(result.current.answer('left')).toBe(false) })
+  expect(reportCardScore).not.toHaveBeenCalled()
+  await act(async () => {})
+  await act(async () => { fail(new Error('offline')) })
+  expect(result.current.loadError).toBe(true)
+  expect(result.current.completed).toBe(false)
+  expect(result.current.choicesUnavailable).toBe(false)
+  expect(result.current.round).toBeNull()
+  vi.mocked(loadLevel).mockResolvedValueOnce(cards)
+  act(() => result.current.retryLoad())
+  await act(async () => {})
+  expect(result.current.loadError).toBe(false)
+  expect(result.current.round).not.toBeNull()
+})

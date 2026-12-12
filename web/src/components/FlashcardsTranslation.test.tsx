@@ -29,6 +29,7 @@ it('shows the native meaning directly with the target word and reading when prac
   expect(translation).toBeVisible()
 
   rerender(<FlashcardsTab {...props} inputMode="keyboard" />)
+  await screen.findByRole('button', { name: 'Open meaning' })
   expect(container.querySelector('[data-word-translation]')).toBeNull()
   expect(container.querySelectorAll('.card-text-choices')).toHaveLength(2)
 })

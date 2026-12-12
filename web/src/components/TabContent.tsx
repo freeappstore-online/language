@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import { LessonLoadBoundary } from './practice/LessonLoadBoundary.tsx'
 import { loadFlashcardsTab, loadMissingLetterTab, loadClozeTab, loadSentencesTab, loadPreferencesTab, loadStatsTab } from '../useAppState.ts'
 import { SPEECH_SPEED_VALUES, CARD_DELAY_VALUES, type Settings } from '../services/settings.ts'
 import type { SentenceLengthFilter } from '../services/practiceContent.ts'
@@ -143,8 +144,10 @@ export function TabContent({
   })()
 
   return (
-    <Suspense fallback={<div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">Loading...</div>}>
-      <CompletionCategoriesContext value={categories}>{content}</CompletionCategoriesContext>
-    </Suspense>
+    <LessonLoadBoundary key={mode}>
+      <Suspense fallback={<div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">Loading...</div>}>
+        <CompletionCategoriesContext value={categories}>{content}</CompletionCategoriesContext>
+      </Suspense>
+    </LessonLoadBoundary>
   )
 }

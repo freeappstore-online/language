@@ -60,15 +60,14 @@ export const loadSentencesTab = () => import('./components/SpeakTab.tsx')
 export const loadPreferencesTab = () => import('./components/PreferencesTab.tsx')
 export const loadStatsTab = () => import('./components/StatsTab.tsx')
 
-export function preloadMode(mode: Mode) {
-  switch (mode) {
-    case 'flashcards': void loadFlashcardsTab(); return
-    case 'spelling': void loadMissingLetterTab(); return
-    case 'cloze': void loadClozeTab(); return
-    case 'sentences': void loadSentencesTab(); return
-    case 'preferences': void loadPreferencesTab(); return
-    case 'stats': void loadStatsTab()
-  }
+const tabLoaders: Record<Mode, () => Promise<unknown>> = {
+  flashcards: loadFlashcardsTab, spelling: loadMissingLetterTab, cloze: loadClozeTab,
+  sentences: loadSentencesTab, preferences: loadPreferencesTab, stats: loadStatsTab,
+}
+
+export function preloadMode(mode: Mode): Promise<void> {
+  // Hover/focus/touch warming is best effort; the screen boundary owns recovery.
+  return tabLoaders[mode]().then(() => undefined, () => undefined)
 }
 
 export function useAppState() {

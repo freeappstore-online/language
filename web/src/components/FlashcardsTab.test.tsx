@@ -55,8 +55,9 @@ it.each([
   expect(dictionary).not.toHaveTextContent(emoji)
 
   rerender(<FlashcardsTab {...props} inputMode="speak" />)
-  if (illustrated) expect(dictionary.querySelector('img')).toHaveAttribute('data-illustration', 'floor-surface')
-  else expect(dictionary).toHaveTextContent(emoji)
+  const spokenDictionary = await screen.findByRole('button', { name: 'Open meaning' })
+  if (illustrated) expect(spokenDictionary.querySelector('img')).toHaveAttribute('data-illustration', 'floor-surface')
+  else expect(spokenDictionary).toHaveTextContent(emoji)
 })
 
 it('shows live speech cues and skips unscored cards in Speak mode', async () => {

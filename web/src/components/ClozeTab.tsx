@@ -1,3 +1,5 @@
+import { useLessonContent } from '../hooks/useLessonContent.ts'
+import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
@@ -68,9 +70,7 @@ export function ClozeTab({
   const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
   const isWordEligible = useCallback((word: string) => !isMastered(masteryWordKey(word)), [isMastered])
   const { isSpeaking } = useSpeech()
-  const [sentences, setSentences] = useState<Sentence[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [round, setRound] = useState<ClozeRound | null>(null)
+  const [storedRound, setRound] = useState<ClozeRound | null>(null)
   const [stats, setStats] = useState<ClozeStatsMap>(loadClozeStats)
   const [result, setResult] = useState<SwipeResult>(null)
   const [transitioning, setTransitioning] = useState(false)
@@ -80,6 +80,27 @@ export function ClozeTab({
   const statsRef = useRef(stats)
   const settled = useRef(false)
   const cardRef = useRef<HTMLDivElement>(null)
+
+  const selectLoadedRound = useCallback((loadedSentences: Sentence[]) => {
+    const eligible = loadedSentences.filter(sentence => hasEligibleClozeWord(sentence, targetLang, isWordEligible))
+    const pickedSentence = eligible.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(eligible, statsRef.current)
+    setRound(eligible.length ? createClozeRound({ sentences: loadedSentences, targetLang, prePickedSentence: pickedSentence, isWordEligible }) : null)
+    settled.current = false
+    resetAttempts()
+    setRetrying(false)
+    setResult(null)
+    setTransitioning(false)
+  }, [initialItem, isWordEligible, targetLang, resetAttempts])
+  const context = JSON.stringify([scope, initialItem, resetVersion, masteryThreshold])
+  const lesson = useLessonContent(level, loadPracticeDeck, context, selectLoadedRound)
+  const sentences = useMemo(() => lesson.data ?? [], [lesson.data])
+  const round = lesson.data ? storedRound : null
+  const loaded = !!lesson.data
+  useEffect(() => {
+    window.clearTimeout(advanceTimer.current)
+    speech.cancelListening()
+    speech.stopSpeaking()
+  }, [lesson.key])
 
   const selectNextRound = useCallback((exclude?: Sentence, nextStats = statsRef.current, prePickedSentence?: Sentence) => {
     if (sentences.length === 0) return
@@ -93,27 +114,6 @@ export function ClozeTab({
     setResult(null)
     setTransitioning(false)
   }, [isWordEligible, sentences, targetLang, resetAttempts])
-
-  useEffect(() => {
-    let cancelled = false
-    window.clearTimeout(advanceTimer.current)
-    speech.cancelListening()
-    speech.stopSpeaking()
-    loadPracticeDeck(level).then(loadedSentences => {
-      if (cancelled) return
-      setSentences(loadedSentences)
-      setLoaded(true)
-      const eligible = loadedSentences.filter(sentence => hasEligibleClozeWord(sentence, targetLang, isWordEligible))
-      const pickedSentence = eligible.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(eligible, statsRef.current)
-      setRound(eligible.length ? createClozeRound({ sentences: loadedSentences, targetLang, prePickedSentence: pickedSentence, isWordEligible }) : null)
-      settled.current = false
-      resetAttempts()
-      setRetrying(false)
-      setResult(null)
-      setTransitioning(false)
-    })
-    return () => { cancelled = true }
-  }, [initialItem, isWordEligible, level, scope, targetLang, resetAttempts, resetVersion])
 
   const commitAnswer = useCallback((correct: boolean) => {
     if (!round || settled.current) return
@@ -211,6 +211,7 @@ export function ClozeTab({
     speech.cancelListening()
   }, [])
 
+  if (lesson.error) return <LessonLoadError onRetry={lesson.retry} />
   if (!round && loaded && sentences.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   const nativeText = round.sentence.text[nativeLang] ?? round.sentence.text.en ?? ''

@@ -1,3 +1,4 @@
+import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle } from '../services/cardAppearance.ts'
 import { CardDictionary } from './practice/CardDictionary.tsx'
 import { RecognizedSpeech } from './practice/RecognizedSpeech.tsx'
@@ -57,7 +58,7 @@ export function FlashcardsTab({
 }) {
   // --- Card round lifecycle ---
   const {
-    words, round, completed, choicesUnavailable, resetMastery, result, transitioning, retrying, feedback, display, masteryCount, correctAnswer, answer, skip,
+    words, round, loadError, retryLoad, completed, choicesUnavailable, resetMastery, result, transitioning, retrying, feedback, display, masteryCount, correctAnswer, answer, skip,
   } = useCardRound({
     level,
     initialItem,
@@ -147,6 +148,7 @@ export function FlashcardsTab({
   useEffect(() => () => { speech.stopSpeaking(); speech.stopListening() }, [])
 
   // --- Render ---
+  if (loadError) return <LessonLoadError onRetry={retryLoad} />
   if (completed) return <MasteryComplete uiLang={uiLang} onReset={resetMastery} />
   if (choicesUnavailable) return <div role="status" className="flex flex-1 items-center justify-center p-4 text-center text-[var(--muted)]">{t(uiLang, 'wordChoicesUnavailable')}</div>
   if (!round || !display) {

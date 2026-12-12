@@ -1,7 +1,9 @@
+import { useLessonContent } from '../hooks/useLessonContent.ts'
+import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle } from '../services/cardAppearance.ts'
 import { WordIllustration } from './practice/WordIllustration.tsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { loadLevel, getLoadedWords } from '../services/vocabulary.ts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { loadLevel } from '../services/vocabulary.ts'
 import { createMissingLetterRound } from '../services/missingLetters.ts'
 import { loadScores, pickWeightedCard, recordAnswer, loadWordStats, recordWordAnswer, type WordStatsMap } from '../services/scores.ts'
 import { speech } from '../services/speech.ts'
@@ -66,9 +68,7 @@ export function MissingLetterTab({
 }) {
   const scope = masteryScope({ exercise: 'spelling', nativeLang, targetLang, inputMode })
   const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
-  const [loaded, setLoaded] = useState(false)
-  const [words, setWords] = useState<FlashCard[]>(getLoadedWords(level))
-  const [round, setRound] = useState<MissingLetterRound | null>(null)
+  const [storedRound, setRound] = useState<MissingLetterRound | null>(null)
   const scores = useRef<FlashCardScore>(loadScores('spelling'))
   const [wordStats, setWordStats] = useState<WordStatsMap>(loadWordStats)
   const [result, setResult] = useState<SwipeResult>(null)
@@ -83,22 +83,20 @@ export function MissingLetterTab({
 
   useEffect(() => { wordStatsRef.current = wordStats }, [wordStats])
 
-  useEffect(() => {
-    let cancelled = false
-    window.clearTimeout(advanceTimer.current)
-    loadLevel(level).then((loadedWords) => {
-      if (cancelled) return
-      setWords(loadedWords)
-      setLoaded(true)
-      setResult(null)
-      setRetrying(false)
-      resetAttempts()
-      settledRound.current = null
-      setTransitioning(false)
-      setRound(nextMissingLetterRound({ isMastered, words: loadedWords, nativeLang, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
-    })
-    return () => { cancelled = true }
-  }, [initialItem, isMastered, level, nativeLang, targetLang, resetAttempts, resetVersion])
+  const selectLoadedRound = useCallback((loadedWords: FlashCard[]) => {
+    setResult(null)
+    setRetrying(false)
+    resetAttempts()
+    settledRound.current = null
+    setTransitioning(false)
+    setRound(nextMissingLetterRound({ isMastered, words: loadedWords, nativeLang, targetLang, wordStats: wordStatsRef.current, prePickedCard: loadedWords.find(card => card.word === initialItem) }))
+  }, [initialItem, isMastered, nativeLang, targetLang, resetAttempts])
+  const context = JSON.stringify([scope, initialItem, resetVersion, masteryThreshold])
+  const lesson = useLessonContent(level, loadLevel, context, selectLoadedRound)
+  const words = useMemo(() => lesson.data ?? [], [lesson.data])
+  const round = lesson.data ? storedRound : null
+  const loaded = !!lesson.data
+  useEffect(() => { window.clearTimeout(advanceTimer.current) }, [lesson.key])
 
   useCardAudio(round?.displayText ?? '', targetLang, inputMode === 'keyboard' && audioEnabled, transitioning, {
     promptId: round?.card.word, rate: speechRate,
@@ -210,6 +208,7 @@ export function MissingLetterTab({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [audioEnabled, chooseCard, handleAnswer, inputMode, result, round, speechRate, targetLang, transitioning])
 
+  if (lesson.error) return <LessonLoadError onRetry={lesson.retry} />
   if (loaded && !round && words.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!round) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
 

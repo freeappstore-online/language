@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useLessonContent } from '../hooks/useLessonContent.ts'
+import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { ArrowLeft } from 'lucide-react'
 import { WordStatsPanel } from './practice/WordStatsPanel.tsx'
 import { SentenceStatsPanel } from './practice/SentenceStatsPanel.tsx'
@@ -12,6 +14,9 @@ import { loadClozeStats, CLOZE_PASS_SCORE } from '../services/clozeStats.ts'
 import { LEVEL_LABELS } from '../services/levelMetadata.ts'
 import { t, type TranslationKey } from '../services/i18n.ts'
 import type { FlashCard, PracticeMode, Sentence } from '../types.ts'
+
+const loadWords = async (level: number) => ({ words: await loadLevel(level), sentences: [] as Sentence[] })
+const loadSentences = async (level: number) => ({ words: [] as FlashCard[], sentences: await loadPracticeDeck(level) })
 
 const modes: PracticeMode[] = ['flashcards', 'spelling', 'cloze', 'sentences']
 const modeLabels: Record<PracticeMode, TranslationKey> = { flashcards: 'cards', spelling: 'spelling', cloze: 'cloze', sentences: 'sentences' }
@@ -33,7 +38,6 @@ export function StatsTab({ mode, onModeChange, level, levelOptions, onLevelChang
   onClose: () => void
   onPracticeItem: (mode: PracticeMode, id: string) => void
 }) {
-  const [content, setContent] = useState<{ mode: PracticeMode; level: number; words: FlashCard[]; sentences: Sentence[] } | null>(null)
   const [wordStats] = useState(loadWordStats)
   const [sentenceStats] = useState(loadSentenceStats)
   const [clozeStats] = useState(loadClozeStats)
@@ -41,15 +45,9 @@ export function StatsTab({ mode, onModeChange, level, levelOptions, onLevelChang
   const tt = (key: TranslationKey) => t(uiLang, key)
   const scores = wordMode ? loadScores(mode) : null
 
-  useEffect(() => {
-    let cancelled = false
-    const loading = wordMode ? loadLevel(level).then(words => ({ words, sentences: [] as Sentence[] }))
-      : loadPracticeDeck(level).then(sentences => ({ words: [] as FlashCard[], sentences }))
-    void loading.then(value => { if (!cancelled) setContent({ mode, level, ...value }) })
-    return () => { cancelled = true }
-  }, [level, mode, wordMode])
+  const lesson = useLessonContent(level, wordMode ? loadWords : loadSentences, wordMode ? 'words' : 'sentences')
+  const content = lesson.data
 
-  const loaded = content?.mode === mode && content.level === level
   const sentences = content ? mode === 'sentences' ? filterSentencesByLength(content.sentences, lengthFilter) : content.sentences : []
 
   return (
@@ -88,7 +86,7 @@ export function StatsTab({ mode, onModeChange, level, levelOptions, onLevelChang
             <MiniStat label={tt('statsBestStreak')} value={String(scores.bestStreak)} color="var(--sky)" detail="" />
           </div>
         )}
-        {!loaded ? <div role="status">{tt('loading')}</div> : wordMode ? (
+        {lesson.error ? <LessonLoadError onRetry={lesson.retry} /> : !content ? <div role="status">{tt('loading')}</div> : wordMode ? (
           <WordStatsPanel words={content.words} wordStats={wordStats} targetLang={targetLang} nativeLang={nativeLang}
             onPracticeWord={card => onPracticeItem(mode, card.word)} level={level} levelLabel={LEVEL_LABELS[level] ?? String(level)} />
         ) : (

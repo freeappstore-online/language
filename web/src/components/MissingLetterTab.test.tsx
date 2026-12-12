@@ -116,6 +116,7 @@ it('accepts a missing letter name and leaves a wrong swipe visible with a red fr
   expect(container.querySelector('[data-result="correct"]')).toBeInTheDocument()
   await act(async () => { await vi.advanceTimersByTimeAsync(400) })
   rerender(<MissingLetterTab {...props} inputMode="keyboard" />)
+  await act(async () => {}) // Wait for selection in the new input-mode mastery scope.
   // Math.random=0 places the correct letter on the left.
   fireEvent.keyDown(window, { key: 'ArrowRight' })
   const card = container.querySelector('[data-result="wrong"]')!

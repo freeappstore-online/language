@@ -1,3 +1,5 @@
+import { useLessonContent } from '../hooks/useLessonContent.ts'
+import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { Mic, Volume2 } from 'lucide-react'
@@ -94,9 +96,7 @@ export function SentencesTab({
   const scope = masteryScope({ exercise: 'sentences', nativeLang, targetLang, inputMode })
   const { isMastered, recordSuccess, resetProgress, resetVersion } = useMastery(scope, masteryThreshold)
   const sp = useSpeech()
-  const [allSentences, setAllSentences] = useState<Sentence[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [sentence, setSentence] = useState<Sentence | null>(null)
+  const [storedSentence, setSentence] = useState<Sentence | null>(null)
   const [attempt, setAttempt] = useState<AttemptResult | null>(null)
   const [sentenceStats, setSentenceStats] = useState<SentenceStatsMap>(loadSentenceStats)
   const [transitioning, setTransitioning] = useState(false)
@@ -111,43 +111,44 @@ export function SentencesTab({
     sentenceStatsRef.current = sentenceStats
   }, [sentenceStats])
 
+  const selectLoadedSentence = useCallback((s: Sentence[]) => {
+    setSentence(null)
+    const nextShort = filterSentencesByLength(s, 'short')
+    const nextLong = filterSentencesByLength(s, 'long')
+    if (lengthFilter === 'short' && nextShort.length === 0 && nextLong.length > 0) {
+      onLengthFilterChange('long')
+      return
+    }
+    if (lengthFilter === 'long' && nextLong.length === 0 && nextShort.length > 0) {
+      onLengthFilterChange('short')
+      return
+    }
+    const nextPool = lengthFilter === 'short' ? nextShort : nextLong
+    const eligible = nextPool.filter(sentence => !isMastered(sentence.id))
+    setSentence(eligible.length > 0 ? eligible.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(eligible, sentenceStatsRef.current) : null)
+    setAttempt(null)
+    setTransitioning(false)
+    answerPending.current = false
+    resetAttempts()
+  }, [initialItem, isMastered, lengthFilter, onLengthFilterChange, resetAttempts])
+  const context = JSON.stringify([scope, lengthFilter, initialItem, resetVersion, masteryThreshold])
+  const lesson = useLessonContent(level, loadPracticeDeck, context, selectLoadedSentence)
+  const allSentences = useMemo(() => lesson.data ?? [], [lesson.data])
+  const sentence = lesson.data ? storedSentence : null
+  const loaded = !!lesson.data
+  useEffect(() => {
+    window.clearTimeout(advanceTimer.current)
+    manualCaptureEpoch.current++
+    speech.cancelListening()
+    speech.stopSpeaking()
+  }, [lesson.key])
+
   const shortSentences = useMemo(() => filterSentencesByLength(allSentences, 'short'), [allSentences])
   const longSentences = useMemo(() => filterSentencesByLength(allSentences, 'long'), [allSentences])
   const sentences = useMemo(
     () => (lengthFilter === 'short' ? shortSentences : longSentences),
     [lengthFilter, longSentences, shortSentences],
   )
-
-  useEffect(() => {
-    let cancelled = false
-    window.clearTimeout(advanceTimer.current)
-    manualCaptureEpoch.current++
-    speech.cancelListening()
-    speech.stopSpeaking()
-    loadPracticeDeck(level).then((s) => {
-      if (cancelled) return
-      const nextShort = filterSentencesByLength(s, 'short')
-      const nextLong = filterSentencesByLength(s, 'long')
-      if (lengthFilter === 'short' && nextShort.length === 0 && nextLong.length > 0) {
-        onLengthFilterChange('long')
-        return
-      }
-      if (lengthFilter === 'long' && nextLong.length === 0 && nextShort.length > 0) {
-        onLengthFilterChange('short')
-        return
-      }
-      const nextPool = lengthFilter === 'short' ? nextShort : nextLong
-      const eligible = nextPool.filter(sentence => !isMastered(sentence.id))
-      setAllSentences(s)
-      setLoaded(true)
-      setSentence(eligible.length > 0 ? eligible.find(sentence => sentence.id === initialItem) ?? pickWeightedSentence(eligible, sentenceStatsRef.current) : null)
-      setAttempt(null)
-      setTransitioning(false)
-      answerPending.current = false
-      resetAttempts()
-    })
-    return () => { cancelled = true }
-  }, [initialItem, isMastered, lengthFilter, level, onLengthFilterChange, resetAttempts, resetVersion, scope])
 
   const targetText = sentence?.text[targetLang] ?? sentence?.text.en ?? ''
   const nativeText = sentence?.text[nativeLang] ?? sentence?.text.en ?? ''
@@ -301,6 +302,7 @@ export function SentencesTab({
     speech.cancelListening()
   }, [])
 
+  if (lesson.error) return <LessonLoadError onRetry={lesson.retry} />
   if (!sentence && loaded && sentences.length > 0) return <MasteryComplete uiLang={uiLang} onReset={resetProgress} />
   if (!sentence) return <div className="flex flex-1 items-center justify-center text-[var(--muted)]">{t(uiLang, 'loading')}</div>
   const cardDragX = transitioning ? 300 : swipe.dragX
