@@ -1,4 +1,5 @@
 import type { FlashCardScore } from '../types.ts'
+import { loadStatMap, nextStatCount, statCount, statRecord } from './statValues.ts'
 
 const SCORES_KEY = 'freelang-flashcard-scores'
 const SPELLING_SCORES_KEY = 'freelang-spelling-scores'
@@ -15,9 +16,18 @@ export function loadScores(scope: ScoreScope = 'flashcards'): FlashCardScore {
   try {
     const raw = localStorage.getItem(getScoresKey(scope))
       ?? (scope === 'flashcards' ? localStorage.getItem('lango-flashcard-scores') : null)
-    if (raw) return JSON.parse(raw)
+    if (raw) return normalizeScores(JSON.parse(raw))
   } catch { /* ignore */ }
   return { correct: 0, total: 0, streak: 0, bestStreak: 0 }
+}
+
+function normalizeScores(value: unknown): FlashCardScore {
+  const input = statRecord(value) ?? {}
+  const correct = statCount(input.correct)
+  const total = Math.max(correct, statCount(input.total))
+  const streak = Math.min(correct, statCount(input.streak))
+  const bestStreak = Math.max(streak, Math.min(correct, statCount(input.bestStreak)))
+  return { correct, total, streak, bestStreak }
 }
 
 function saveScores(scores: FlashCardScore, scope: ScoreScope) {
@@ -27,11 +37,12 @@ function saveScores(scores: FlashCardScore, scope: ScoreScope) {
 }
 
 export function recordAnswer(scores: FlashCardScore, correct: boolean, scope: ScoreScope = 'flashcards'): FlashCardScore {
-  const streak = correct ? scores.streak + 1 : 0
-  const bestStreak = Math.max(scores.bestStreak, streak)
+  const previous = normalizeScores(scores)
+  const streak = correct ? nextStatCount(previous.streak) : 0
+  const bestStreak = Math.max(previous.bestStreak, streak)
   const next = {
-    correct: scores.correct + (correct ? 1 : 0),
-    total: scores.total + 1,
+    correct: correct ? nextStatCount(previous.correct) : previous.correct,
+    total: nextStatCount(previous.total),
     streak,
     bestStreak,
   }
@@ -50,11 +61,12 @@ export interface WordStat {
 export type WordStatsMap = Record<string, WordStat>
 
 export function loadWordStats(): WordStatsMap {
-  try {
-    const raw = localStorage.getItem(WORD_STATS_KEY)
-    if (raw) return JSON.parse(raw)
-  } catch { /* ignore */ }
-  return {}
+  return loadStatMap(WORD_STATS_KEY, normalizeWordStat)
+}
+
+function normalizeWordStat(value: unknown): WordStat {
+  const input = statRecord(value) ?? {}
+  return { correct: statCount(input.correct), wrong: statCount(input.wrong), lastSeen: statCount(input.lastSeen) }
 }
 
 function saveWordStats(stats: WordStatsMap) {
@@ -64,12 +76,12 @@ function saveWordStats(stats: WordStatsMap) {
 }
 
 export function recordWordAnswer(stats: WordStatsMap, word: string, correct: boolean): WordStatsMap {
-  const prev = stats[word] ?? { correct: 0, wrong: 0, lastSeen: 0 }
+  const prev = normalizeWordStat(Object.hasOwn(stats, word) ? stats[word] : undefined)
   const next = {
     ...stats,
     [word]: {
-      correct: prev.correct + (correct ? 1 : 0),
-      wrong: prev.wrong + (correct ? 0 : 1),
+      correct: correct ? nextStatCount(prev.correct) : prev.correct,
+      wrong: correct ? prev.wrong : nextStatCount(prev.wrong),
       lastSeen: Date.now(),
     },
   }
@@ -90,7 +102,7 @@ export function pickWeightedCard<T extends { word: string }>(
 
   const now = Date.now()
   const weights = filtered.map((card) => {
-    const s = stats[card.word]
+    const s = Object.hasOwn(stats, card.word) ? stats[card.word] : undefined
     if (!s) return 3 // never seen = high priority
 
     const total = s.correct + s.wrong
