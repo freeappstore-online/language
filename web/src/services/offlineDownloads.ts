@@ -1,3 +1,4 @@
+import { notifyOfflineChanges, withOfflineMutation } from './offlineStorageChanges.ts'
 import { getAlphabet } from '../data/alphabet.ts'
 import { getSyllables } from '../data/syllables.ts'
 import { loadLevel } from './vocabulary.ts'
@@ -31,25 +32,43 @@ async function request(url: string, signal: AbortSignal, init?: RequestInit) {
   } finally { clearTimeout(timer); signal.removeEventListener('abort', abort) }
 }
 
-async function run(kind: 'lessons' | 'audio', action: (signal: AbortSignal) => Promise<void>) {
+async function run(kind: 'lessons' | 'audio', action: (signal: AbortSignal, locked: boolean) => Promise<void>) {
   if (state.running) return
   controller = new AbortController()
   const signal = controller.signal
   update({ ...idle, running: true, kind, message: 'Preparing download…' })
-  try { await action(signal) }
+  try { await withOfflineMutation(locked => action(signal, locked)) }
   catch (error) {
     const quota = error instanceof DOMException && error.name === 'QuotaExceededError'
     update({ error: !signal.aborted, message: signal.aborted
       ? 'Download stopped. Saved files are kept; start again to continue.'
       : quota ? 'Device storage is full. Remove downloads or free space, then try again.'
       : error instanceof Error ? error.message : 'Download failed. Check your connection and try again.' })
-  } finally { controller = undefined; update({ running: false }) }
+  } finally { controller = undefined; update({ running: false }); notifyOfflineChanges() }
 }
 export const cancelDownload = () => controller?.abort()
 
-type AppPack = { version: string; cacheName: string; assets: string[]; bytes: number }
+function lessonAssetValid(path: string, response: Response) {
+  const contentType = response.headers.get('content-type') ?? ''
+  return response.status === 200 && (!path.endsWith('.js') || /(?:java|ecma)script/i.test(contentType))
+    && (!path.endsWith('.css') || contentType.toLowerCase().includes('text/css'))
+}
+
+type AppPack = { version: string; cacheName: string; assets: string[]; bytes: number; previousCacheName?: string }
+async function readAppPack(): Promise<AppPack | null> {
+  const response = await (await caches.open(OFFLINE_APP_CACHE)).match(APP_INFO_PATH)
+  if (!response) return null
+  try {
+    const pack = await response.json()
+    return pack && typeof pack.version === 'string' && pack.cacheName === `${OFFLINE_APP_CACHE}-${pack.version}`
+      && Array.isArray(pack.assets) && pack.assets.includes('/')
+      && pack.assets.every((path: unknown) => typeof path === 'string' && path.startsWith('/') && !path.startsWith('//'))
+      && (pack.previousCacheName === undefined || (typeof pack.previousCacheName === 'string' && pack.previousCacheName.startsWith(`${OFFLINE_APP_CACHE}-`)))
+      && typeof pack.bytes === 'number' && Number.isFinite(pack.bytes) && pack.bytes >= 0 ? pack : null
+  } catch { return null }
+}
 export async function downloadLessons() {
-  return run('lessons', async signal => {
+  return run('lessons', async (signal, locked) => {
     if (!navigator.serviceWorker?.controller) throw new Error('Offline setup is still starting. Reload the app while online, then try again.')
     const manifest = await (await request('/offline-manifest.json', signal, { cache: 'no-store' })).json() as { version: string; assets: string[] }
     if (typeof manifest.version !== 'string' || !Array.isArray(manifest.assets) || !manifest.assets.includes('/')
@@ -61,8 +80,10 @@ export async function downloadLessons() {
     for (const path of manifest.assets) {
       signal.throwIfAborted()
       let response = await cache.match(path)
+      if (response && !lessonAssetValid(path, response)) { await cache.delete(path); response = undefined }
       if (!response) {
         response = await request(path, signal, { cache: 'reload' })
+        if (!lessonAssetValid(path, response)) throw new Error('The server returned an invalid lesson file. Reload while online and try again.')
         if (path === '/' && !(await response.clone().text()).includes(`content="${manifest.version}"`)) throw new Error('The app was updated during download. Reload while online and try again.')
         await cache.put(path, response.clone())
       }
@@ -70,10 +91,17 @@ export async function downloadLessons() {
       update({ done: state.done + 1 })
     }
     signal.throwIfAborted()
-    const pack: AppPack = { ...manifest, cacheName, bytes }
+    const previous = await readAppPack()
+    const previousCacheName = previous?.cacheName === cacheName ? previous.previousCacheName : previous?.cacheName
+    const pack: AppPack = { ...manifest, cacheName, bytes, ...(previousCacheName ? { previousCacheName } : {}) }
     // Publish only a complete pack. Interrupted upgrades leave the previous pack usable.
     await (await caches.open(OFFLINE_APP_CACHE)).put(APP_INFO_PATH, new Response(JSON.stringify(pack)))
-    for (const key of await caches.keys()) if (key.startsWith(`${OFFLINE_APP_CACHE}-`) && key !== cacheName) await caches.delete(key)
+    // Under the shared lock no other tab can be staging a pack. Keep the last
+    // complete build too, so a currently open older screen can still load assets.
+    // Without Web Locks do not guess which cache another tab is writing.
+    if (locked) for (const key of await caches.keys()) {
+      if (key.startsWith(`${OFFLINE_APP_CACHE}-`) && key !== cacheName && key !== previousCacheName) await caches.delete(key)
+    }
     update({ message: 'All lessons saved for offline use. Audio is a separate download.' })
   })
 }
@@ -149,8 +177,7 @@ export async function downloadAudio(language: string, levels = LEVELS) {
 
 export type OfflineInventory = { app: AppPack | null; lessonBytes: number; audio: { language: string; count: number; bytes: number }[]; bytes: number; usage?: number; quota?: number; persisted: boolean }
 export async function getOfflineInventory(): Promise<OfflineInventory> {
-  const appResponse = await (await caches.open(OFFLINE_APP_CACHE)).match(APP_INFO_PATH)
-  let app = appResponse ? await appResponse.json() as AppPack : null
+  let app = await readAppPack()
   let lessonBytes = 0
   for (const name of await caches.keys()) {
     if (!name.startsWith(`${OFFLINE_APP_CACHE}-`)) continue
@@ -162,7 +189,10 @@ export async function getOfflineInventory(): Promise<OfflineInventory> {
     }
     for (const request of requests) {
       const response = await packCache.match(request)
-      if (response) lessonBytes += (await response.blob()).size
+      if (response) {
+        if (app?.cacheName === name && !lessonAssetValid(new URL(request.url).pathname, response)) app = null
+        lessonBytes += (await response.blob()).size
+      }
     }
   }
   if (app && !(await caches.has(app.cacheName))) app = null
@@ -185,7 +215,14 @@ export async function getOfflineInventory(): Promise<OfflineInventory> {
 }
 
 export async function removeOfflineLessons() {
-  if (state.running) return
-  for (const key of await caches.keys()) if (key === OFFLINE_APP_CACHE || key.startsWith(`${OFFLINE_APP_CACHE}-`)) await caches.delete(key)
+  if (state.running) throw new Error('Wait for the current download to finish or stop it before removing files.')
+  await withOfflineMutation(async () => {
+    for (const key of await caches.keys()) if (key === OFFLINE_APP_CACHE || key.startsWith(`${OFFLINE_APP_CACHE}-`)) await caches.delete(key)
+  })
+  notifyOfflineChanges()
 }
-export async function removeOfflineAudio(language: string) { if (!state.running) await removeDownloadedAudio(language) }
+export async function removeOfflineAudio(language: string) {
+  if (state.running) throw new Error('Wait for the current download to finish or stop it before removing files.')
+  await withOfflineMutation(async () => { await removeDownloadedAudio(language) })
+  notifyOfflineChanges()
+}

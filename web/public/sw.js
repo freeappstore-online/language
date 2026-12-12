@@ -1,4 +1,4 @@
-const CACHE = 'freelang-v12'
+const CACHE = 'freelang-v13'
 const OFFLINE_APP = 'freelang-offline-app-v1'
 const OFFLINE_AUDIO = 'freelang-offline-audio-v1'
 
@@ -16,6 +16,37 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   )
 })
+
+function validAsset(path, response) {
+  const type = response?.headers.get('content-type') ?? ''
+  return response?.status === 200 && (!path.endsWith('.js') || /(?:java|ecma)script/i.test(type))
+    && (!path.endsWith('.css') || type.toLowerCase().includes('text/css'))
+}
+
+async function cachedShell() {
+  try {
+    const info = await (await caches.open(OFFLINE_APP)).match('/__offline__/app-info')
+    const pack = info ? await info.json() : null
+    if (typeof pack?.cacheName === 'string' && pack.cacheName.startsWith(`${OFFLINE_APP}-`)
+      && Array.isArray(pack.assets) && pack.assets.includes('/') && await caches.has(pack.cacheName)) {
+      const cache = await caches.open(pack.cacheName)
+      const paths = new Set((await cache.keys()).map(request => {
+        const url = new URL(request.url)
+        return url.pathname + url.search
+      }))
+      if (pack.assets.every(path => typeof path === 'string' && paths.has(path))) {
+        const executableAssets = pack.assets.filter(path => /\.(?:js|css)$/.test(path))
+        const valid = await Promise.all(executableAssets.map(async path => {
+          const response = await cache.match(path)
+          return validAsset(path, response)
+        }))
+        const pinned = await cache.match('/')
+        if (pinned?.ok && valid.every(Boolean)) return pinned
+      }
+    }
+  } catch { /* A damaged explicit pack must not hide a usable runtime shell. */ }
+  return (await caches.open(CACHE)).match('/')
+}
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return
@@ -51,16 +82,13 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate' && url.origin === self.location.origin && appNavigation) {
     e.respondWith(
       fetch(e.request)
-        .then((res) => {
+        .then(async (res) => {
+          if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) return await cachedShell() || res
           const clone = res.clone()
-          caches.open(CACHE).then((cache) => cache.put('/', clone))
+          e.waitUntil(caches.open(CACHE).then((cache) => cache.put('/', clone)).catch(() => {}))
           return res
         })
-        .catch(async () => {
-          const info = await (await caches.open(OFFLINE_APP)).match('/__offline__/app-info')
-          const pack = info ? await info.json() : null
-          return (pack && await (await caches.open(pack.cacheName)).match('/')) || caches.match('/')
-        })
+        .catch(() => cachedShell())
     )
     return
   }
@@ -68,12 +96,18 @@ self.addEventListener('fetch', (e) => {
   // Hashed assets (contain hash in filename): cache-first (immutable)
   if (url.origin === self.location.origin && url.pathname.match(/\/assets\/.+-[a-zA-Z0-9_-]{8}\./)) {
     e.respondWith(
-      caches.match(e.request).then((cached) => {
-        if (cached) return cached
+      caches.match(e.request).then(async (cached) => {
+        if (validAsset(url.pathname, cached)) return cached
+        // Older versions may have cached an HTML rewrite under a missing chunk
+        // URL. Prefer another valid copy instead of letting that entry shadow it.
+        if (cached) for (const name of await caches.keys()) {
+          const candidate = await (await caches.open(name)).match(e.request)
+          if (validAsset(url.pathname, candidate)) return candidate
+        }
         return fetch(e.request).then((res) => {
-          if (res.status === 200) {
+          if (validAsset(url.pathname, res)) {
             const clone = res.clone()
-            caches.open(CACHE).then((cache) => cache.put(e.request, clone))
+            e.waitUntil(caches.open(CACHE).then((cache) => cache.put(e.request, clone)).catch(() => {}))
           }
           return res
         })
@@ -89,7 +123,7 @@ self.addEventListener('fetch', (e) => {
         // Media uses Range requests; Cache.put rejects partial (206) responses.
         if (res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone()
-          caches.open(CACHE).then((cache) => cache.put(e.request, clone))
+          e.waitUntil(caches.open(CACHE).then((cache) => cache.put(e.request, clone)).catch(() => {}))
         }
         return res
       })

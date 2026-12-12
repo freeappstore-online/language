@@ -11,6 +11,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 
 beforeEach(() => {
   vi.resetModules()
+  Reflect.deleteProperty(navigator, 'locks')
   storage = memoryCaches()
   fetcher.mockReset()
   vi.stubGlobal('caches', storage)
@@ -91,7 +92,7 @@ it('retains a complete lesson pack when an upgrade is cancelled and resumes save
       options?.signal?.addEventListener('abort', () => { resolve() }, { once: true })
     })
     options?.signal?.throwIfAborted()
-    return new Response('new code')
+    return new Response('new code', { headers: { 'content-type': 'application/javascript' } })
   })
   const job = downloads.downloadLessons()
   await waiting
@@ -100,11 +101,11 @@ it('retains a complete lesson pack when an upgrade is cancelled and resumes save
   await job
   expect(downloads.getDownloadState()).toMatchObject({ running: false, error: false, done: 1 })
   expect((await downloads.getOfflineInventory()).app?.version).toBe('old')
-  fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json' ? json({ version: 'new', assets: ['/', '/assets/new.js'] }) : new Response('new code'))
+  fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json' ? json({ version: 'new', assets: ['/', '/assets/new.js'] }) : new Response('new code', { headers: { 'content-type': 'application/javascript' } }))
   await downloads.downloadLessons()
   expect((await downloads.getOfflineInventory()).app?.version).toBe('new')
   expect(fetcher.mock.calls.slice(-2).map(call => call[0])).toEqual(['/offline-manifest.json', '/assets/new.js'])
-  expect(await storage.has(old.cacheName)).toBe(false)
+  expect(await storage.has(old.cacheName)).toBe(true)
 })
 
 it('does not mark lessons ready after quota failure, counts partial files, and can remove them', async () => {
@@ -135,4 +136,146 @@ it('does not report an evicted app asset as a complete pack and removes only sel
   expect(await downloadedSpeech('hello', 'en')).toBeNull()
   expect(await downloadedSpeech('你好', 'zh')).not.toBeNull()
   expect((await downloads.getOfflineInventory()).audio).toEqual([{ language: 'zh', count: 1, bytes: 2 }])
+})
+
+
+it('does not let another tab mutate downloads while a download owns the shared lock', async () => {
+  let held = false
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+    request: vi.fn(async (_name: string, _options: unknown, action: (lock: object | null) => Promise<unknown>) => {
+      if (held) return action(null)
+      held = true
+      try { return await action({}) } finally { held = false }
+    }),
+  } })
+  let version = 'first'
+  let release!: () => void
+  let waiting!: () => void
+  const blocked = new Promise<void>(resolve => { waiting = resolve })
+  fetcher.mockImplementation(async input => {
+    if (String(input) === '/offline-manifest.json') return json({ version, assets: ['/', `/assets/${version}.js`] })
+    if (String(input) === '/') return new Response(`<meta content="${version}">`)
+    if (String(input) === '/assets/first.js') {
+      waiting()
+      await new Promise<void>(resolve => { release = resolve })
+    }
+    return new Response('code', { headers: { 'content-type': 'application/javascript' } })
+  })
+  const firstTab = await import('./offlineDownloads.ts')
+  const first = firstTab.downloadLessons()
+  await blocked
+  vi.resetModules()
+  const secondTab = await import('./offlineDownloads.ts')
+  version = 'second'
+  try {
+    await secondTab.downloadLessons()
+    expect(secondTab.getDownloadState()).toMatchObject({ error: true, running: false })
+    expect(secondTab.getDownloadState().message).toContain('another tab')
+    await expect(secondTab.removeOfflineLessons()).rejects.toThrow('another tab')
+  } finally { release(); await first }
+  expect((await firstTab.getOfflineInventory()).app?.version).toBe('first')
+})
+
+it('treats corrupted lesson metadata as unavailable while retaining removable saved files', async () => {
+  const { OFFLINE_APP_CACHE, APP_INFO_PATH } = await import('./offlineStorage.ts')
+  await (await storage.open(OFFLINE_APP_CACHE)).put(APP_INFO_PATH, new Response('{broken'))
+  await (await storage.open(`${OFFLINE_APP_CACHE}-old`)).put('/', new Response('saved'))
+  const downloads = await import('./offlineDownloads.ts')
+  const inventory = await downloads.getOfflineInventory()
+  expect(inventory.app).toBeNull()
+  expect(inventory.lessonBytes).toBe(5)
+})
+
+it('does not resurrect removed audio when a prior metadata refresh finishes late', async () => {
+  const audio = await import('./offlineStorage.ts')
+  await audio.saveDownloadedSpeech('hello', 'en', await new Response('audio', { headers: { 'content-type': 'audio/mp4' } }).blob())
+  const cache = await storage.open(audio.OFFLINE_AUDIO_CACHE)
+  const response = await cache.match(audio.audioKey('hello', 'en'))
+  let release!: () => void
+  let waiting!: () => void
+  const blocked = new Promise<void>(resolve => { waiting = resolve })
+  vi.mocked(cache.match).mockImplementationOnce(async () => {
+    waiting()
+    await new Promise<void>(resolve => { release = resolve })
+    return response
+  })
+  const refresh = audio.refreshDownloadedSpeech()
+  await blocked
+  await audio.removeDownloadedAudio('en')
+  release()
+  await refresh
+  expect(audio.knownDownloadedSpeech('hello', 'en')).toBeUndefined()
+})
+
+
+it('keeps at most the current and previous complete build when cleanup owns a shared lock', async () => {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: vi.fn(async (_name: string, _options: unknown, action: (lock: object) => Promise<unknown>) => action({})) } })
+  const downloads = await import('./offlineDownloads.ts')
+  const { OFFLINE_APP_CACHE } = await import('./offlineStorage.ts')
+  for (const version of ['one', 'two', 'three', 'three']) {
+    fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json'
+      ? json({ version, assets: ['/'] }) : new Response(`<meta content="${version}">`))
+    await downloads.downloadLessons()
+  }
+  expect(await storage.has(`${OFFLINE_APP_CACHE}-one`)).toBe(false)
+  expect(await storage.has(`${OFFLINE_APP_CACHE}-two`)).toBe(true)
+  expect(await storage.has(`${OFFLINE_APP_CACHE}-three`)).toBe(true)
+  expect((await downloads.getOfflineInventory()).app?.version).toBe('three')
+})
+
+
+it('keeps a saved recording readable while a different recording is saved concurrently', async () => {
+  const audio = await import('./offlineStorage.ts')
+  await audio.saveDownloadedSpeech('hello', 'en', await new Response('hello', { headers: { 'content-type': 'audio/mp4' } }).blob())
+  const cache = await storage.open(audio.OFFLINE_AUDIO_CACHE)
+  const response = await cache.match(audio.audioKey('hello', 'en'))
+  let release!: () => void
+  let waiting!: () => void
+  const blocked = new Promise<void>(resolve => { waiting = resolve })
+  vi.mocked(cache.match).mockImplementationOnce(async () => {
+    waiting()
+    await new Promise<void>(resolve => { release = resolve })
+    return response
+  })
+  const lookup = audio.downloadedSpeech('hello', 'en')
+  await blocked
+  await audio.saveDownloadedSpeech('world', 'en', await new Response('world', { headers: { 'content-type': 'audio/mp4' } }).blob())
+  release()
+  expect(await lookup).toMatchObject({ url: audio.audioKey('hello', 'en') })
+})
+
+it('does not fail completed downloads when BroadcastChannel is blocked by the browser', async () => {
+  Object.defineProperty(window, 'BroadcastChannel', { configurable: true, value: class { constructor() { throw new DOMException('blocked', 'SecurityError') } } })
+  try {
+    const changes = await import('./offlineStorageChanges.ts')
+    expect(() => changes.subscribeOfflineChanges(() => {})).not.toThrow()
+    expect(() => changes.notifyOfflineChanges()).not.toThrow()
+  } finally { Reflect.deleteProperty(window, 'BroadcastChannel') }
+})
+
+it.each(['/assets/missing.js', '/assets/missing.css'])('rejects rewritten HTML200 at %s instead of marking lessons complete', async path => {
+  fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json'
+    ? json({ version: 'rewrite', assets: ['/', path] })
+    : new Response('<meta content="rewrite">', { headers: { 'content-type': 'text/html' } }))
+  const downloads = await import('./offlineDownloads.ts')
+  await downloads.downloadLessons()
+  expect(downloads.getDownloadState()).toMatchObject({ error: true, running: false })
+  expect(downloads.getDownloadState().message).toContain('invalid lesson file')
+  expect((await downloads.getOfflineInventory()).app).toBeNull()
+})
+
+
+it('replaces an invalid previously staged JavaScript response before resuming a lesson pack', async () => {
+  const { OFFLINE_APP_CACHE } = await import('./offlineStorage.ts')
+  const cache = await storage.open(`${OFFLINE_APP_CACHE}-resume`)
+  await cache.put('/', new Response('<meta content="resume">'))
+  await cache.put('/assets/staged.js', new Response('<html>wrong</html>', { headers: { 'content-type': 'text/html' } }))
+  fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json'
+    ? json({ version: 'resume', assets: ['/', '/assets/staged.js'] })
+    : new Response('valid code', { headers: { 'content-type': 'application/javascript' } }))
+  const downloads = await import('./offlineDownloads.ts')
+  await downloads.downloadLessons()
+  expect(downloads.getDownloadState()).toMatchObject({ error: false, done: 2 })
+  expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/offline-manifest.json', '/assets/staged.js'])
+  expect((await downloads.getOfflineInventory()).app?.version).toBe('resume')
 })
