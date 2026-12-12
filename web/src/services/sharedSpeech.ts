@@ -1,3 +1,5 @@
+import { downloadedSpeech, knownDownloadedSpeech, refreshDownloadedSpeech } from './offlineStorage.ts'
+
 const API = 'https://api.freeappstore.online/v1/generation/speech'
 const CACHE_MS = 30_000
 const ERROR_CACHE_MS = 5_000
@@ -44,10 +46,15 @@ function loadProfiles(): Promise<Profile[]> {
 }
 
 // Public profile discovery can start while the app loads, before the first word is played.
-export function warmSharedSpeechProfiles() { void loadProfiles() }
+export function warmSharedSpeechProfiles() {
+  void refreshDownloadedSpeech().catch(() => {})
+  void loadProfiles()
+}
 
 /** undefined means discovery is still needed; null means no ready recording is known. */
 export function getKnownSharedSpeech(text: string, language: string): SharedSpeechClip | null | undefined {
+  const downloaded = knownDownloadedSpeech(text, language)
+  if (downloaded) return downloaded
   if (!profiles || profiles.expires <= Date.now()) return undefined
   const lang = language.toLowerCase()
   const profile = profiles.value.find(value => value.language.toLowerCase() === lang)
@@ -61,6 +68,8 @@ export function getKnownSharedSpeech(text: string, language: string): SharedSpee
 export async function lookupSharedSpeech(text: string, language: string): Promise<SharedSpeechClip | null> {
   const canonical = text.normalize('NFC').trim()
   if (!canonical || canonical.length > 500 || /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(canonical)) return null
+  const downloaded = await downloadedSpeech(canonical, language)
+  if (downloaded) return downloaded
   const lang = language.toLowerCase()
   const base = lang.split('-')[0]
   const available = await loadProfiles()

@@ -4,6 +4,7 @@ import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
 import { CardAppearanceControls } from './CardAppearanceControls.tsx'
 import { AudioTestControls } from './AudioTestControls.tsx'
+import { OfflineDownloads } from './OfflineDownloads.tsx'
 import { t } from '../services/i18n.ts'
 import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { Settings, ThemePreference, FontSizePreference, MotionPreference, SurfacePreference, PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
@@ -31,6 +32,7 @@ export function PreferencesTab({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2"><OfflineDownloads targetLang={settings.targetLang} /></div>
             <div className="lg:col-span-2">
               <SettingsPanel title={tt('languageDefaults')} description={tt('languageDefaultsDesc')}>
                 <div className="grid gap-3 sm:grid-cols-2">

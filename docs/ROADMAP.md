@@ -20,6 +20,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Shared FAS recording lookup and ready-clip preloading for Words, with browser-speech fallback and visible retry/diagnostic controls.
 - Installed app name Language, black manifest splash background, responsive toolbar, and platform-specific viewport/theme handling.
 - Anonymous progress-reporting backend and service-worker caching of fetched content.
+- Explicit all-lesson offline downloads, optional published audio by language/level, progress/stop/resume, storage controls, and persistent recording playback after restart. [#49](https://github.com/freeappstore-online/language/issues/49)
 - Correct floor illustration with attribution; broader semantic review is still open.
 
 ## Active follow-ups
@@ -39,7 +40,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Account-based cross-device progress sync and export/import.
 - A formal spaced-repetition algorithm beyond the existing weighted selection.
 - Accessibility review across keyboard, screen readers, text scaling, and reduced motion.
-- Measured startup/performance improvements and broader offline-content support.
+- Measured startup/performance improvements and device-tested offline speech recognition.
 - More sentence content, custom word lists, and new language decks.
 - Pronunciation assessment beyond matching recognized text.
 

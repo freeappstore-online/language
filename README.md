@@ -6,6 +6,8 @@ A language-practice PWA with Words, Alphabet, Russian Syllables, Spelling, Missi
 
 The curated local content contains 1,002 word cards (837 distinct English keys), 420 sentences across 21 themes, and translations in 16 languages. Ready pronunciation recordings come from the shared FAS speech catalog; browser speech supplies the fallback.
 
+Preferences → **Offline downloads** can save every lesson and practice screen, plus available pronunciation recordings by language and selected levels. Downloads persist across app restarts. Speech recognition, dictionary lookups, and cloud features may still require internet; speech-recognition models are not downloaded.
+
 ## Development
 
 Use Node 22 and pnpm 9.15.4. The app package declares Node ≥20.19; the audio-maintenance scripts use Node 22's TypeScript stripping.
