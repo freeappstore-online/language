@@ -42,6 +42,12 @@ Words, Spelling, Cloze, Sentences, and Alphabet/Syllables each retain mode-speci
 
 Swipe state belongs to the primary initiating pointer. Unrelated pointer events and non-primary mouse buttons cannot complete it; reset, availability changes, lost capture, and unmount cancel unfinished gestures. Capture remains on the actual target to preserve answer-button taps, and drag-click suppression does not block keyboard activation. `useHoldToSpeak` separately owns a microphone hold by exact pointer, key, or assistive click, releasing once on its matching end or focus/visibility loss. Manual Sentences shortcuts share that owner with its microphone button.
 
+Dictionary dialogs keep keyboard focus inside their current controls and restore the opening control on close when it remains available. Lookup sessions are keyed by English identity, displayed form, and target language, so direct component updates cannot reuse another entry's results or pending state. Current practice navigation already remounts these contexts; the session boundary also protects the component contract.
+
+Dictionary provider failures allow the remaining ordered fallbacks to run within one ten-second lookup deadline, including response-body parsing. Failed and timed-out lookups leave the shared cache so reopening can retry; a healthy not-found result remains distinct from a failed request. Dictionary lookup still requires a connection.
+
+Number-aware speech grading reads only owned number-table entries. Unrelated transcript tokens such as `constructor` are ordinary mismatches rather than inherited JavaScript properties; number aliases and completed-turn scoring retain their existing rules.
+
 Speech playback is a singleton external store subscribed through `useSpeech.ts`. Explicit audio controls use `speakFromGesture`; automatic prompt hooks use `speak`. Playback errors, including a silent startup timeout, remain visible and can be retried. Prompt completion controls microphone startup, so a failed prompt must not be treated as successfully heard. See [Audio](AUDIO.md).
 
 Preferences diagnostics use `speakFromGestureWithCancel` to retain a request-owned cancellation handle. Leaving the screen cancels its active or pending test, while a newer speech request takes ownership even when it reuses the same text and playback promise. Voice selection prefers an exact requested locale, then another voice in the same language, with local voices preferred within each group.

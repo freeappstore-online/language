@@ -31,6 +31,8 @@ Pronunciation cards in Speak mode show the illustration, target word, reading wh
 
 Touch cards show no answer-revealing picture and no additional inline native answer. Their two choices are native meanings. Tap the neutral dictionary icon to open the word reference sheet. **Word reference default → Translation** selects the sheet's initial tab; it is not an inline-translation visibility setting.
 
+The word reference sheet keeps Tab focus inside it; Escape closes it and returns focus to the opening control when available. A failed dictionary provider can fall back to another source. Lookups stop after ten seconds, and reopening after a request failure retries the lookup.
+
 Words cards show the saved successful-answer count and current mastery goal, such as **Correct answers: 1 / 2**. This count belongs to the current exercise, language pair and input mode; spoken pronunciation and meaning also have separate counts. The final success is visible during feedback before the card retires. It is not a daily score or an aggregate of every exercise.
 
 Distractors exclude identical displayed answers and translations of the same target form known in the active deck. For example, Spanish `sueño` must not offer both “sleep” and “dream” as competing answers. If a deck cannot supply distinct choices, it shows an unavailable-choice explanation rather than a mastered message; Speak practice can continue without a distractor.
