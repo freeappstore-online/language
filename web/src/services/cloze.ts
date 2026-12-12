@@ -26,7 +26,8 @@ function segmentWords(text: string): WordSegment[] {
       .map((part) => ({ segment: part.segment, index: part.index }))
   }
 
-  const matches = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)]
+  // Keep marks attached to their base while retaining original source offsets.
+  const matches = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu)]
   return matches.map((match) => ({ segment: match[0], index: match.index ?? 0 }))
 }
 
