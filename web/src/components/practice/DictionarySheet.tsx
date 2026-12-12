@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
+import { useDialogFocus } from '../../hooks/useDialogFocus.ts'
 import { t } from '../../services/i18n.ts'
 import type { DictionaryViewPreference } from '../../services/settings.ts'
 import type { DictionaryLookupResult } from '../../services/dictionary.ts'
@@ -32,6 +33,7 @@ export function DictionarySheet({
   onClose: () => void
 }) {
   const [view, setView] = useState<DictionaryViewPreference>(defaultView)
+  const { ref: dialogRef, onKeyDown: containTab } = useDialogFocus()
 
   const thesaurusItems = data?.entries.flatMap((entry) => [
     ...entry.synonyms,
@@ -56,6 +58,8 @@ export function DictionarySheet({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-2 sm:items-center sm:p-4"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-label={displayText}
       aria-modal="true"
@@ -63,7 +67,8 @@ export function DictionarySheet({
       onClick={(event) => { event.stopPropagation(); onClose() }}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === 'Escape') onClose()
+        containTab(event)
+        if (event.key === 'Escape') { event.preventDefault(); onClose() }
       }}
     >
       <div
@@ -76,7 +81,7 @@ export function DictionarySheet({
             {translit && <div className="truncate text-sm italic text-[var(--muted)]">{translit}</div>}
             <div className="mt-1 text-sm text-[var(--muted)]">{nativeMeaning}</div>
           </div>
-          <button autoFocus className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={onClose} aria-label="Close">
+          <button type="button" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--muted)]" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
