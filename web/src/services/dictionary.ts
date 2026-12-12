@@ -3,6 +3,7 @@ import { LANGUAGES } from '../types.ts'
 const WORKER_API = 'https://freelang-api.serge-the-dev.workers.dev'
 const FREE_DICTIONARY_API = 'https://freedictionaryapi.com/api/v1/entries'
 const WIKTAPI_API = 'https://api.wiktapi.dev/v1'
+const LOOKUP_TIMEOUT_MS = 10_000
 const WIKTAPI_EDITIONS = new Set([
   'cs', 'de', 'el', 'en', 'es', 'fr', 'id', 'it', 'ja', 'ko',
   'ku', 'ms', 'nl', 'pl', 'pt', 'ru', 'simple', 'th', 'tr', 'vi', 'zh',
@@ -250,9 +251,9 @@ function normalizeWiktapiEntries(payload: WiktapiResponse): DictionaryEntry[] {
     .filter((entry) => entry.senses.length > 0)
 }
 
-async function fetchJson<T>(url: string) {
+async function fetchJson<T>(url: string, signal: AbortSignal) {
   const proxied = `${WORKER_API}/api/dictionary?url=${encodeURIComponent(url)}`
-  const response = await fetch(proxied)
+  const response = await fetch(proxied, { signal })
   if (response.status === 404) return null
   if (!response.ok) {
     throw new Error(`Dictionary lookup failed: ${response.status}`)
@@ -268,9 +269,10 @@ async function fetchWiktapiEntries({
   edition: string
   word: string
   queryLang: string
-}) {
+}, signal: AbortSignal) {
   const payload = await fetchJson<WiktapiResponse>(
     `${WIKTAPI_API}/${encodeURIComponent(edition)}/word/${encodeURIComponent(word)}?lang=${encodeURIComponent(queryLang)}`,
+    signal,
   )
   if (!payload) return null
 
@@ -292,9 +294,10 @@ async function fetchWiktapiEntries({
   return result.entries.length > 0 ? result : null
 }
 
-async function fetchFreeDictionaryEntries(language: string, word: string) {
+async function fetchFreeDictionaryEntries(language: string, word: string, signal: AbortSignal) {
   const payload = await fetchJson<FreeDictionaryResponse>(
     `${FREE_DICTIONARY_API}/${encodeURIComponent(language)}/${encodeURIComponent(word)}?translations=true`,
+    signal,
   )
   if (!payload) return null
 
@@ -324,7 +327,7 @@ function buildLookupPlan({
   englishWord: string
   targetWord: string
   targetLang: string
-}) {
+}, signal: AbortSignal) {
   const plan: Array<() => Promise<DictionaryLookupResult | null>> = []
   const seen = new Set<string>()
   const cleanTargetWord = targetWord.trim()
@@ -341,16 +344,16 @@ function buildLookupPlan({
         edition: targetLang,
         word: cleanTargetWord,
         queryLang: targetLang,
-      }))
+      }, signal))
     }
 
     pushLookup(`wiktapi:en:${targetLang}:${cleanTargetWord}`, () => fetchWiktapiEntries({
       edition: 'en',
       word: cleanTargetWord,
       queryLang: targetLang,
-    }))
+    }, signal))
 
-    pushLookup(`freedictionary:${targetLang}:${cleanTargetWord}`, () => fetchFreeDictionaryEntries(targetLang, cleanTargetWord))
+    pushLookup(`freedictionary:${targetLang}:${cleanTargetWord}`, () => fetchFreeDictionaryEntries(targetLang, cleanTargetWord, signal))
   }
 
   if (cleanEnglishWord) {
@@ -358,8 +361,8 @@ function buildLookupPlan({
       edition: 'en',
       word: cleanEnglishWord,
       queryLang: 'en',
-    }))
-    pushLookup(`freedictionary:en:${cleanEnglishWord}`, () => fetchFreeDictionaryEntries('en', cleanEnglishWord))
+    }, signal))
+    pushLookup(`freedictionary:en:${cleanEnglishWord}`, () => fetchFreeDictionaryEntries('en', cleanEnglishWord, signal))
   }
 
   return plan
@@ -374,11 +377,41 @@ async function resolveDictionaryLookup({
   targetWord: string
   targetLang: string
 }) {
-  for (const lookup of buildLookupPlan({ englishWord, targetWord, targetLang })) {
-    const result = await lookup()
-    if (result) return result
+  const controller = new AbortController()
+  const runPlan = async () => {
+    let providerFailed = false
+    let lastError: unknown
+    for (const lookup of buildLookupPlan({ englishWord, targetWord, targetLang }, controller.signal)) {
+      controller.signal.throwIfAborted()
+      try {
+        const result = await lookup()
+        if (result) return result
+      } catch (error) {
+        controller.signal.throwIfAborted()
+        providerFailed = true
+        lastError = error
+      }
+    }
+    if (providerFailed) {
+      throw new Error('Dictionary providers are unavailable. Please try again.', { cause: lastError })
+    }
+    return null
   }
-  return null
+
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => {
+      const error = new Error('Dictionary lookup timed out. Please try again.')
+      controller.abort(error)
+      reject(error)
+    }, LOOKUP_TIMEOUT_MS)
+  })
+  try {
+    // The race also bounds response body reading if it stalls or ignores abort.
+    return await Promise.race([runPlan(), deadline])
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 export async function lookupCardDictionary({
