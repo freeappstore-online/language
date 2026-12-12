@@ -23,6 +23,7 @@ Stats can open a specific word or sentence for practice using `?item=...`. Prefe
 | Responsibility | Main code |
 | --- | --- |
 | Word round selection, retries, feedback, and terminal scoring | `hooks/useCardRound.ts` |
+| Lesson loading, failed-load recovery, and lazy-screen fallback | `hooks/useLessonContent.ts`, `components/practice/LessonLoadError.tsx`, `LessonLoadBoundary.tsx` |
 | Shared attempt-limit policy | `hooks/useCardAttempts.ts`, `services/cardAttempts.ts` |
 | Per-exercise mastery, retirement, and completion | `services/mastery.ts`, `hooks/useMastery.ts`, `components/practice/MasteryComplete.tsx` |
 | Completed-deck category suggestions and context | `services/categorySuggestions.ts`, `hooks/useCategorySuggestions.ts`, `components/practice/completionContext.ts` |
@@ -53,6 +54,8 @@ Preferences diagnostics use `speakFromGestureWithCancel` to retain a request-own
 
 Vocabulary and sentence levels load on demand through dynamic imports and are cached in memory. A first visit does not download every level or every recording. The active Words deck can preload ready recordings using two bounded background workers.
 
+`useLessonContent` handles rejected loads and ignores superseded results while each mode retains its own round initialization and grading. A failed lesson shows recovery controls instead of indefinite loading. Browsers can retain a failed module import; **Reload app** retries the module graph when **Try again** cannot recover. The lazy-screen error boundary provides the same reload path. Practice screen keys already isolate level/language changes; the loading hook also protects direct component updates.
+
 Words choice construction excludes the active deck's known native answers for an identical target form, including equivalent answer labels on other cards. Comparisons normalize NFC and display whitespace while retaining case, accents and script distinctions. An unavailable two-choice round is separate from mastered completion; spoken grading does not require a distractor.
 
 `useCardRound` initializes stored scores lazily and memoizes the current display text/reading, avoiding repeated storage reads and text transformation during drag renders. These changes preserve card content; they do not reduce the transliteration library's initial bundle size.
@@ -60,6 +63,8 @@ Words choice construction excludes the active deck's known native answers for an
 ## Persistence and backend
 
 Settings, device identity, progress, and the daily ledger use separate localStorage keys. `services/settings.ts` supplies defaults and migrates older stored settings; `hooks.ts` applies theme and card appearance through CSS variables.
+
+Settings write failures keep edits in session state and show a session-only notice. A later successful edit saves the accumulated session choices and clears the notice; denied storage does not blank the app.
 
 `freelang-mastery-v1` stores successful-turn counts scoped by exercise, native/target language pair, input mode, and spoken Words variant. Counts are capped at five, the largest configurable goal. Selection excludes mastered items; a completed deck renders an explicit reset control. Mastery resets do not clear detailed statistics or daily points.
 
@@ -90,6 +95,10 @@ These reports do not provide account login or cross-device synchronization of th
 `services/offlineDownloads.ts` and `components/OfflineDownloads.tsx` manage explicit Preferences downloads. Vite emits `offline-manifest.json` listing every bundled asset and the public app files. All lessons are a small complete app pack; selected audio levels/languages can accumulate separately. App files download into a per-build cache; an HTML build marker prevents mixing a shell from another deployment. A stable metadata cache publishes the complete pack only after every file is stored, so failed/cancelled upgrades preserve the prior complete pack. Offline navigation prefers that pinned shell. Inventory verifies the pack's asset keys before labelling it ready and counts partial staged files for removal. User-requested storage persistence is optional and browser-controlled.
 
 `services/offlineStorage.ts` stores published recordings by normalized text and language in a separate durable cache. `sharedSpeech.ts` checks it before network discovery; warmed metadata enables synchronous playback to semantic local URLs. The service worker returns full or Range responses from that cache. Downloader errors are distinct from unpublished catalog states; bounded read-only batch lookups never queue generation. Downloads continue while moving between app tabs, stop on page close, and retain completed files for retry. Remote speech recognition, dictionary, and cloud services remain outside the offline guarantee; no recognition model engine is bundled.
+
+`services/offlineStorageChanges.ts` coordinates mutations with Web Locks where available and notifies other tabs after storage changes. Locked cleanup retains the current and previous complete build; browsers without Web Locks retain build caches until explicit removal. Generation checks prevent an older audio-index refresh from restoring removed entries. `hooks/useOfflineInventory.ts` orders UI reads/actions, refreshes on focus and storage notifications, and clears unverified saved status after read failures.
+
+Lesson downloads reject HTML responses in place of JavaScript/CSS, including bad staged files from an earlier attempt. Navigation errors and invalid/incomplete pinned packs fall back to a usable cached shell; unsuccessful responses never replace the good runtime shell.
 
 The app uses a practice toolbar, a card area that can scroll when needed, and labelled bottom navigation. Card content should wrap at narrow widths and enlarged font sizes; do not force a no-scroll layout that clips controls. WebKit standalone viewport handling and safe-area spacing are platform-specific. Native iOS audio, microphone UI, and Android/iOS installed surfaces require physical-device checks in addition to browser tests.
 

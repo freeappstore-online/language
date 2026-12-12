@@ -21,6 +21,7 @@ This file separates implemented behavior from open follow-ups. Repository issues
 - Installed app name Language, black manifest splash background, responsive toolbar, and platform-specific viewport/theme handling.
 - Anonymous progress-reporting backend and service-worker caching of fetched content.
 - Explicit all-lesson offline downloads, optional published audio by language/level, progress/stop/resume, storage controls, and persistent recording playback after restart. [#49](https://github.com/freeappstore-online/language/issues/49)
+- Download integrity and tab coordination, accurate inventory/action feedback, failed-content recovery, and session settings when browser storage writes fail. [#49](https://github.com/freeappstore-online/language/issues/49), [#34](https://github.com/freeappstore-online/language/issues/34), [#50](https://github.com/freeappstore-online/language/issues/50), [#51](https://github.com/freeappstore-online/language/issues/51)
 - Correct floor illustration with attribution; broader semantic review is still open.
 
 ## Active follow-ups

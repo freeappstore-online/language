@@ -72,9 +72,15 @@ The installed app name is **Language**. The manifest requests a black splash bac
 
 Preferences → **Offline downloads** provides **Download all lessons** for all 21 vocabulary and sentence levels, bundled translations, illustrations, alphabet/syllables, and practice screens. Download this first while online so even unvisited practice screens open offline. **Update all lessons** refreshes the saved build; a stopped or failed update keeps the previous complete build usable.
 
+If a lesson or screen file cannot load, the app shows recovery controls. Reconnect and try again; use **Reload app** if the browser remembers the failed file. A failed load does not count as a practice attempt or completed lesson.
+
 Pronunciation audio is a separate optional download: choose a language and all levels or selected levels. Alphabet/syllable prompts are included with each audio selection. Multiple downloads accumulate; starting again skips saved recordings and checks for newly published ones. Only published recordings are saved, and the app reports unavailable recordings or languages without a published voice. This never requests audio generation.
 
 Downloads show progress, can be stopped and continued, and list saved bytes and recordings per language. Remove lesson files or a language's audio without resetting progress. Completed files from interrupted downloads are retained and counted in storage; incomplete lesson downloads are not labelled ready. **Request persistent storage** asks the browser to protect downloads where supported; refusal does not prevent downloading. Keep the app open during downloads and check saved status before travelling. Clearing website data removes downloads and local progress; the browser may also evict website data under storage pressure.
+
+Saved status refreshes when returning to the app or another tab changes downloads. Where the browser supports Web Locks, only one tab can change downloads at a time; a conflicting action asks you to wait and retry. Older browsers retain old build files until you explicitly remove saved lessons.
+
+If the browser refuses to save a preference, the change still applies for the current session and a notice explains that it may reset after reopening. A later successful preference change saves the accumulated session choices.
 
 Touch/keyboard practice can use downloaded lessons offline. Speech recognition, dictionary lookup, remote browser voices, and cloud reporting may still need a connection. Speech-recognition models are not downloaded or processed by this app; installing on the Home Screen does not change that. Saved recordings play without a catalog lookup after restarting. See [audio diagnostics](AUDIO.md) for silent playback and slow-network behavior.
 
