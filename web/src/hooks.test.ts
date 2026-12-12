@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useApplySettings } from './hooks.ts'
+import { useApplySettings, useSettings } from './hooks.ts'
 import { loadSettings } from './services/settings.ts'
 
 let media: { matches: boolean; addEventListener: ReturnType<typeof vi.fn>; removeEventListener: ReturnType<typeof vi.fn> }
@@ -39,4 +39,29 @@ it('updates the page and both native color hints when the device theme changes',
   })
   expect(document.documentElement.style.colorScheme).toBe('dark')
   expect(themeColors()).toEqual(['#0a0a0a', '#0a0a0a'])
+})
+
+it.each(['QuotaExceededError', 'SecurityError'])('keeps session preferences usable after %s and recovers persistence', errorName => {
+  const { result } = renderHook(() => {
+    const state = useSettings()
+    useApplySettings(state.settings)
+    return state
+  })
+  const writer = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Storage is unavailable', errorName)
+  })
+
+  act(() => result.current.update({ theme: 'dark' }))
+  expect(result.current.settings.theme).toBe('dark')
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(result.current.settingsSaveFailed).toBe(true)
+  expect(localStorage.getItem('freelang-settings')).toBeNull()
+
+  act(() => result.current.update({ targetLang: 'ru' }))
+  expect(result.current.settings).toMatchObject({ theme: 'dark', targetLang: 'ru' })
+
+  writer.mockRestore()
+  act(() => result.current.update({ nativeLang: 'uk' }))
+  expect(result.current.settingsSaveFailed).toBe(false)
+  expect(loadSettings()).toMatchObject({ theme: 'dark', targetLang: 'ru', nativeLang: 'uk' })
 })

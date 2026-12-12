@@ -3,17 +3,16 @@ import { loadSettings, saveSettings, type Settings } from './services/settings.t
 import { CARD_FONTS, CARD_TEXT_ROLES } from './services/cardAppearance.ts'
 
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>(loadSettings)
+  const [state, setState] = useState(() => ({ settings: loadSettings(), settingsSaveFailed: false }))
 
   const update = useCallback((patch: Partial<Settings>) => {
-    setSettings(prev => {
-      const next = { ...prev, ...patch }
-      saveSettings(next)
-      return next
+    setState(prev => {
+      const settings = { ...prev.settings, ...patch }
+      return { settings, settingsSaveFailed: !saveSettings(settings) }
     })
   }, [])
 
-  return { settings, update }
+  return { ...state, update }
 }
 
 export function useApplySettings(settings: Settings) {

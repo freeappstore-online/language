@@ -118,6 +118,12 @@ export function loadSettings(): Settings {
   return defaults
 }
 
-export function saveSettings(settings: Settings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+export function saveSettings(settings: Settings): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    return true
+  } catch {
+    // Keep the selected settings usable in memory when website storage is full or blocked.
+    return false
+  }
 }

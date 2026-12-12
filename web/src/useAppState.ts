@@ -78,7 +78,7 @@ export function useAppState() {
   const lastPracticeMode = useRef<PracticeMode>(mode === 'preferences' || mode === 'stats' ? getStatsModeFromLocation() : mode)
   useEffect(() => { if (mode !== 'preferences' && mode !== 'stats') lastPracticeMode.current = mode }, [mode])
   const [sentenceLengthFilter, setSentenceLengthFilter] = useState<SentenceLengthFilter>(getSentenceLengthFilterFromLocation)
-  const { settings, update } = useSettings()
+  const { settings, update, settingsSaveFailed } = useSettings()
   useApplySettings(settings)
   const listenOnly = settings.flashcardListenFirst
 
@@ -161,6 +161,7 @@ export function useAppState() {
   return {
     mode,
     settings,
+    settingsSaveFailed,
     update,
     navigate,
     closePreferences,

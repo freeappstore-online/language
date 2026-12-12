@@ -14,7 +14,7 @@ const modes = ['flashcards', 'spelling', 'cloze', 'sentences'] as const
 
 export function AppShell({ state }: { state: AppState }) {
   const {
-    mode, settings, update, navigate, openStats, closeStats, statsMode, changeStatsMode, selectedItem, practiceItem, practiceCategory, closePreferences,
+    mode, settings, settingsSaveFailed, update, navigate, openStats, closeStats, statsMode, changeStatsMode, selectedItem, practiceItem, practiceCategory, closePreferences,
     listenOnly, toggleListenOnly, sentenceLengthFilter,
     handleSentenceLengthFilterChange, isPracticeMode, isWordPracticeMode,
     currentLevel, levelOptions, activeInputMode, alphabetAvailable, alphabetActive, syllablesAvailable, syllablesActive, characterDeckActive,
@@ -116,6 +116,9 @@ export function AppShell({ state }: { state: AppState }) {
       </header>
       )}
 
+      {settingsSaveFailed && <p role="status" className="relative z-10 shrink-0 border-b border-[var(--line)] bg-[var(--panel-quiet)] px-4 py-2 text-sm text-[var(--muted)]">
+        Your settings apply for this session. This browser could not save them, so they may reset when you reopen the app.
+      </p>}
       <AudioPlaybackNotice />
       {/* Content — fills space between header and dock */}
       <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
