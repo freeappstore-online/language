@@ -1,3 +1,4 @@
+import { useHoldToSpeak } from '../../hooks/useHoldToSpeak.ts'
 import { speech } from '../../services/speech.ts'
 import { Languages, Mic, MicOff, Volume2 } from 'lucide-react'
 import type { useVoiceCycle } from '../../hooks/useVoiceCycle.ts'
@@ -24,6 +25,7 @@ export function SpeechControls({ voice, uiLang, audioEnabled, micMode, isSpeakin
   const unavailable = retry || voice.status === 'unsupported'
   const held = micMode === 'hold' && !disabled
   const tapped = voice.tapToStart && !disabled
+  const hold = useHoldToSpeak({ enabled: held && !retry, canStart: ready, onStart: voice.pressMic, onEnd: voice.releaseMic })
   const playing = voice.status === 'prompting' && isSpeaking
   const meaning = voice.status === 'ready-answer' || voice.status === 'listening-answer'
   const replay = () => { voice.replay(); onReplay?.() }
@@ -55,24 +57,9 @@ export function SpeechControls({ voice, uiLang, audioEnabled, micMode, isSpeakin
         data-ready={ready} data-live={live} data-unavailable={unavailable} data-language={voice.recognitionLang}
         aria-label={t(uiLang, retry ? 'restartCard' : tapped ? live ? 'stopListening' : 'tapToSpeak' : 'holdToSpeak')}
         aria-hidden={!retry && !held && !tapped} disabled={disabled || (!retry && !held && (!tapped || (!ready && !live)))}
-        onPointerDown={event => {
-          if (!held || !ready || event.button !== 0 || !event.isPrimary) return
-          event.stopPropagation()
-          event.currentTarget.setPointerCapture?.(event.pointerId)
-          voice.pressMic()
-        }}
-        onPointerUp={held ? voice.releaseMic : undefined} onPointerCancel={held ? voice.releaseMic : undefined}
-        onLostPointerCapture={held ? voice.releaseMic : undefined} onBlur={held ? voice.releaseMic : undefined}
-        onKeyDown={event => {
-          if (!held || retry || (event.key !== ' ' && event.key !== 'Enter')) return
-          event.preventDefault()
-          if (!event.repeat) voice.pressMic()
-        }}
-        onKeyUp={event => {
-          if (!held || retry || (event.key !== ' ' && event.key !== 'Enter')) return
-          event.preventDefault()
-          voice.releaseMic()
-        }}
+        onPointerDown={hold.onPointerDown} onPointerUp={hold.onPointerUp} onPointerCancel={hold.onPointerCancel}
+        onLostPointerCapture={hold.onLostPointerCapture} onBlur={hold.onBlur}
+        onKeyDown={event => hold.onKeyDown(event)} onKeyUp={event => hold.onKeyUp(event)}
         onClick={event => {
           event.stopPropagation()
           if (retry) replay()
@@ -80,10 +67,7 @@ export function SpeechControls({ voice, uiLang, audioEnabled, micMode, isSpeakin
             if (ready) voice.pressMic()
             else if (live) voice.releaseMic()
           }
-          else if (held && event.detail === 0) {
-            if (ready) voice.pressMic()
-            else voice.releaseMic()
-          }
+          else hold.onClick(event)
         }}>
         {live && <span className={pulse} aria-hidden="true" />}
         {unavailable ? <MicOff className="size-5" aria-hidden="true" /> : <Mic className="size-5" aria-hidden="true" />}

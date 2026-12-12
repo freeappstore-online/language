@@ -82,3 +82,66 @@ it('explains the browser-specific Auto behavior without changing the stored pref
   expect(update).toHaveBeenCalledWith({ flashcardMicMode: 'auto' })
   expect(settings.flashcardMicMode).toBe('auto')
 })
+
+function pointer(microphone: HTMLElement, type: string, pointerId: number, button = 0, isPrimary = true) {
+  const event = new MouseEvent(type, { bubbles: true, button })
+  Object.defineProperties(event, { pointerId: { value: pointerId }, isPrimary: { value: isPrimary } })
+  fireEvent(microphone, event)
+}
+
+it('releases a pointer hold only for its initiating pointer', () => {
+  render(<Controls micMode="hold" />)
+  const microphone = screen.getByRole('button', { name: 'Hold to speak' })
+  pointer(microphone, 'pointerdown', 1)
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  pointer(microphone, 'pointerup', 2, 0, false)
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  pointer(microphone, 'pointerup', 1)
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('does not release a keyboard hold for another key or pointer', () => {
+  render(<Controls micMode="hold" />)
+  const microphone = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.keyDown(microphone, { key: 'Enter' })
+  fireEvent.keyUp(microphone, { key: ' ' })
+  pointer(microphone, 'pointerup', 1)
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  fireEvent.keyUp(microphone, { key: 'Enter' })
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('ends a hold once on owner capture loss or blur, ignoring unrelated capture loss', () => {
+  render(<Controls micMode="hold" />)
+  const microphone = screen.getByRole('button', { name: 'Hold to speak' })
+  pointer(microphone, 'pointerdown', 1)
+  pointer(microphone, 'lostpointercapture', 2)
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  pointer(microphone, 'lostpointercapture', 1)
+  fireEvent.blur(microphone)
+  pointer(microphone, 'pointerup', 1)
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('preserves assistive click toggling without an unrelated pointer release ending it', () => {
+  render(<Controls micMode="hold" />)
+  const microphone = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.click(microphone, { detail: 0 })
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  pointer(microphone, 'pointerup', 1)
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  fireEvent.click(microphone, { detail: 0 })
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('releases an owned hold when the page is hidden even if keyup is lost', () => {
+  render(<Controls micMode="hold" />)
+  const microphone = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.keyDown(microphone, { key: 'Enter' })
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  try {
+    fireEvent(document, new Event('visibilitychange'))
+    fireEvent.keyUp(microphone, { key: 'Enter' })
+    expect(speech.stopListening).toHaveBeenCalledTimes(1)
+  } finally { visibility.mockRestore() }
+})

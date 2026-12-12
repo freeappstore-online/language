@@ -38,7 +38,7 @@ const props = {
 it.each([-110, 110])('skips once from the sentence swipe release position (%ipx) without grading a pending recording', async distance => {
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
   await act(async () => {})
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold to speak' }))
+  micPointer(screen.getByRole('button', { name: 'Hold to speak' }), 'pointerdown', 1)
   const capture = vi.mocked(speech.startListening).mock.lastCall!
   const card = view.container.querySelector<HTMLElement>('[data-swipe-card]')!
   card.setPointerCapture = vi.fn()
@@ -188,14 +188,14 @@ it('applies retries to manual recording and advances on success even when Skip i
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} attemptLimit={2} wrongDelay={700} showSkipButton={false} />)
   await act(async () => {})
   const mic = screen.getByRole('button', { name: 'Hold to speak' })
-  fireEvent.pointerDown(mic)
+  micPointer(mic, 'pointerdown', 1)
   act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу'))
   expect(loadSentenceStats()).toEqual({})
   expect(mic).toBeDisabled()
   await act(async () => vi.advanceTimersByTimeAsync(700))
   expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
   expect(mic).not.toBeDisabled()
-  fireEvent.pointerDown(mic)
+  micPointer(mic, 'pointerdown', 1)
   act(() => vi.mocked(speech.startListening).mock.lastCall![1]('Я вижу большую собаку.'))
   expect(loadSentenceStats().dog).toMatchObject({ attempts: 1, right: 1 })
   expect(dailyTotals(loadDailyStats())).toEqual({ correct: 1, failed: 0, points: 1 })
@@ -298,7 +298,7 @@ it('keeps microphone and other interactive Enter/Space events from skipping the 
 it('discards a manual recording when Next is selected before its final result', async () => {
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
   await act(async () => {})
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold to speak' }))
+  micPointer(screen.getByRole('button', { name: 'Hold to speak' }), 'pointerdown', 1)
   const capture = vi.mocked(speech.startListening).mock.lastCall!
   expect(capture).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
@@ -320,4 +320,59 @@ it('keeps weighted Sentences selection valid when the clock moves backward', asy
   const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
   await act(async () => {})
   expect(view.container.querySelector('.card-text-prompt')).toHaveTextContent('Я вижу большую собаку.')
+})
+
+function micPointer(mic: HTMLElement, type: string, pointerId: number, button = 0, isPrimary = true) {
+  const event = new MouseEvent(type, { bubbles: true, button })
+  Object.defineProperties(event, { pointerId: { value: pointerId }, isPrimary: { value: isPrimary } })
+  fireEvent(mic, event)
+}
+
+it('ignores secondary buttons and nonprimary touches on the manual sentence microphone', async () => {
+  render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  micPointer(mic, 'pointerdown', 1, 2)
+  micPointer(mic, 'pointerdown', 2, 0, false)
+  expect(speech.startListening).not.toHaveBeenCalled()
+})
+
+it('keeps a manual sentence hold active until its own pointer releases', async () => {
+  render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  micPointer(mic, 'pointerdown', 1)
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  micPointer(mic, 'pointerup', 2, 0, false)
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  micPointer(mic, 'pointerup', 1)
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('lets assistive clicks toggle manual capture and keeps card shortcut releases owned', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.click(mic, { detail: 0 })
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  fireEvent.keyUp(view.container.querySelector('.card-text-answer')!, { key: ' ' })
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  fireEvent.click(mic, { detail: 0 })
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+})
+
+it('owns manual card shortcuts across repeated keys and focus changes', async () => {
+  const view = render(<SentencesTab {...props} inputMode="keyboard" audioEnabled={false} />)
+  await act(async () => {})
+  const prompt = view.container.querySelector('.card-text-answer')!
+  expect(fireEvent.keyDown(prompt, { key: 'ArrowDown' })).toBe(false)
+  expect(fireEvent.keyDown(prompt, { key: 'ArrowDown', repeat: true })).toBe(false)
+  expect(speech.startListening).toHaveBeenCalledTimes(1)
+  const mic = screen.getByRole('button', { name: 'Hold to speak' })
+  fireEvent.keyUp(mic, { key: ' ' })
+  expect(speech.stopListening).not.toHaveBeenCalled()
+  fireEvent.keyUp(mic, { key: 'ArrowDown' })
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
+  fireEvent.blur(mic)
+  expect(speech.stopListening).toHaveBeenCalledTimes(1)
 })

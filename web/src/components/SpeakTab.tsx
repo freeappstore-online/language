@@ -7,6 +7,7 @@ import { Mic, Volume2 } from 'lucide-react'
 import { speech } from '../services/speech.ts'
 import { useCardAudio } from '../hooks/useCardAudio.ts'
 import { useVoiceCycle } from '../hooks/useVoiceCycle.ts'
+import { useHoldToSpeak } from '../hooks/useHoldToSpeak.ts'
 import { useSwipeGesture } from '../hooks/useSwipeGesture.ts'
 import { SpeechControls } from './practice/SpeechControls.tsx'
 import { SkipButton } from './practice/SkipButton.tsx'
@@ -218,6 +219,10 @@ export function SentencesTab({
   }, [commitAttempt, inputMode, targetLang, targetText, sentence, transitioning])
 
   const stopRecording = useCallback(() => { speech.stopListening() }, [])
+  const manualHold = useHoldToSpeak({
+    enabled: inputMode === 'keyboard' && !attempt && !transitioning && !!sentence,
+    canStart: !!sentence, onStart: startRecording, onEnd: stopRecording,
+  })
 
   const goNext = useCallback(() => {
     if (transitioning || sentences.length === 0 || (inputMode === 'speak' && attempt)) return
@@ -240,31 +245,32 @@ export function SentencesTab({
     if (!transitioning) resetDrag()
   }, [resetDrag, sentence, transitioning])
 
+  const { onKeyDown: holdKeyDown, onKeyUp: holdKeyUp } = manualHold
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
       const target = e.target instanceof Element ? e.target : null
       if (target?.closest('input, textarea, select, [contenteditable]')) return
       if (inputMode === 'speak') {
+        if (e.repeat) return
         if ((e.key !== ' ' && e.key !== 'Enter') || target?.closest('button, a, [role="button"], [role="dialog"]')) return
         e.preventDefault()
         goNext()
         return
       }
       if (target?.closest('button, a, [role="button"], [role="dialog"]')) return
+      if (e.repeat) { holdKeyDown(e, [' ', 'ArrowDown']); return }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Enter') { e.preventDefault(); goNext() }
-      if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); startRecording() }
+      holdKeyDown(e, [' ', 'ArrowDown'])
     }
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return
-      const target = e.target instanceof Element ? e.target : null
-      if (target?.closest('input, textarea, select, [contenteditable], button, a, [role="button"], [role="dialog"]')) return
-      if (inputMode === 'keyboard' && (e.key === ' ' || e.key === 'ArrowDown')) { e.preventDefault(); stopRecording() }
+      // A shortcut remains owned when focus moves before its matching release.
+      if (inputMode === 'keyboard') holdKeyUp(e, [])
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
-  }, [goNext, inputMode, startRecording, stopRecording])
+  }, [goNext, holdKeyDown, holdKeyUp, inputMode])
 
   const voiceRound = useMemo<FlashCardRound | null>(() => sentence ? {
     card: { word: sentence.id, emoji: sentence.emoji, translations: { [targetLang]: targetText } },
@@ -388,17 +394,10 @@ export function SentencesTab({
                 className={`flex h-14 w-14 items-center justify-center rounded-full border-2 transition ${sp.isListening ? 'border-[var(--error)] bg-[var(--error)] text-white pulse-ring' : 'border-[var(--accent)] bg-[var(--accent)] text-white'}`}
                 aria-label={t(uiLang, 'holdToSpeak')}
                 disabled={!!attempt || transitioning}
-                onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); startRecording() }} onPointerUp={stopRecording} onPointerCancel={stopRecording} onLostPointerCapture={stopRecording} onBlur={stopRecording}
-                onKeyDown={event => {
-                  if (event.key !== ' ' && event.key !== 'Enter') return
-                  event.preventDefault()
-                  if (!event.repeat) startRecording()
-                }}
-                onKeyUp={event => {
-                  if (event.key !== ' ' && event.key !== 'Enter') return
-                  event.preventDefault()
-                  stopRecording()
-                }}
+                onPointerDown={manualHold.onPointerDown} onPointerUp={manualHold.onPointerUp} onPointerCancel={manualHold.onPointerCancel}
+                onLostPointerCapture={manualHold.onLostPointerCapture} onBlur={manualHold.onBlur}
+                onKeyDown={event => manualHold.onKeyDown(event)} onKeyUp={event => manualHold.onKeyUp(event)}
+                onClick={manualHold.onClick}
               >
                 <Mic className="h-6 w-6" strokeWidth={2.2} />
               </button>
