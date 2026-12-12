@@ -51,9 +51,12 @@ export function useOfflineInventory(supported: boolean, downloading: boolean) {
     if (!supported || downloading) return
     let active = true
     void Promise.resolve().then(() => { if (active) return refresh() })
-    const check = () => {
+    const check = (event?: Event) => {
       if (managing.current) return
-      void refresh().then(updated => { if (updated) showNotice('Saved files refreshed.') })
+      // A local mutation already owns the download/action result. Refresh its
+      // inventory without replacing a meaningful success, failure, or conflict.
+      const local = event instanceof CustomEvent && event.detail === 'local'
+      void refresh().then(updated => { if (updated && !local) showNotice('Saved files refreshed.') })
     }
     const visible = () => { if (document.visibilityState === 'visible') check() }
     window.addEventListener('focus', check)

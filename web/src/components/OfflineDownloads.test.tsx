@@ -88,3 +88,17 @@ it('does not keep claiming lessons are saved after a failed removal', async () =
   expect(screen.queryByText(/^Saved ·/)).not.toBeInTheDocument()
   expect(screen.getByRole('status')).not.toHaveTextContent('All lessons saved')
 })
+
+it.each([
+  { error: false, message: 'All lessons saved for offline use. Audio is a separate download.' },
+  { error: true, message: 'Downloads are being managed in another tab. Wait for it to finish and try again.' },
+])('preserves the local download result while refreshing inventory: $message', async ({ error, message }) => {
+  progress = { ...progress, error, message }
+  render(<OfflineDownloads targetLang="ru" />)
+  await screen.findByRole('button', { name: 'Remove saved lessons' })
+  vi.mocked(getOfflineInventory).mockResolvedValueOnce(empty)
+  fireEvent(window, new CustomEvent(OFFLINE_CHANGE_EVENT, { detail: 'local' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove saved lessons' })).not.toBeInTheDocument())
+  expect(screen.getByRole('status')).toHaveTextContent(message)
+  expect(screen.getByRole('status')).not.toHaveTextContent('Saved files refreshed.')
+})
