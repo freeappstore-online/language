@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { buildLevelInventory, computeLevelCompletion, readLevelMasteryProgress, type LevelInventory } from './levelMastery.ts'
 import { masteryScope } from './mastery.ts'
 import { wordMasteryKey } from './wordMasteryKey.ts'
+import actionSentences from '../data/sentences3.ts'
 
 const context = { nativeLang: 'en', targetLang: 'ru', masteryThreshold: 2 as const }
 const inventory: LevelInventory = { words: ['water', 'sun'], spelling: ['water', 'sun'], cloze: ['вода', 'солнце'], sentences: ['s1', 's2'] }
@@ -56,7 +57,7 @@ it('builds denominators from unique source items and only trainable spelling and
   ], 'ru')
   expect(result.words).toEqual(['water', 'symbol'])
   expect(result.spelling).toEqual(['water'])
-  expect(result.cloze.sort()).toEqual(['воду', 'пей', 'пить', 'хочу', 'я'])
+  expect(result.cloze.sort()).toEqual(['воду', 'здравствуйте', 'пей', 'пить', 'хочу', 'я'])
   expect(result.sentences).toEqual(['short', 'long', 'single'])
 })
 
@@ -64,6 +65,22 @@ it('shows zero for untouched available work and no completion percentage for an 
   const progress = readLevelMasteryProgress(context)
   expect(computeLevelCompletion(inventory, context, progress).percent).toBe(0)
   expect(computeLevelCompletion({ words: [], spelling: [], cloze: [], sentences: [] }, context, progress)).toEqual({ percent: null, ratio: null, families: [] })
+})
+
+it('does not report Cloze complete while a playable single-word gap remains', () => {
+  const spanish = { ...context, targetLang: 'es' }
+  const generated = buildLevelInventory([], actionSentences, 'es')
+  const gapsOnly = { ...generated, sentences: [] }
+  const otherMastery = Object.fromEntries(generated.cloze.filter(word => word !== 'mírame').map(word => [word, 2]))
+  const scopes = (counts: Record<string, number>) => Object.fromEntries((['keyboard', 'speak'] as const).map(inputMode => [
+    masteryScope({ ...spanish, exercise: 'cloze', inputMode }), counts,
+  ]))
+  localStorage.setItem('freelang-mastery-v1', JSON.stringify(scopes(otherMastery)))
+  const unfinished = computeLevelCompletion(gapsOnly, spanish, readLevelMasteryProgress(spanish))
+  expect(unfinished.percent).toBeLessThan(100)
+  expect(unfinished.families[0].tracks.every(track => track.mastered === track.total - 1)).toBe(true)
+  localStorage.setItem('freelang-mastery-v1', JSON.stringify(scopes({ ...otherMastery, mírame: 2 })))
+  expect(computeLevelCompletion(gapsOnly, spanish, readLevelMasteryProgress(spanish)).percent).toBe(100)
 })
 
 it('reserves 100 percent for fully closed items even when an unfinished ratio would round up', () => {

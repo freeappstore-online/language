@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { categoryItems, categoryScope, nextCategoryOrder, readCategoryProgress, remainingCategoryItems, type CategoryPractice } from './categorySuggestions.ts'
 import { recordMasterySuccess } from './mastery.ts'
 import type { FlashCard, Sentence } from '../types.ts'
+import actionSentences from '../data/sentences3.ts'
 
 const context: CategoryPractice = { exercise: 'words', nativeLang: 'en', targetLang: 'ru', inputMode: 'keyboard', speechExercise: 'pronunciation', masteryThreshold: 2, lengthFilter: 'long' }
 const words: FlashCard[] = [
@@ -46,4 +47,12 @@ it('uses only the selected sentence length and Cloze gap identities', () => {
   const gaps = categoryItems([], sentences, { ...context, exercise: 'cloze' })
   expect(gaps).toContain('воду')
   expect(gaps).not.toContain('long')
+})
+
+it('keeps a category available when its remaining Cloze gap is a single-word translation', () => {
+  const practice = { ...context, exercise: 'cloze' as const, targetLang: 'es' }
+  const gaps = categoryItems([], actionSentences, practice)
+  const otherMastery = Object.fromEntries(gaps.filter(word => word !== 'mírame').map(word => [word, 2]))
+  localStorage.setItem('freelang-mastery-v1', JSON.stringify({ [categoryScope(practice)]: otherMastery }))
+  expect(remainingCategoryItems(gaps, readCategoryProgress(practice), 2)).toBe(1)
 })

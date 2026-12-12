@@ -57,12 +57,10 @@ export function hasEligibleClozeWord(sentence: Sentence, targetLang: string, isW
   return words.some(word => isWordEligible(word.segment))
 }
 
-/** Use the same maskable word inventory as Cloze practice, without duplicate gaps. */
+/** Every playable token contributes a gap, including a one-word translation. */
 export function clozeWordKeys(sentences: readonly Sentence[], targetLang: string): string[] {
-  return [...new Set(sentences.flatMap(sentence => {
-    const words = segmentWords(sentence.text[targetLang] ?? sentence.text.en ?? '')
-    return words.length > 1 ? words.map(word => masteryWordKey(word.segment)).filter(Boolean) : []
-  }))]
+  return [...new Set(sentences.flatMap(sentence => segmentWords(sentence.text[targetLang] ?? sentence.text.en ?? '')
+    .map(word => masteryWordKey(word.segment)).filter(Boolean)))]
 }
 
 function getScriptBucket(segment: string) {

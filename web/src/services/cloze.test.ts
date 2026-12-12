@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createClozeRound, hasEligibleClozeWord } from './cloze.ts'
+import { clozeWordKeys, createClozeRound, hasEligibleClozeWord } from './cloze.ts'
 import type { Sentence } from '../types.ts'
+import actionSentences from '../data/sentences3.ts'
 
 const sentences: Sentence[] = [
   { id: '1', emoji: '🍎', text: { en: 'I eat an apple', es: 'Yo como una manzana', ja: '私はりんごを食べる' } },
@@ -32,6 +33,18 @@ describe('cloze rounds', () => {
     expect(hasEligibleClozeWord(sentence, 'zh', () => true)).toBe(true)
     const round = createClozeRound({ sentences: [sentence], targetLang: 'zh', isWordEligible: () => true })
     expect(round?.missingWord).toBe('谢谢')
+  })
+
+  it('includes a playable single-word translation from the bundled deck in its gap inventory', () => {
+    const sentence = actionSentences.find(item => item.id === 's3_14')!
+    expect(sentence.text.es).toBe('Mírame')
+    expect(hasEligibleClozeWord(sentence, 'es', () => true)).toBe(true)
+    const round = createClozeRound({
+      sentences: actionSentences, targetLang: 'es', prePickedSentence: sentence,
+      isWordEligible: word => word === 'Mírame',
+    })
+    expect(round?.missingWord).toBe('Mírame')
+    expect(clozeWordKeys(actionSentences, 'es')).toContain('mírame')
   })
 
   it('creates a masked sentence with a distractor from outside the active sentence', () => {
