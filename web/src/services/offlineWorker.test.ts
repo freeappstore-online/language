@@ -80,3 +80,12 @@ it('does not let a cached HTML rewrite shadow a valid offline JavaScript chunk',
   const response = await fetchThroughWorker(new Request(url))
   expect(await response?.text()).toBe('valid code')
 })
+
+it('keeps successful dictionary results for offline lookups', async () => {
+  const url = 'https://freelang-api.example/api/dictionary?url=casa'
+  network.mockResolvedValueOnce(new Response('definition'))
+  expect(await (await fetchThroughWorker(new Request(url)))?.text()).toBe('definition')
+  await vi.waitFor(async () => expect(await storage.has('freelang-dictionary-v1')).toBe(true))
+  expect(await (await fetchThroughWorker(new Request(url)))?.text()).toBe('definition')
+  expect((await fetchThroughWorker(new Request(`${url}-unknown`)))?.type).toBe('error')
+})

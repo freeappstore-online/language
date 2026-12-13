@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { memoryCaches } from '../test/offlineCache.ts'
 import { lookupSharedSpeech } from './sharedSpeech.ts'
 
 vi.mock('./sharedSpeech.ts', () => ({ lookupSharedSpeech: vi.fn() }))
@@ -117,4 +118,19 @@ it.each([
   await preloadWordSpeech(['hello'], 'en').done
   expect(fetcher).toHaveBeenCalledTimes(2)
   expect(getPreloadedSpeech('hello', 'en')).not.toBeNull()
+})
+
+it('keeps fetched recordings on the device for offline practice without rewriting local ones', async () => {
+  const storage = memoryCaches()
+  vi.stubGlobal('caches', storage)
+  vi.stubGlobal('Blob', (await new Response('').blob()).constructor) // jsdom's Blob cannot be stored in a Response.
+  const { preloadWordSpeech } = await import('./speechPreload.ts')
+  await preloadWordSpeech(['bonjour'], 'fr').done
+  const { downloadedSpeech, audioKey, OFFLINE_AUDIO_CACHE } = await import('./offlineStorage.ts')
+  expect(await downloadedSpeech('bonjour', 'fr')).toMatchObject({ durationMs: 1000 })
+  const cache = await storage.open(OFFLINE_AUDIO_CACHE)
+  vi.mocked(cache.put).mockClear()
+  vi.mocked(lookupSharedSpeech).mockResolvedValue({ url: audioKey('merci', 'fr') })
+  await preloadWordSpeech(['merci'], 'fr').done
+  expect(cache.put).not.toHaveBeenCalled()
 })

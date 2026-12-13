@@ -3,8 +3,8 @@ export type CardTextRole = typeof CARD_TEXT_ROLES[number]
 
 export const CARD_FONTS = {
   default: '',
-  sans: 'Manrope, system-ui, sans-serif',
-  serif: 'Fraunces, Georgia, serif',
+  sans: '"Manrope Variable", system-ui, sans-serif',
+  serif: '"Fraunces Variable", Georgia, serif',
   mono: 'ui-monospace, monospace',
 }
 export type CardFont = keyof typeof CARD_FONTS

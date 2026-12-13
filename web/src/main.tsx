@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/fraunces/opsz.css'
+import '@fontsource-variable/manrope/index.css'
 import './index.css'
 import App from './App.tsx'
 import { registerDevice } from './services/cloud.ts'
@@ -15,6 +17,13 @@ createRoot(document.getElementById('root')!).render(
 const warmBackgroundServices = () => {
   startCloudSync()
   void registerDevice('Learner', 'en', 'es')
+  saveLessonsForOffline()
+  window.addEventListener('online', saveLessonsForOffline)
+}
+
+// Best effort: Preferences shows the saved status and offers a manual retry.
+const saveLessonsForOffline = () => {
+  void import('./services/offlineDownloads.ts').then(downloads => downloads.autoDownloadLessons()).catch(() => {})
 }
 
 const requestIdle = 'requestIdleCallback' in window

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryCaches } from '../test/offlineCache.ts'
 
 vi.mock('./vocabulary.ts', () => ({ loadLevel: vi.fn(async () => [{ translations: { en: 'hello', zh: '你好' } }, { translations: { en: 'world', zh: '世界' } }]) }))
@@ -278,4 +278,50 @@ it('replaces an invalid previously staged JavaScript response before resuming a 
   expect(downloads.getDownloadState()).toMatchObject({ error: false, done: 2 })
   expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/offline-manifest.json', '/assets/staged.js'])
   expect((await downloads.getOfflineInventory()).app?.version).toBe('resume')
+})
+
+describe('automatic lesson saving', () => {
+  const serve = (version: string) => fetcher.mockImplementation(async input => String(input) === '/offline-manifest.json'
+    ? json({ version, assets: ['/', '/assets/level9-abcdefgh.js'] })
+    : String(input) === '/' ? new Response(`<meta content="${version}">`)
+      : new Response('code', { headers: { 'content-type': 'application/javascript' } }))
+  const openBuild = (version: string) => { document.head.innerHTML = `<meta name="offline-build" content="${version}">`; serve(version) }
+  beforeEach(() => localStorage.clear())
+  afterEach(() => { document.head.innerHTML = ''; localStorage.clear() })
+
+  it('saves each build once and reuses unchanged hashed files after a release', async () => {
+    const downloads = await import('./offlineDownloads.ts')
+    openBuild('one')
+    await downloads.autoDownloadLessons()
+    expect((await downloads.getOfflineInventory()).app?.version).toBe('one')
+    fetcher.mockClear()
+    await downloads.autoDownloadLessons()
+    expect(fetcher).not.toHaveBeenCalled()
+    openBuild('two')
+    await downloads.autoDownloadLessons()
+    expect((await downloads.getOfflineInventory()).app?.version).toBe('two')
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/offline-manifest.json', '/'])
+  })
+
+  it('stays off after lessons are removed until the user downloads them again', async () => {
+    const downloads = await import('./offlineDownloads.ts')
+    openBuild('one')
+    await downloads.autoDownloadLessons()
+    await downloads.removeOfflineLessons()
+    fetcher.mockClear()
+    await downloads.autoDownloadLessons()
+    expect(fetcher).not.toHaveBeenCalled()
+    await downloads.downloadLessons()
+    openBuild('two')
+    await downloads.autoDownloadLessons()
+    expect((await downloads.getOfflineInventory()).app?.version).toBe('two')
+  })
+
+  it('does not report a background failure as a download error', async () => {
+    const downloads = await import('./offlineDownloads.ts')
+    openBuild('one')
+    fetcher.mockRejectedValue(new Error('connection lost'))
+    await downloads.autoDownloadLessons()
+    expect(downloads.getDownloadState()).toMatchObject({ running: false, error: false, message: '' })
+  })
 })

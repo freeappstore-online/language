@@ -1,6 +1,7 @@
 const CACHE = 'freelang-v13'
 const OFFLINE_APP = 'freelang-offline-app-v1'
 const OFFLINE_AUDIO = 'freelang-offline-audio-v1'
+const DICTIONARY = 'freelang-dictionary-v1'
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()
@@ -112,6 +113,22 @@ self.addEventListener('fetch', (e) => {
           return res
         })
       })
+    )
+    return
+  }
+
+  // Dictionary proxy: network-first, keeping words already looked up for offline use
+  if (url.pathname === '/api/dictionary') {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res.status === 200) {
+            const clone = res.clone()
+            e.waitUntil(caches.open(DICTIONARY).then((cache) => cache.put(e.request, clone)).catch(() => {}))
+          }
+          return res
+        })
+        .catch(async () => await (await caches.open(DICTIONARY)).match(e.request) || Response.error())
     )
     return
   }

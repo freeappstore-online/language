@@ -1,4 +1,5 @@
 import { lookupSharedSpeech, type SharedSpeechClip } from './sharedSpeech.ts'
+import { saveDownloadedSpeech } from './offlineStorage.ts'
 import { readAudioRecording } from './audioRecording.ts'
 
 const MAX_CLIPS = 64
@@ -71,6 +72,8 @@ export function preloadWordSpeech(texts: string[], language: string) {
       recordings.set(key, { ...clip, url: URL.createObjectURL(blob), bytes: blob.size, users: 0 })
       totalBytes += blob.size
       trimRecordings()
+      // Practised words stay playable offline; recordings already on the device have local URLs.
+      if (!clip.url.startsWith('/')) await saveDownloadedSpeech(text, language, blob, clip.durationMs)
     } finally {
       window.clearTimeout(timer)
       controller.signal.removeEventListener('abort', abort)

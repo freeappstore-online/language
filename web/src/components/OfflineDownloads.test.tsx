@@ -63,7 +63,7 @@ it('replaces a previous download success with the removal result', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Remove saved lessons' }))
   await waitFor(() => expect(removeOfflineLessons).toHaveBeenCalledTimes(1))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove saved lessons' })).not.toBeInTheDocument())
-  expect(screen.getByRole('status')).toHaveTextContent('Saved lesson files removed. Learning progress is kept.')
+  expect(screen.getByRole('status')).toHaveTextContent('Saved lesson files removed and automatic saving turned off. Learning progress is kept.')
   expect(screen.getByRole('status')).not.toHaveTextContent('All lessons saved')
   expect(screen.getByRole('status')).not.toHaveTextContent('71 / 71')
 })

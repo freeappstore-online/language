@@ -6,7 +6,7 @@ A language-practice PWA with Words, Alphabet, Russian Syllables, Spelling, Missi
 
 The curated local content contains 1,002 word cards (837 distinct English keys), 420 sentences across 21 themes, and translations in 16 languages. Ready pronunciation recordings come from the shared FAS speech catalog; browser speech supplies the fallback.
 
-Preferences → **Offline downloads** can save every lesson and practice screen, plus available pronunciation recordings by language and selected levels. Downloads persist across app restarts. Speech recognition, dictionary lookups, and cloud features may still require internet; speech-recognition models are not downloaded.
+Every lesson and practice screen is saved for offline use automatically after the app opens online. Preferences → **Offline downloads** shows the saved status and can also save available pronunciation recordings by language and selected levels. Downloads persist across app restarts. Recordings for practised words and dictionary results already looked up are also kept. Speech recognition, new dictionary lookups, and cloud features may still require internet; speech-recognition models are not downloaded.
 
 Sentences Touch builds answers from word tiles and works with downloaded lessons without a microphone. Preferences also provides JSON progress backup/restore and pending cloud-report status; reports retry after reconnecting, without synchronizing local progress between devices.
 

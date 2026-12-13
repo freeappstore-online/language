@@ -4,8 +4,9 @@ import { getSyllables } from '../data/syllables.ts'
 import { loadLevel } from './vocabulary.ts'
 import { loadPracticeDeck } from './practiceContent.ts'
 import { LEVELS } from './levelMetadata.ts'
-import { APP_INFO_PATH, OFFLINE_APP_CACHE, OFFLINE_AUDIO_CACHE, audioLanguage, downloadedSpeech, saveDownloadedSpeech, removeDownloadedAudio } from './offlineStorage.ts'
+import { APP_INFO_PATH, OFFLINE_APP_CACHE, OFFLINE_AUDIO_CACHE, audioLanguage, downloadedSpeech, offlineStorageSupported, saveDownloadedSpeech, removeDownloadedAudio } from './offlineStorage.ts'
 
+const AUTO_OFF_KEY = 'freelang-offline-auto-off'
 const API = 'https://api.freeappstore.online/v1/generation/speech'
 export type DownloadState = { running: boolean; kind: 'lessons' | 'audio' | null; done: number; total: number; saved: number; unavailable: number; message: string; error: boolean }
 const idle: DownloadState = { running: false, kind: null, done: 0, total: 0, saved: 0, unavailable: 0, message: '', error: false }
@@ -32,13 +33,14 @@ async function request(url: string, signal: AbortSignal, init?: RequestInit) {
   } finally { clearTimeout(timer); signal.removeEventListener('abort', abort) }
 }
 
-async function run(kind: 'lessons' | 'audio', action: (signal: AbortSignal, locked: boolean) => Promise<void>) {
+async function run(kind: 'lessons' | 'audio', action: (signal: AbortSignal, locked: boolean) => Promise<void>, quiet = false) {
   if (state.running) return
   controller = new AbortController()
   const signal = controller.signal
   update({ ...idle, running: true, kind, message: 'Preparing download…' })
   try { await withOfflineMutation(locked => action(signal, locked)) }
   catch (error) {
+    if (quiet && !signal.aborted) { update(idle); return }
     const quota = error instanceof DOMException && error.name === 'QuotaExceededError'
     update({ error: !signal.aborted, message: signal.aborted
       ? 'Download stopped. Saved files are kept; start again to continue.'
@@ -67,7 +69,19 @@ async function readAppPack(): Promise<AppPack | null> {
       && typeof pack.bytes === 'number' && Number.isFinite(pack.bytes) && pack.bytes >= 0 ? pack : null
   } catch { return null }
 }
-export async function downloadLessons() {
+/** Save every level in the background, unless the user removed saved lessons or asked the browser to save data. */
+export async function autoDownloadLessons() {
+  const build = document.querySelector<HTMLMetaElement>('meta[name="offline-build"]')?.content
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+  if (!build || !offlineStorageSupported() || navigator.onLine === false || connection?.saveData || localStorage.getItem(AUTO_OFF_KEY)) return
+  if ((await readAppPack())?.version === build) return
+  // On a first visit the service worker takes control shortly after the page loads.
+  if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }))
+  await downloadLessons(true)
+}
+
+export async function downloadLessons(quiet = false) {
+  if (!quiet) try { localStorage.removeItem(AUTO_OFF_KEY) } catch { /* The download itself does not need this preference. */ }
   return run('lessons', async (signal, locked) => {
     if (!navigator.serviceWorker?.controller) throw new Error('Offline setup is still starting. Reload the app while online, then try again.')
     const manifest = await (await request('/offline-manifest.json', signal, { cache: 'no-store' })).json() as { version: string; assets: string[] }
@@ -81,6 +95,11 @@ export async function downloadLessons() {
       signal.throwIfAborted()
       let response = await cache.match(path)
       if (response && !lessonAssetValid(path, response)) { await cache.delete(path); response = undefined }
+      // Hashed files never change, so reuse copies kept by the previous pack or ordinary browsing.
+      if (!response && path.startsWith('/assets/')) {
+        const kept = await caches.match(path)
+        if (kept && lessonAssetValid(path, kept)) { await cache.put(path, kept.clone()); response = kept }
+      }
       if (!response) {
         response = await request(path, signal, { cache: 'reload' })
         if (!lessonAssetValid(path, response)) throw new Error('The server returned an invalid lesson file. Reload while online and try again.')
@@ -103,7 +122,7 @@ export async function downloadLessons() {
       if (key.startsWith(`${OFFLINE_APP_CACHE}-`) && key !== cacheName && key !== previousCacheName) await caches.delete(key)
     }
     update({ message: 'All lessons saved for offline use. Audio is a separate download.' })
-  })
+  }, quiet)
 }
 
 export async function collectAudioTexts(language: string, levels: number[]) {
@@ -216,6 +235,7 @@ export async function getOfflineInventory(): Promise<OfflineInventory> {
 
 export async function removeOfflineLessons() {
   if (state.running) throw new Error('Wait for the current download to finish or stop it before removing files.')
+  try { localStorage.setItem(AUTO_OFF_KEY, '1') } catch { /* Removal still works without saved preferences. */ }
   await withOfflineMutation(async () => {
     for (const key of await caches.keys()) if (key === OFFLINE_APP_CACHE || key.startsWith(`${OFFLINE_APP_CACHE}-`)) await caches.delete(key)
   })

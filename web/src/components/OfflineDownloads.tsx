@@ -22,21 +22,21 @@ export function OfflineDownloads({ targetLang }: { targetLang: string }) {
     <section aria-labelledby="offline-title" aria-busy={busy || progress.running} className="rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4 space-y-4">
       <div>
         <h2 id="offline-title" className="text-sm font-bold text-[var(--ink)]">Offline downloads</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Save lessons and pronunciation recordings on this device before travelling. Keep the app open while downloading. Downloads remain after closing the app.</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Lessons save automatically after you open the app online. Add pronunciation recordings before travelling, and keep the app open while downloading. Downloads remain after closing the app.</p>
       </div>
       {!supported ? <p className="text-sm text-[var(--muted)]">Offline downloads need a browser that supports website storage and an HTTPS connection. Open the app in Safari or another supported browser.</p> : <>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--ink)]">Lessons and practice screens</h3>
-          <p className="text-sm text-[var(--muted)]">All 21 levels, every bundled translation, alphabet, syllables, and illustrations. Audio is downloaded separately.</p>
+          <p className="text-sm text-[var(--muted)]">All 21 levels, every bundled translation, alphabet, syllables, and illustrations. New app versions are saved automatically; removing saved lessons turns this off until you download them again.</p>
           <p className="text-sm text-[var(--muted)]">{inventoryError ? 'Saved lesson status is unavailable. Check storage access and try again.' : inventory?.app ? `Saved · ${formatBytes(inventory.app.bytes)} · updated ${new Date(inventory.app.version).toLocaleDateString()}` : inventory?.lessonBytes ? `Incomplete lesson download · ${formatBytes(inventory.lessonBytes)} kept. Start again to continue.` : inventory ? 'All lessons have not been downloaded yet.' : 'Checking saved lessons…'}</p>
           <div className="flex flex-wrap gap-2">
             <button className={button} disabled={disabled} onClick={() => { clearNotice(); void downloadLessons() }}>{inventory?.app ? 'Update all lessons' : 'Download all lessons'}</button>
-            {!!inventory?.lessonBytes && <button className={button} disabled={disabled} onClick={() => { void manage(async () => { await removeOfflineLessons(); return 'Saved lesson files removed. Learning progress is kept.' }) }}>Remove saved lessons</button>}
+            {!!inventory?.lessonBytes && <button className={button} disabled={disabled} onClick={() => { void manage(async () => { await removeOfflineLessons(); return 'Saved lesson files removed and automatic saving turned off. Learning progress is kept.' }) }}>Remove saved lessons</button>}
           </div>
         </div>
         <div className="space-y-3 border-t border-[var(--line)] pt-4">
           <h3 className="text-sm font-semibold text-[var(--ink)]">Pronunciation audio</h3>
-          <p className="text-sm text-[var(--muted)]">Download lessons above first so practice screens also open offline. Choose a language and levels for audio, including words, sentences, and alphabet/syllable prompts. Only published recordings can be saved; some languages and phrases have none yet. Add more selections at any time.</p>
+          <p className="text-sm text-[var(--muted)]">Recordings for words you practise are kept automatically. To save more, choose a language and levels for audio, including words, sentences, and alphabet/syllable prompts. Only published recordings can be saved; some languages and phrases have none yet. Add more selections at any time.</p>
           <div>
             <label htmlFor={languageId} className="block text-sm text-[var(--ink)]">Audio language</label>
             <select id={languageId} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--glass-strong)] p-2" value={language} disabled={disabled} onChange={event => setLanguage(event.target.value)}>
@@ -76,7 +76,7 @@ export function OfflineDownloads({ targetLang }: { targetLang: string }) {
           }) }}>Request persistent storage</button>}
         </div>
       </>}
-      <p className="text-sm leading-6 text-[var(--muted)]">Offline limits: downloaded lessons work with touch and keyboard practice. Speech recognition, dictionary lookups, and cloud features may still need internet. This app does not download speech-recognition models. Device voices may work offline, depending on the installed voices.</p>
+      <p className="text-sm leading-6 text-[var(--muted)]">Offline limits: downloaded lessons work with touch and keyboard practice, and dictionary words you have already looked up stay available. Speech recognition, new dictionary lookups, and cloud features may still need internet. This app does not download speech-recognition models. Device voices may work offline, depending on the installed voices.</p>
     </section>
   )
 }
