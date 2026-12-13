@@ -51,84 +51,32 @@ export function TabContent({
       lengthFilter: sentenceLengthFilter,
     },
   }
+  const practice = {
+    nativeLang: settings.nativeLang, targetLang: settings.targetLang, uiLang: settings.interfaceLang,
+    audioEnabled: settings.flashcardAudio, micMode: settings.flashcardMicMode,
+    correctDelay: CARD_DELAY_VALUES[settings.cardDelay].correct, wrongDelay: CARD_DELAY_VALUES[settings.cardDelay].wrong,
+    masteryThreshold: settings.masteryThreshold, attemptLimit: settings.cardAttemptLimit, showSkipButton: settings.showSkipButton,
+  }
+  // Themed decks also depend on the level, a chosen item and the speech speed.
+  const deck = { ...practice, level: currentLevel, initialItem: selectedItem, speechRate: SPEECH_SPEED_VALUES[settings.speechSpeed] }
   const content = (() => {
     switch (mode) {
       case 'flashcards':
         if (alphabetActive || syllablesActive) {
-          return <AlphabetTab key={`${settings.flashcardDeck}:${settings.targetLang}:${settings.flashcardInputMode}`} targetLang={settings.targetLang} nativeLang={settings.nativeLang} uiLang={settings.interfaceLang}
+          return <AlphabetTab key={`${settings.flashcardDeck}:${settings.targetLang}:${settings.flashcardInputMode}`} {...practice}
             deckType={syllablesActive ? 'syllables' : 'alphabet'}
-            masteryThreshold={settings.masteryThreshold}
-            attemptLimit={settings.cardAttemptLimit}
-            audioEnabled={settings.flashcardAudio} rate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
-            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
-            wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            showSkipButton={settings.showSkipButton}
-            inputMode={settings.flashcardInputMode} micMode={settings.flashcardMicMode} />
+            rate={SPEECH_SPEED_VALUES[settings.speechSpeed]} inputMode={settings.flashcardInputMode} />
         }
-        return (
-          <FlashcardsTab
-            key={`${deckKey}:${settings.flashcardInputMode}:${settings.flashcardSpeechExercise}`}
-            nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
-            micMode={settings.flashcardMicMode}
-            speechExercise={settings.flashcardSpeechExercise}
-            masteryThreshold={settings.masteryThreshold}
-            attemptLimit={settings.cardAttemptLimit}
-            showSkipButton={settings.showSkipButton}
-            dictionaryDefaultView={settings.dictionaryDefaultView} uiLang={settings.interfaceLang}
-            level={currentLevel} listenOnly={listenOnly}
-            initialItem={selectedItem}
-            speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
-            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct}
-            wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-          />
-        )
+        return <FlashcardsTab key={`${deckKey}:${settings.flashcardInputMode}:${settings.flashcardSpeechExercise}`} {...deck}
+          inputMode={settings.flashcardInputMode} speechExercise={settings.flashcardSpeechExercise}
+          dictionaryDefaultView={settings.dictionaryDefaultView} listenOnly={listenOnly} />
       case 'spelling':
-        return (
-          <MissingLetterTab
-            key={`${deckKey}:${settings.flashcardInputMode}`}
-            nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            audioEnabled={settings.flashcardAudio} inputMode={settings.flashcardInputMode}
-            micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
-            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            uiLang={settings.interfaceLang} level={currentLevel}
-            masteryThreshold={settings.masteryThreshold}
-            attemptLimit={settings.cardAttemptLimit}
-            showSkipButton={settings.showSkipButton}
-            initialItem={selectedItem}
-          />
-        )
+        return <MissingLetterTab key={`${deckKey}:${settings.flashcardInputMode}`} {...deck} inputMode={settings.flashcardInputMode} />
       case 'cloze':
-        return (
-          <ClozeTab
-            key={`${deckKey}:${settings.sentenceInputMode}`}
-            nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            level={currentLevel}
-            inputMode={settings.sentenceInputMode} uiLang={settings.interfaceLang}
-            masteryThreshold={settings.masteryThreshold}
-            attemptLimit={settings.cardAttemptLimit}
-            showSkipButton={settings.showSkipButton}
-            audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
-            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            initialItem={selectedItem}
-          />
-        )
+        return <ClozeTab key={`${deckKey}:${settings.sentenceInputMode}`} {...deck} inputMode={settings.sentenceInputMode} />
       case 'sentences':
-        return (
-          <SentencesTab
-            key={`${deckKey}:${sentenceLengthFilter}:${settings.sentenceInputMode}`}
-            nativeLang={settings.nativeLang} targetLang={settings.targetLang}
-            level={currentLevel}
-            lengthFilter={sentenceLengthFilter} inputMode={settings.sentenceInputMode}
-            masteryThreshold={settings.masteryThreshold}
-            attemptLimit={settings.cardAttemptLimit}
-            showSkipButton={settings.showSkipButton}
-            audioEnabled={settings.flashcardAudio} micMode={settings.flashcardMicMode} speechRate={SPEECH_SPEED_VALUES[settings.speechSpeed]}
-            correctDelay={CARD_DELAY_VALUES[settings.cardDelay].correct} wrongDelay={CARD_DELAY_VALUES[settings.cardDelay].wrong}
-            uiLang={settings.interfaceLang} initialItem={selectedItem}
-            onLengthFilterChange={handleSentenceLengthFilterChange}
-          />
-        )
+        return <SentencesTab key={`${deckKey}:${sentenceLengthFilter}:${settings.sentenceInputMode}`} {...deck} inputMode={settings.sentenceInputMode}
+          lengthFilter={sentenceLengthFilter} onLengthFilterChange={handleSentenceLengthFilterChange} />
       case 'stats':
         return <StatsTab mode={statsMode} onModeChange={changeStatsMode} level={currentLevel} levelOptions={levelOptions}
           onLevelChange={cardLevel => update({ cardLevel })} nativeLang={settings.nativeLang} targetLang={settings.targetLang}

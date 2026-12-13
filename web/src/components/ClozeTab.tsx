@@ -1,4 +1,4 @@
-import { practiceRecencyWeight } from '../services/practiceRecency.ts'
+import { pickWeightedSentence } from '../services/weightedPick.ts'
 import { useLessonContent } from '../hooks/useLessonContent.ts'
 import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -25,26 +25,6 @@ import { useMastery } from '../hooks/useMastery.ts'
 import { MasteryComplete } from './practice/MasteryComplete.tsx'
 
 type SwipeResult = 'correct' | 'wrong' | null
-
-function pickWeightedSentence(pool: Sentence[], stats: ClozeStatsMap, exclude?: Sentence): Sentence {
-  const filtered = exclude ? pool.filter((sentence) => sentence.id !== exclude.id) : pool
-  if (filtered.length === 0) return pool[0]
-  const now = Date.now()
-  const weights = filtered.map((sentence) => {
-    const stat = stats[sentence.id]
-    if (!stat) return 3
-    const avgScore = stat.attempts > 0 ? stat.totalScore / stat.attempts : 50
-    return 1 + (100 - avgScore) / 25 + practiceRecencyWeight(stat.lastSeen, now) + (stat.attempts < 2 ? 1 : 0)
-  })
-  const total = weights.reduce((sum, value) => sum + value, 0)
-  let random = Math.random() * total
-  for (let index = 0; index < filtered.length; index += 1) {
-    random -= weights[index]
-    if (random <= 0) return filtered[index]
-  }
-  return filtered[filtered.length - 1]
-}
-
 
 export function ClozeTab({
   showSkipButton = true,

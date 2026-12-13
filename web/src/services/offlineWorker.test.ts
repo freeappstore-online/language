@@ -89,3 +89,14 @@ it('keeps successful dictionary results for offline lookups', async () => {
   expect(await (await fetchThroughWorker(new Request(url)))?.text()).toBe('definition')
   expect((await fetchThroughWorker(new Request(`${url}-unknown`)))?.type).toBe('error')
 })
+
+it('drops the oldest dictionary results beyond the limit', async () => {
+  const cache = await storage.open('freelang-dictionary-v1')
+  const url = (index: number) => `https://freelang-api.example/api/dictionary?url=word-${index}`
+  for (let index = 0; index < 300; index++) await cache.put(url(index), new Response('old'))
+  network.mockResolvedValueOnce(new Response('new'))
+  await fetchThroughWorker(new Request(url(300)))
+  await vi.waitFor(async () => expect(await cache.match(url(0))).toBeUndefined())
+  expect(await cache.keys()).toHaveLength(300)
+  expect(await (await cache.match(url(300)))?.text()).toBe('new')
+})

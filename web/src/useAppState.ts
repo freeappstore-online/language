@@ -134,8 +134,10 @@ export function useAppState() {
 
   useEffect(() => {
     const onPop = () => {
-      startTransition(() => setMode(getModeFromPath()))
-      setSentenceLengthFilter(getSentenceLengthFilterFromLocation())
+      const mode = getModeFromPath()
+      startTransition(() => setMode(mode))
+      // Other screens' URLs do not carry the sentence length.
+      if (mode === 'sentences' || mode === 'stats') setSentenceLengthFilter(getSentenceLengthFilterFromLocation())
       setStatsMode(getStatsModeFromLocation())
       setSelectedItem(getSelectedItemFromLocation())
     }

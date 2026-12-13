@@ -1,16 +1,12 @@
+import { foldSpeechText, tokensMatch } from './numberWords.ts'
+
 export interface VoiceAttemptEvaluation {
   repeatMatched: boolean
   answerMatched: boolean
 }
 
 export function normalizeSpeech(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    // Preserve meaningful marks in Cyrillic, Hindi and other non-Latin scripts.
-    .replace(/\p{Script=Latin}\p{M}*/gu, letter => letter.normalize('NFD').replace(/\p{M}/gu, ''))
-    .replace(/ё/g, 'е')
-    .replace(/['’ʼ]/gu, '')
+  return foldSpeechText(text)
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -40,13 +36,13 @@ function matchingSpeech(expected: string, heard: string, prefix: boolean): strin
       const key = `${word}:${uttered}`
       if (visited.has(key)) return null
       visited.add(key)
-      if (words[word] === spoken[uttered]) {
+      if (word < words.length && tokensMatch(words[word], spoken[uttered])) {
         const end = match(word + 1, uttered + 1)
         if (end !== null) return end
       }
       // Allow repeated words or phrases, requiring every expected word in order.
       for (let length = 1; length <= word && uttered + length <= spoken.length; length++) {
-        if (words.slice(word - length, word).every((token, index) => token === spoken[uttered + index])) {
+        if (words.slice(word - length, word).every((token, index) => tokensMatch(token, spoken[uttered + index]))) {
           const end = match(word, uttered + length)
           if (end !== null) return end
         }

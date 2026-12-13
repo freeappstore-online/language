@@ -1,5 +1,6 @@
 import type { FlashCard } from '../types.ts'
 import { getCardDisplay } from './vocabulary.ts'
+import { scriptOf } from './script.ts'
 
 export interface MissingLetterRound {
   card: FlashCard
@@ -21,23 +22,6 @@ function segmentWord(text: string) {
 
 function isGuessableSegment(segment: string) {
   return /[\p{L}\p{N}]/u.test(segment)
-}
-
-function getScriptBucket(segment: string) {
-  const firstCodePoint = segment.codePointAt(0)
-  if (firstCodePoint == null) return 'other'
-  if ((firstCodePoint >= 0x0041 && firstCodePoint <= 0x024f) || (firstCodePoint >= 0x1e00 && firstCodePoint <= 0x1eff)) return 'latin'
-  if (firstCodePoint >= 0x0400 && firstCodePoint <= 0x052f) return 'cyrillic'
-  if (firstCodePoint >= 0x0370 && firstCodePoint <= 0x03ff) return 'greek'
-  if (firstCodePoint >= 0x0590 && firstCodePoint <= 0x05ff) return 'hebrew'
-  if (firstCodePoint >= 0x0600 && firstCodePoint <= 0x06ff) return 'arabic'
-  if (firstCodePoint >= 0x0900 && firstCodePoint <= 0x097f) return 'devanagari'
-  if (firstCodePoint >= 0x3040 && firstCodePoint <= 0x309f) return 'hiragana'
-  if (firstCodePoint >= 0x30a0 && firstCodePoint <= 0x30ff) return 'katakana'
-  if (firstCodePoint >= 0x4e00 && firstCodePoint <= 0x9fff) return 'han'
-  if (firstCodePoint >= 0xac00 && firstCodePoint <= 0xd7af) return 'hangul'
-  if (firstCodePoint >= 0x0030 && firstCodePoint <= 0x0039) return 'digit'
-  return 'other'
 }
 
 function uniqueSegments(segments: string[]) {
@@ -78,14 +62,16 @@ function pickMaskIndex(segments: string[]) {
 }
 
 function pickDistractor(targetSegments: string[], allSegments: string[], correctSegment: string) {
-  const sameWordCandidates = uniqueSegments(targetSegments.filter((segment) => isGuessableSegment(segment) && segment !== correctSegment))
+  // The same letter in another case is not a spelling choice.
+  const isDistractor = (segment: string) => isGuessableSegment(segment) && segment.toLowerCase() !== correctSegment.toLowerCase()
+  const sameWordCandidates = uniqueSegments(targetSegments.filter(isDistractor))
   if (sameWordCandidates.length > 0) {
     return sameWordCandidates[Math.floor(Math.random() * sameWordCandidates.length)]
   }
 
-  const targetBucket = getScriptBucket(correctSegment)
-  const poolCandidates = uniqueSegments(allSegments.filter((segment) => isGuessableSegment(segment) && segment !== correctSegment))
-  const sameBucketCandidates = poolCandidates.filter((segment) => getScriptBucket(segment) === targetBucket)
+  const targetBucket = scriptOf(correctSegment)
+  const poolCandidates = uniqueSegments(allSegments.filter(isDistractor))
+  const sameBucketCandidates = poolCandidates.filter((segment) => scriptOf(segment) === targetBucket)
   const fallbackPool = sameBucketCandidates.length > 0 ? sameBucketCandidates : poolCandidates
   return fallbackPool[Math.floor(Math.random() * fallbackPool.length)] ?? '?'
 }

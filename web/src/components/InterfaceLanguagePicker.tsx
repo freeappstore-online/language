@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import { useId } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { usePickerMenu } from '../hooks/usePickerMenu.ts'
 import { t, UI_LANGUAGES, type UiLocale } from '../services/i18n.ts'
 
 export function InterfaceLanguagePicker({
@@ -9,22 +10,18 @@ export function InterfaceLanguagePicker({
   value: UiLocale
   onChange: (locale: UiLocale) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const { open, close, triggerProps, menuProps } = usePickerMenu()
   const menuId = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
   const active = UI_LANGUAGES.find((language) => language.code === value) ?? UI_LANGUAGES[0]
 
   return (
     <div className="relative min-w-0 max-w-full">
       <button
-        ref={trigger}
         type="button"
+        {...triggerProps}
         aria-label={`${t(value, 'interfaceLanguage')}: ${active.name}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-3 py-2 text-left text-[var(--ink)] shadow-[var(--shadow-card)] hover:bg-[var(--glass-hover)]"
-        onClick={() => setOpen(!open)}
       >
         <span className="shrink-0 text-lg">{active.flag}</span>
         <span className="min-w-0">
@@ -36,27 +33,12 @@ export function InterfaceLanguagePicker({
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-40" onClick={close} />
           <div
             id={menuId}
-            role="menu"
+            {...menuProps}
             aria-label={t(value, 'interfaceLanguage')}
             className="absolute left-0 top-full z-50 mt-2 max-h-[min(20rem,60dvh)] w-[min(20rem,calc(100vw-4rem))] overflow-y-auto rounded-[1rem] border border-[var(--line-strong)] bg-[var(--panel-strong)] p-1 shadow-[var(--shadow-soft)] backdrop-blur-xl"
-            onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                setOpen(false)
-                trigger.current?.focus()
-                return
-              }
-              const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-              if (!direction && event.key !== 'Home' && event.key !== 'End') return
-              event.preventDefault()
-              const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')]
-              const current = items.findIndex(item => item === document.activeElement)
-              const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + direction + items.length) % items.length
-              items[next]?.focus()
-            }}
           >
             {UI_LANGUAGES.map((language) => {
               const selected = language.code === active.code
@@ -66,7 +48,7 @@ export function InterfaceLanguagePicker({
                   type="button"
                   role="menuitemradio"
                   aria-checked={selected}
-                  autoFocus={selected}
+                  tabIndex={-1}
                   className={`flex w-full items-center gap-2 rounded-[0.75rem] px-3 py-2 text-left text-sm ${
                     selected
                       ? 'bg-[var(--accent-gradient)] font-semibold text-[var(--ink)]'
@@ -74,8 +56,7 @@ export function InterfaceLanguagePicker({
                   }`}
                   onClick={() => {
                     onChange(language.code as UiLocale)
-                    setOpen(false)
-                    trigger.current?.focus()
+                    close()
                   }}
                 >
                   <span className="shrink-0">{language.flag}</span>

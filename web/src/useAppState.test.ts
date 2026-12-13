@@ -65,3 +65,15 @@ it.each(['/cards?item=water', '/spelling?item=water', '/cloze?item=sentence-1', 
   expect(localStorage.getItem('freelang-mastery-v1')).toBe('{"preserved":{"water":2}}')
   if (path.startsWith('/sentences')) expect(window.location.search).toBe('?length=short')
 })
+
+it('keeps the chosen sentence length when Back opens another screen', () => {
+  window.history.replaceState(null, '', '/sentences?length=short')
+  const { result } = renderHook(useAppState)
+  act(() => {
+    window.history.replaceState(null, '', '/cards')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(result.current.mode).toBe('flashcards')
+  act(() => result.current.navigate('sentences'))
+  expect(window.location.search).toBe('?length=short')
+})

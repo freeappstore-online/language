@@ -52,3 +52,11 @@ describe('missing letter rounds', () => {
     randomSpy.mockRestore()
   })
 })
+
+it('never offers the missing letter in another case', () => {
+  const card: FlashCard = { word: 'key', emoji: '', translations: { de: 'Schlüssel' } }
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const round = createMissingLetterRound({ words: [card], targetLang: 'de', prePickedCard: card })
+    expect(round.leftOption.toLowerCase()).not.toBe(round.rightOption.toLowerCase())
+  }
+})

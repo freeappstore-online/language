@@ -2,6 +2,7 @@ const CACHE = 'freelang-v13'
 const OFFLINE_APP = 'freelang-offline-app-v1'
 const OFFLINE_AUDIO = 'freelang-offline-audio-v1'
 const DICTIONARY = 'freelang-dictionary-v1'
+const MAX_DICTIONARY_ENTRIES = 300
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()
@@ -47,6 +48,14 @@ async function cachedShell() {
     }
   } catch { /* A damaged explicit pack must not hide a usable runtime shell. */ }
   return (await caches.open(CACHE)).match('/')
+}
+
+/** Keep recent lookups; the oldest are dropped first. */
+async function saveDictionaryEntry(request, response) {
+  const cache = await caches.open(DICTIONARY)
+  await cache.put(request, response)
+  const keys = await cache.keys()
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_DICTIONARY_ENTRIES)).map(key => cache.delete(key)))
 }
 
 self.addEventListener('fetch', (e) => {
@@ -124,7 +133,7 @@ self.addEventListener('fetch', (e) => {
         .then((res) => {
           if (res.status === 200) {
             const clone = res.clone()
-            e.waitUntil(caches.open(DICTIONARY).then((cache) => cache.put(e.request, clone)).catch(() => {}))
+            e.waitUntil(saveDictionaryEntry(e.request, clone).catch(() => {}))
           }
           return res
         })

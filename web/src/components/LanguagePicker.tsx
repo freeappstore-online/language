@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { LANGUAGES, type Language } from '../types.ts'
+import { usePickerMenu } from '../hooks/usePickerMenu.ts'
+import { LANGUAGES } from '../types.ts'
 
 export function LanguagePicker({
   value,
@@ -15,7 +15,7 @@ export function LanguagePicker({
   compact?: boolean
   help?: string
 }) {
-  const [open, setOpen] = useState(false)
+  const { open, close, triggerProps, menuProps } = usePickerMenu()
   const current = LANGUAGES.find((lang) => lang.code === value)
 
   return (
@@ -23,11 +23,10 @@ export function LanguagePicker({
       {compact ? (
         <button
           type="button"
+          {...triggerProps}
           className="flex flex-col items-start gap-0.5 rounded-xl border border-[var(--line)] bg-[var(--glass)] px-2 py-1 hover:bg-[var(--glass-hover)]"
           aria-label={`${label}: ${current?.name ?? value}`}
-          aria-expanded={open}
           title={help}
-          onClick={() => setOpen(!open)}
         >
           <span className="text-[0.55rem] font-bold uppercase tracking-[0.08em] text-[var(--muted)]">{label}</span>
           <span className="flex items-center gap-1">
@@ -39,11 +38,10 @@ export function LanguagePicker({
       ) : (
         <button
           type="button"
+          {...triggerProps}
           className="flex w-full items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--line)] bg-[var(--glass)] px-4 py-3 text-left shadow-[var(--shadow-card)] hover:border-[var(--line-strong)] hover:bg-[var(--glass-hover)]"
           aria-label={`${label}: ${current?.name ?? value}`}
-          aria-expanded={open}
           title={help}
-          onClick={() => setOpen(!open)}
         >
           <div className="min-w-0">
             <div className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">{label}</div>
@@ -60,15 +58,17 @@ export function LanguagePicker({
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className={`absolute left-0 top-full z-50 mt-2 max-h-72 overflow-y-auto rounded-[1.25rem] border border-[var(--line-strong)] bg-[var(--panel-strong)] p-2 shadow-[var(--shadow-soft)] backdrop-blur-xl ${compact ? 'w-64 max-w-[calc(100vw-1rem)]' : 'right-0 min-w-56 max-w-[calc(100vw-1rem)]'}`}>
-            {LANGUAGES.map((lang: Language) => {
+          <div className="fixed inset-0 z-40" onClick={close} />
+          <div {...menuProps} aria-label={label} className={`absolute left-0 top-full z-50 mt-2 max-h-72 overflow-y-auto rounded-[1.25rem] border border-[var(--line-strong)] bg-[var(--panel-strong)] p-2 shadow-[var(--shadow-soft)] backdrop-blur-xl ${compact ? 'w-64 max-w-[calc(100vw-1rem)]' : 'right-0 min-w-56 max-w-[calc(100vw-1rem)]'}`}>
+            {LANGUAGES.map((lang) => {
               const active = lang.code === value
               return (
                 <button
                   key={lang.code}
                   type="button"
-                  aria-pressed={active}
+                  role="menuitemradio"
+                  aria-checked={active}
+                  tabIndex={-1}
                   className={`flex w-full items-center gap-3 rounded-[1rem] px-3 py-3 text-sm ${
                     active
                       ? 'text-[var(--ink)]'
@@ -77,7 +77,7 @@ export function LanguagePicker({
                   style={active ? { background: 'var(--accent-gradient)' } : undefined}
                   onClick={() => {
                     onChange(lang.code)
-                    setOpen(false)
+                    close()
                   }}
                 >
                   <span className="text-base">{lang.flag}</span>

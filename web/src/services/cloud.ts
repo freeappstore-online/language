@@ -22,15 +22,6 @@ async function post(path: string, body: Record<string, unknown>) {
   } catch { return null }
 }
 
-async function get(path: string, params?: Record<string, string>) {
-  try {
-    const url = new URL(`${API}${path}`)
-    if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v))
-    const res = await fetch(url)
-    return res.ok ? await res.json() : null
-  } catch { return null }
-}
-
 // Register device on first use
 export async function registerDevice(displayName: string, nativeLang: string, targetLang: string) {
   return post('/api/user', { displayName, nativeLang, targetLang })
@@ -47,15 +38,3 @@ export async function reportSentenceScore(sentenceId: string, score: number) {
   try { return await queueCloudReport(getDeviceId(), { kind: 'sentence', sentenceId, score }) }
   catch { reportCloudQueueFailure(); return false }
 }
-
-// Get leaderboard
-export async function fetchLeaderboard(sort = 'total_score', limit = 50) {
-  return get('/api/leaderboard', { sort, limit: String(limit) })
-}
-
-// Get my cloud stats
-export async function fetchMyStats() {
-  return get('/api/my-stats', { deviceId: getDeviceId() })
-}
-
-export { getDeviceId }

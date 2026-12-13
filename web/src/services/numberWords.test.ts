@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tokensMatch, getNumberEquivalents } from './numberWords.ts'
+import { tokensMatch } from './numberWords.ts'
 
 describe('tokensMatch', () => {
   it('matches identical tokens', () => {
@@ -49,28 +49,16 @@ describe('tokensMatch', () => {
     expect(tokensMatch('20', 'twenty')).toBe(true)
     expect(tokensMatch('100', 'hundred')).toBe(true)
   })
-})
 
-describe('getNumberEquivalents', () => {
-  it('returns digit + all word forms for a digit', () => {
-    const equivs = getNumberEquivalents('6')
-    expect(equivs).toContain('6')
-    expect(equivs).toContain('six')
-    expect(equivs).toContain('seis')
-    expect(equivs).toContain('шесть')
+  it.each([
+    ['5', 'funf'], ['12', 'zwölf'], ['16', 'dieciseis'], ['0', 'cero'], ['0', 'ноль'], ['3', 'uc'],
+    ['6', 'sześć'], ['5', 'пять'], ['1000', 'हज़ार'], ['8', '여덟'], ['100', 'honderd'],
+  ])('matches the digits %s to the spoken form %s', (digits, word) => {
+    expect(tokensMatch(digits, word)).toBe(true)
+    expect(tokensMatch(word, digits)).toBe(true)
   })
 
-  it('returns word + digit for a number word', () => {
-    const equivs = getNumberEquivalents('six')
-    expect(equivs).toContain('six')
-    expect(equivs).toContain('6')
-  })
-
-  it('returns just the token for non-number words', () => {
-    expect(getNumberEquivalents('hello')).toEqual(['hello'])
-  })
-
-  it.each(['constructor', '__proto__'])('does not read inherited number forms for %s', token => {
-    expect(getNumberEquivalents(token)).toEqual([token])
+  it('does not treat the same number in two languages as the same word', () => {
+    expect(tokensMatch('six', 'seis')).toBe(false)
   })
 })

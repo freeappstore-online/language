@@ -1,6 +1,7 @@
 import type { FlashCardScore } from '../types.ts'
 import { loadStatMap, nextStatCount, statCount, statRecord } from './statValues.ts'
 import { practiceRecencyWeight } from './practiceRecency.ts'
+import { pickWeighted } from './weightedPick.ts'
 
 const SCORES_KEY = 'freelang-flashcard-scores'
 const SPELLING_SCORES_KEY = 'freelang-spelling-scores'
@@ -102,23 +103,13 @@ export function pickWeightedCard<T extends { word: string }>(
   if (filtered.length === 0) return pool[0]
 
   const now = Date.now()
-  const weights = filtered.map((card) => {
+  return pickWeighted(filtered, card => {
     const s = Object.hasOwn(stats, card.word) ? stats[card.word] : undefined
     if (!s) return 3 // never seen = high priority
 
     const total = s.correct + s.wrong
     const errorRate = total > 0 ? s.wrong / total : 0.5
-    const timeFactor = practiceRecencyWeight(s.lastSeen, now)
-
     // Higher weight for: more errors, longer since last seen, fewer attempts
-    return 1 + errorRate * 3 + timeFactor + (total < 3 ? 1 : 0)
+    return 1 + errorRate * 3 + practiceRecencyWeight(s.lastSeen, now) + (total < 3 ? 1 : 0)
   })
-
-  const totalWeight = weights.reduce((a, b) => a + b, 0)
-  let r = Math.random() * totalWeight
-  for (let i = 0; i < filtered.length; i++) {
-    r -= weights[i]
-    if (r <= 0) return filtered[i]
-  }
-  return filtered[filtered.length - 1]
 }

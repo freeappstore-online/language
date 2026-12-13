@@ -1,5 +1,6 @@
 import type { Sentence } from '../types.ts'
 import { masteryWordKey } from './mastery.ts'
+import { scriptOf } from './script.ts'
 
 export interface ClozeRound {
   sentence: Sentence
@@ -64,22 +65,6 @@ export function clozeWordKeys(sentences: readonly Sentence[], targetLang: string
     .map(word => masteryWordKey(word.segment)).filter(Boolean)))]
 }
 
-function getScriptBucket(segment: string) {
-  const codePoint = segment.codePointAt(0)
-  if (codePoint == null) return 'other'
-  if ((codePoint >= 0x0041 && codePoint <= 0x024f) || (codePoint >= 0x1e00 && codePoint <= 0x1eff)) return 'latin'
-  if (codePoint >= 0x0400 && codePoint <= 0x052f) return 'cyrillic'
-  if (codePoint >= 0x0370 && codePoint <= 0x03ff) return 'greek'
-  if (codePoint >= 0x0590 && codePoint <= 0x05ff) return 'hebrew'
-  if (codePoint >= 0x0600 && codePoint <= 0x06ff) return 'arabic'
-  if (codePoint >= 0x0900 && codePoint <= 0x097f) return 'devanagari'
-  if (codePoint >= 0x3040 && codePoint <= 0x309f) return 'hiragana'
-  if (codePoint >= 0x30a0 && codePoint <= 0x30ff) return 'katakana'
-  if (codePoint >= 0x4e00 && codePoint <= 0x9fff) return 'han'
-  if (codePoint >= 0xac00 && codePoint <= 0xd7af) return 'hangul'
-  return 'other'
-}
-
 function pickSentence(sentences: Sentence[], targetLang: string, exclude?: Sentence, prePickedSentence?: Sentence, isWordEligible?: (word: string) => boolean) {
   const eligible = isWordEligible ? sentences.filter(sentence => hasEligibleClozeWord(sentence, targetLang, isWordEligible)) : sentences
   const suitable = eligible.filter((sentence) => sentence.id !== exclude?.id && isSuitableSentence(sentence, targetLang))
@@ -108,11 +93,11 @@ function pickDistractor({
   poolWords: string[]
   missingWord: string
 }) {
-  const bucket = getScriptBucket(missingWord)
+  const bucket = scriptOf(missingWord)
   const targetWordSet = new Set(targetWords.map((word) => word.trim().toLocaleLowerCase()))
   const uniquePool = uniqueWords(poolWords.filter((word) => word !== missingWord))
   const externalPool = uniquePool.filter((word) => !targetWordSet.has(word.trim().toLocaleLowerCase()))
-  const sameBucket = externalPool.filter((word) => getScriptBucket(word) === bucket)
+  const sameBucket = externalPool.filter((word) => scriptOf(word) === bucket)
   const similarLength = sameBucket.filter((word) => Math.abs(word.length - missingWord.length) <= 2)
   const candidates = similarLength.length > 0
     ? similarLength

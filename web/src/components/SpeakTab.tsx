@@ -1,4 +1,4 @@
-import { practiceRecencyWeight } from '../services/practiceRecency.ts'
+import { pickWeightedSentence } from '../services/weightedPick.ts'
 import { useLessonContent } from '../hooks/useLessonContent.ts'
 import { LessonLoadError } from './practice/LessonLoadError.tsx'
 import { cardTextStyle, cardImageSize } from '../services/cardAppearance.ts'
@@ -18,8 +18,7 @@ import { filterSentencesByLength, loadPracticeDeck, type SentenceLengthFilter } 
 import { SENTENCE_PASS_SCORE, loadSentenceStats, recordSentenceAttempt, type SentenceStatsMap } from '../services/sentenceStats.ts'
 import type { FlashcardMicMode, PracticeInputMode } from '../services/settings.ts'
 import { getTranslit } from '../services/translit.ts'
-import { tokensMatch } from '../services/numberWords.ts'
-import { isSpeechMatch, normalizeSpeech } from '../services/flashcardsVoice.ts'
+import { scoreSentence, type WordResult } from '../services/sentenceScore.ts'
 import type { FlashCardRound, Sentence } from '../types.ts'
 import type { CardAttemptLimit } from '../services/cardAttempts.ts'
 import { useCardAttempts } from '../hooks/useCardAttempts.ts'
@@ -30,40 +29,7 @@ import { MasteryComplete } from './practice/MasteryComplete.tsx'
 import { SentenceBuilder } from './practice/SentenceBuilder.tsx'
 import { isSentenceTileOrderCorrect, sentenceTiles, type SentenceTile } from '../services/sentenceBuilder.ts'
 
-function pickWeightedSentence(pool: Sentence[], stats: SentenceStatsMap, exclude?: Sentence): Sentence {
-  const filtered = exclude ? pool.filter(s => s.id !== exclude.id) : pool
-  if (filtered.length === 0) return pool[0]
-  const now = Date.now()
-  const weights = filtered.map(s => {
-    const st = stats[s.id]
-    if (!st) return 3
-    const avgScore = st.attempts > 0 ? st.totalScore / st.attempts : 50
-    return 1 + (100 - avgScore) / 25 + practiceRecencyWeight(st.lastSeen, now) + (st.attempts < 2 ? 1 : 0)
-  })
-  const total = weights.reduce((a, b) => a + b, 0)
-  let r = Math.random() * total
-  for (let i = 0; i < filtered.length; i++) { r -= weights[i]; if (r <= 0) return filtered[i] }
-  return filtered[filtered.length - 1]
-}
-
-// --- Scoring ---
-interface WordResult { expected: string; got: string; ok: boolean }
-interface AttemptResult { score: number; words: WordResult[]; raw: string; terminal?: boolean }
-
-function scoreAttempt(expected: string, attempt: string): AttemptResult {
-  const expectedWords = normalizeSpeech(expected).split(' ').filter(Boolean)
-  const attemptWords = normalizeSpeech(attempt).split(' ').filter(Boolean)
-  const matched = isSpeechMatch(expected, attempt)
-
-  const words = expectedWords.map((w, i) => ({
-    expected: w,
-    got: i < attemptWords.length ? attemptWords[i] : '',
-    ok: matched || (i < attemptWords.length && tokensMatch(attemptWords[i], w)),
-  }))
-
-  const correct = words.filter(r => r.ok).length
-  return { score: expectedWords.length > 0 ? Math.round((correct / expectedWords.length) * 100) : 0, words, raw: attempt }
-}
+interface AttemptResult { score: number; words: WordResult[]; terminal?: boolean }
 
 export function SentencesTab({
   showSkipButton = true,
@@ -201,7 +167,7 @@ export function SentencesTab({
     const expected = sentenceTiles(targetText, targetLang)
     const correct = isSentenceTileOrderCorrect(expected, selected)
     if (audioEnabled) playSpeechFeedback(correct)
-    commitAttempt(sentence, { score: correct ? 100 : 0, words: [], raw: selected.map(tile => tile.text).join(' ') })
+    commitAttempt(sentence, { score: correct ? 100 : 0, words: [] })
     cardRef.current?.focus({ preventScroll: true })
   }
 
@@ -250,7 +216,7 @@ export function SentencesTab({
     active: inputMode === 'speak' && !attempt, transitioning,
     onAnswer: (_correct, text) => {
       if (!sentence) return
-      const scored = scoreAttempt(targetText, text)
+      const scored = scoreSentence(targetText, text)
       if (audioEnabled) playSpeechFeedback(scored.score >= SENTENCE_PASS_SCORE)
       commitAttempt(sentence, scored)
     },

@@ -37,23 +37,6 @@ export interface FlashCardScore {
   bestStreak: number
 }
 
-export interface Message {
-  id: string
-  text: string
-  translation?: string
-  speaker: 'user' | 'other' | 'app'
-  lang: string
-  timestamp: number
-  rating?: 'good' | 'close' | 'retry'
-}
-
-export interface PracticeRound {
-  original: string
-  translated: string
-  userAttempt?: string
-  rating?: 'good' | 'close' | 'retry'
-}
-
 export const LANGUAGES: Language[] = [
   { code: 'en', name: 'English', flag: '\u{1F1FA}\u{1F1F8}' },
   { code: 'es', name: 'Spanish', flag: '\u{1F1EA}\u{1F1F8}' },

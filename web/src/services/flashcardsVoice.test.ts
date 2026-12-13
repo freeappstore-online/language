@@ -62,3 +62,12 @@ describe('flashcards voice helpers', () => {
     expect(isSpeechMatch('окно', heard)).toBe(false)
   })
 })
+
+it.each([['zero', '0'], ['cien', '100'], ['tausend', '1000'], ['Warte fünf Minuten', 'warte 5 Minuten']])('accepts digits for %s', (expected, heard) => {
+  expect(isSpeechMatch(expected, heard)).toBe(true)
+  expect(findMatchingSpeechPrefix(expected, `${heard} extra`)).not.toBeNull()
+})
+
+it('still rejects the wrong digits', () => {
+  expect(isSpeechMatch('zero', '10')).toBe(false)
+})
