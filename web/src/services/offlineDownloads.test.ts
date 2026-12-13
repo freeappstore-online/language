@@ -96,6 +96,7 @@ it('retains a complete lesson pack when an upgrade is cancelled and resumes save
   })
   const job = downloads.downloadLessons()
   await waiting
+  await vi.waitFor(() => expect(downloads.getDownloadState().done).toBe(1))
   downloads.cancelDownload()
   blocked()
   await job

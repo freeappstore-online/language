@@ -91,7 +91,7 @@ export async function downloadLessons(quiet = false) {
     const cache = await caches.open(cacheName)
     let bytes = 0
     update({ total: manifest.assets.length, message: 'Downloading every lesson, translation, illustration, and practice screen…' })
-    for (const path of manifest.assets) {
+    const save = async (path: string) => {
       signal.throwIfAborted()
       let response = await cache.match(path)
       if (response && !lessonAssetValid(path, response)) { await cache.delete(path); response = undefined }
@@ -106,9 +106,18 @@ export async function downloadLessons(quiet = false) {
         if (path === '/' && !(await response.clone().text()).includes(`content="${manifest.version}"`)) throw new Error('The app was updated during download. Reload while online and try again.')
         await cache.put(path, response.clone())
       }
-      bytes += (await response.blob()).size
+      const { size } = await response.blob()
+      bytes += size
       update({ done: state.done + 1 })
     }
+    const queue = [...manifest.assets]
+    const worker = async () => {
+      // A failed file stops the other workers after their current file.
+      while (queue.length) try { await save(queue.shift()!) } catch (error) { queue.length = 0; throw error }
+    }
+    const results = await Promise.allSettled(Array.from({ length: 8 }, worker))
+    const failed = results.find(result => result.status === 'rejected')
+    if (failed?.status === 'rejected') throw failed.reason
     signal.throwIfAborted()
     const previous = await readAppPack()
     const previousCacheName = previous?.cacheName === cacheName ? previous.previousCacheName : previous?.cacheName
