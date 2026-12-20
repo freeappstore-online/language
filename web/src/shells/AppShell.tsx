@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { BarChart3, EyeOff, Layers3, MessageSquare, Mic, Settings2, Type, Volume2, VolumeX } from 'lucide-react'
 import { FlashcardModeSwitch } from '../components/FlashcardModeSwitch.tsx'
 import { TabContent } from '../components/TabContent.tsx'
@@ -7,6 +8,7 @@ import { LevelSelector } from '../components/LevelSelector.tsx'
 import { preloadMode } from '../useAppState.ts'
 import { t } from '../services/i18n.ts'
 import type { useAppState } from '../useAppState.ts'
+import type { PracticeInputMode } from '../services/settings.ts'
 
 type AppState = ReturnType<typeof useAppState>
 const iconControl = 'flex size-9 shrink-0 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--glass)] hover:bg-[var(--glass-hover)]'
@@ -21,6 +23,12 @@ export function AppShell({ state }: { state: AppState }) {
   } = state
 
   const tt = (key: Parameters<typeof t>[1]) => t(settings.interfaceLang, key)
+  const changeInputMode = (nextMode: PracticeInputMode) => {
+    if (isWordPracticeMode) update({ flashcardInputMode: nextMode })
+    else update({ sentenceInputMode: nextMode })
+  }
+  const showStats = isPracticeMode && !characterDeckActive
+  const tabLabel = (m: typeof modes[number]) => tt(({ flashcards: 'cards', spelling: 'spelling', cloze: 'cloze', sentences: 'sentences' } as const)[m])
 
 
   return (
@@ -35,7 +43,7 @@ export function AppShell({ state }: { state: AppState }) {
       {/* Header */}
       {isPracticeMode && (
       <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--dock)] p-2 sm:px-4">
-        <div className="hidden min-w-0 gap-2 sm:flex sm:flex-wrap">
+        <div className="short-landscape-hide hidden min-w-0 gap-2 sm:flex sm:flex-wrap">
           <div className="min-w-0 [&>div>button]:w-full sm:[&>div>button]:w-auto">
             <LanguagePicker compact label={tt('learnLanguage')} help={tt('learnLanguageHelp')} value={settings.targetLang} onChange={(code) => update({ targetLang: code })} />
           </div>
@@ -53,19 +61,19 @@ export function AppShell({ state }: { state: AppState }) {
           onLevelChange={practiceCategory}
           onDeckChange={flashcardDeck => update({ flashcardDeck })} />
 
-        {isPracticeMode && (
-          <div className="shrink-0 [&>div]:rounded-xl [&>div]:p-0.5 [&_button]:h-9 [&_button]:min-w-9 [&_button]:rounded-lg">
+        {isPracticeMode && (<>
+          <div className="shrink-0 sm:hidden">
+            <FlashcardModeSwitch toggle value={activeInputMode} uiLang={settings.interfaceLang} onChange={changeInputMode} />
+          </div>
+          <div className="hidden shrink-0 sm:block [&>div]:rounded-xl [&>div]:p-0.5 [&_button]:h-9 [&_button]:min-w-9 [&_button]:rounded-lg">
           <FlashcardModeSwitch
             value={activeInputMode}
             uiLang={settings.interfaceLang}
-            onChange={(nextMode) => {
-              if (isWordPracticeMode) update({ flashcardInputMode: nextMode })
-              else update({ sentenceInputMode: nextMode })
-            }}
+            onChange={changeInputMode}
             compact
           />
           </div>
-        )}
+        </>)}
 
         {isPracticeMode && (
           <button
@@ -93,8 +101,14 @@ export function AppShell({ state }: { state: AppState }) {
           </button>
         )}
 
-        {isPracticeMode && !characterDeckActive && (
-          <button type="button" className={`${iconControl} text-[var(--muted)]`}
+        {/* Phones: Stats and Preferences share one button to leave room for the level selector. */}
+        <div className="shrink-0 sm:hidden">
+          <StatsPreferencesMenu showStats={showStats} statsLabel={tt('stats')} preferencesLabel={tt('preferences')}
+            onStats={openStats} onPreferences={() => navigate('preferences')} />
+        </div>
+
+        {showStats && (
+          <button type="button" className={`${iconControl} hidden text-[var(--muted)] sm:flex`}
             aria-label={tt('stats')} title={tt('stats')} onClick={openStats}
             onMouseEnter={() => preloadMode('stats')} onFocus={() => preloadMode('stats')}>
             <BarChart3 className="size-4" aria-hidden="true" />
@@ -103,7 +117,7 @@ export function AppShell({ state }: { state: AppState }) {
 
         <button
           type="button"
-          className={`${iconControl} text-[var(--muted)]`}
+          className={`${iconControl} hidden text-[var(--muted)] sm:flex`}
           aria-label={t(settings.interfaceLang, 'preferences')}
           title={t(settings.interfaceLang, 'preferences')}
           onClick={() => {
@@ -137,13 +151,14 @@ export function AppShell({ state }: { state: AppState }) {
       </main>
 
       {/* Bottom dock — practice modes only */}
-      <nav className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--dock)] px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1">
+      <nav className="dock relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--dock)] px-1.5 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-0.5rem))] pt-1">
         <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1">
           {modes.map((m) => (
             <button
               type="button"
               key={m}
-              className={`relative flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${
+              aria-label={tabLabel(m)}
+              className={`dock-tab relative flex h-9 min-w-0 flex-row items-center justify-center gap-1.5 rounded-lg px-1 text-center sm:h-10 ${
                 mode === m ? 'bg-[var(--ink)] text-[var(--paper)] shadow-[var(--shadow-card)]' : 'text-[var(--muted)]'
               }`}
               aria-current={mode === m ? 'page' : undefined}
@@ -153,7 +168,7 @@ export function AppShell({ state }: { state: AppState }) {
               onFocus={() => preloadMode(m)}
             >
               <TabIcon name={m} />
-              <span className="max-w-full truncate text-xs font-semibold">{tt(({ flashcards: 'cards', spelling: 'spelling', cloze: 'cloze', sentences: 'sentences' } as const)[m])}</span>
+              <span className="dock-label min-w-0 truncate text-xs font-semibold" aria-hidden="true">{tabLabel(m)}</span>
             </button>
           ))}
         </div>
@@ -164,10 +179,58 @@ export function AppShell({ state }: { state: AppState }) {
 
 function TabIcon({ name }: { name: string }) {
   switch (name) {
-    case 'flashcards': return <Layers3 className="h-5 w-5" strokeWidth={1.7} />
-    case 'spelling': return <Type className="h-5 w-5" strokeWidth={1.7} />
-    case 'cloze': return <MessageSquare className="h-5 w-5" strokeWidth={1.7} />
-    case 'sentences': return <Mic className="h-5 w-5" strokeWidth={1.7} />
+    case 'flashcards': return <Layers3 className="size-4 shrink-0" strokeWidth={1.8} />
+    case 'spelling': return <Type className="size-4 shrink-0" strokeWidth={1.8} />
+    case 'cloze': return <MessageSquare className="size-4 shrink-0" strokeWidth={1.8} />
+    case 'sentences': return <Mic className="size-4 shrink-0" strokeWidth={1.8} />
     default: return null
   }
+}
+
+/** One header button for Stats and Preferences. Without stats it opens Preferences directly. */
+function StatsPreferencesMenu({ showStats, statsLabel, preferencesLabel, onStats, onPreferences }: {
+  showStats: boolean
+  statsLabel: string
+  preferencesLabel: string
+  onStats: () => void
+  onPreferences: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }) }
+  useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }) }, [open])
+  const label = showStats ? `${statsLabel} · ${preferencesLabel}` : preferencesLabel
+  const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-[var(--ink)] hover:bg-[var(--glass-hover)] focus:bg-[var(--glass-hover)] focus:outline-none'
+  return <div className="relative">
+    <button ref={trigger} type="button" className={`${iconControl} text-[var(--muted)]`} aria-label={label} title={label}
+      {...(showStats ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open } : {})}
+      onClick={() => { if (showStats) setOpen(value => !value); else onPreferences() }}
+      onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && open) { event.preventDefault(); close() } }}>
+      <Settings2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+    </button>
+    {open && <>
+      <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+      <div role="menu" aria-label={label}
+        className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-[var(--line-strong)] bg-[var(--panel-strong)] p-1 shadow-[var(--shadow-soft)] backdrop-blur-xl"
+        ref={menu}
+        onKeyDown={event => {
+          event.stopPropagation()
+          if (event.key === 'Escape' || event.key === 'Tab') { if (event.key === 'Escape') event.preventDefault(); close(); return }
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+          const index = items.indexOf(document.activeElement as HTMLElement)
+          items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+        }}>
+        <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onStats() }}
+          onMouseEnter={() => preloadMode('stats')}>
+          <BarChart3 className="size-4" aria-hidden="true" />{statsLabel}
+        </button>
+        <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onPreferences() }}>
+          <Settings2 className="size-4" aria-hidden="true" />{preferencesLabel}
+        </button>
+      </div>
+    </>}
+  </div>
 }

@@ -274,3 +274,11 @@ a:focus-visible {
 }
 
 } /* end @layer base */
+
+/* Phone landscape: little height, so drop the header language pickers and use icon-only tabs. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .short-landscape-hide { display: none !important; }
+  .dock { padding-top: 0.125rem; }
+  .dock-tab { height: 1.875rem !important; }
+  .dock-label { display: none !important; }
+}
