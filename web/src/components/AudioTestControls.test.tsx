@@ -48,7 +48,7 @@ it('offers independent synchronous English and learning-language speech tests', 
 it('shows missing voice guidance and retries only through an explicit audio button', () => {
   state.audioError = 'language-unavailable'
   render(<AudioPlaybackNotice />)
-  expect(screen.getByRole('alert')).toHaveTextContent('Install its voice')
+  expect(screen.getByRole('status')).toHaveTextContent('Install its voice')
   expect(speech.retryFromGesture).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Retry audio' }))
   expect(speech.retryFromGesture).toHaveBeenCalledTimes(1)
