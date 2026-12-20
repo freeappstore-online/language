@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { InterfaceLanguagePicker } from './InterfaceLanguagePicker.tsx'
 import { LanguagePicker } from './LanguagePicker.tsx'
@@ -7,6 +7,7 @@ import { AudioTestControls } from './AudioTestControls.tsx'
 import { OfflineDownloads } from './OfflineDownloads.tsx'
 import { CloudSyncStatus } from './CloudSyncStatus.tsx'
 import { ProgressBackup } from './ProgressBackup.tsx'
+import { settingsPanelFrame } from './settingsPanelFrame.ts'
 import { t } from '../services/i18n.ts'
 import { requiresExplicitSpeechStart } from '../services/speechRecognitionPolicy.ts'
 import type { Settings, ThemePreference, FontSizePreference, MotionPreference, SurfacePreference, PracticeInputMode, DictionaryViewPreference } from '../services/settings.ts'
@@ -24,16 +25,16 @@ export function PreferencesTab({
   const explicitMicStart = requiresExplicitSpeechStart()
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--glass-strong)] p-4 shadow-[var(--shadow-card)] sm:p-5">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h1 className="display-font text-3xl leading-none text-[var(--ink)]">{tt('preferences')}</h1>
-            <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)]"
+    <div className="space-y-2 sm:space-y-4">
+      <section className="px-1 sm:rounded-[1.5rem] sm:border sm:border-[var(--line)] sm:bg-[var(--glass-strong)] sm:p-5 sm:shadow-[var(--shadow-card)]">
+        <div className="space-y-2 sm:space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="display-font text-2xl leading-none text-[var(--ink)] sm:text-3xl">{tt('preferences')}</h1>
+            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--glass-hover)] sm:size-10"
               aria-label={tt('closePreferences')} onClick={onClose}><X className="size-5" /></button>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-0 sm:gap-4 lg:grid-cols-2">
             <div className="lg:col-span-2"><OfflineDownloads targetLang={settings.targetLang} /></div>
             <div className="lg:col-span-2"><ProgressBackup settings={settings} /></div>
             <div className="lg:col-span-2"><CloudSyncStatus /></div>
@@ -274,10 +275,10 @@ function SettingsPanel({
   children: ReactNode
 }) {
   return (
-    <div role="group" aria-label={title} className="rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4">
+    <div role="group" aria-label={title} className={settingsPanelFrame}>
       <div className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-[var(--muted)]">{title}</div>
-      <div className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-1 text-xs leading-5 text-[var(--muted)] sm:mt-2 sm:text-sm sm:leading-6">{description}</div>
+      <div className="mt-2 sm:mt-4">{children}</div>
     </div>
   )
 }
@@ -291,25 +292,28 @@ function ChoiceGrid<T extends string>({
   onChange: (value: T) => void
   options: Array<{ value: T; label: string; detail: string }>
 }) {
+  // Phones: one compact segmented row; long option descriptions show from sm up.
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-1 rounded-xl border border-[var(--line)] bg-[var(--glass)] p-0.5 sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 grid-cols-[repeat(var(--choice-cols),minmax(0,1fr))] sm:grid-cols-2"
+      style={{ '--choice-cols': options.length } as CSSProperties}>
       {options.map((option) => {
         const active = option.value === value
+        const shortDetail = option.detail.length > 0 && option.detail.length <= 6
         return (
           <button
             type="button"
             aria-pressed={active}
             key={option.value}
-            className={`rounded-[1.1rem] border px-4 py-3 text-left ${
+            className={`min-w-0 rounded-lg px-1.5 py-1.5 text-center sm:rounded-[1.1rem] sm:border sm:px-4 sm:py-3 sm:text-left ${
               active
-                ? 'border-[var(--accent-soft)] shadow-[var(--shadow-card)]'
-                : 'border-[var(--line)] bg-[var(--glass)] hover:bg-[var(--glass-hover)]'
+                ? 'shadow-[var(--shadow-card)] sm:border-[var(--accent-soft)]'
+                : 'hover:bg-[var(--glass-hover)] sm:border-[var(--line)] sm:bg-[var(--glass)]'
             }`}
             style={active ? { background: 'var(--accent-gradient)' } : undefined}
             onClick={() => onChange(option.value)}
           >
-            <div className="text-sm font-semibold text-[var(--ink)]">{option.label}</div>
-            {option.detail && <div className="mt-1 text-xs leading-5 text-[var(--muted)]">{option.detail}</div>}
+            <div className="truncate text-sm font-semibold text-[var(--ink)]">{option.label}</div>
+            {option.detail && <div className={`${shortDetail ? 'text-[0.68rem] leading-4 sm:mt-1 sm:text-xs sm:leading-5' : 'hidden sm:mt-1 sm:block sm:text-xs sm:leading-5'} text-[var(--muted)]`}>{option.detail}</div>}
           </button>
         )
       })}

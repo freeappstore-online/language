@@ -17,12 +17,12 @@ export function CardAppearanceControls({ value, onChange, uiLang }: {
   const tt = (key: TranslationKey) => t(uiLang, key)
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-2.5 sm:gap-3 sm:grid-cols-2">
       {CARD_TEXT_ROLES.map(role => {
         const label = tt(roleLabels[role])
         return (
-          <fieldset key={role} className="min-w-0 space-y-2 rounded-xl border border-[var(--line)] p-3">
-            <legend className="px-1 text-sm font-semibold">{label}</legend>
+          <fieldset key={role} className="min-w-0 space-y-1.5 sm:space-y-2 sm:rounded-xl sm:border sm:border-[var(--line)] sm:p-3">
+            <legend className="text-sm font-semibold sm:px-1">{label}</legend>
             <select
               className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--panel-strong)] p-2 text-sm"
               aria-label={`${label} · ${tt('cardFont')}`}
@@ -35,7 +35,7 @@ export function CardAppearanceControls({ value, onChange, uiLang }: {
           </fieldset>
         )
       })}
-      <div className="rounded-xl border border-[var(--line)] p-3">
+      <div className="sm:rounded-xl sm:border sm:border-[var(--line)] sm:p-3">
         <SizeSlider label={tt('cardImageSize')} value={value.imageSize} onChange={imageSize => onChange({ ...value, imageSize })} />
       </div>
       <button type="button" className="justify-self-start rounded-lg border border-[var(--line-strong)] px-3 py-2 text-sm font-semibold"

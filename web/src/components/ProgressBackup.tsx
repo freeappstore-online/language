@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Settings } from '../services/settings.ts'
 import { backupSummary, createProgressBackup, MAX_BACKUP_BYTES, parseProgressBackup, restoreProgressBackup, serializeProgressBackup, type ProgressBackup as Backup } from '../services/progressBackup.ts'
+import { settingsPanelFrame } from './settingsPanelFrame.ts'
 
 const button = 'rounded-xl border border-[var(--line)] px-3 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--glass-hover)] disabled:opacity-50'
 const reloadApp = () => window.location.reload()
@@ -70,7 +71,7 @@ export function ProgressBackup({ settings, onReload = reloadApp }: { settings: S
   }
 
   const summary = preview ? backupSummary(preview.backup) : null
-  return <section aria-labelledby={`${inputId}-title`} className="space-y-3 rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4">
+  return <section aria-labelledby={`${inputId}-title`} className={`space-y-3 ${settingsPanelFrame}`}>
     <div>
       <h2 id={`${inputId}-title`} className="text-sm font-bold text-[var(--ink)]">Progress backup</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Save your settings, mastery, daily history, and practice statistics to a JSON file. Export includes your current settings, even if they could not be saved on this device.</p>

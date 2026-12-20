@@ -4,6 +4,7 @@ import { LEVEL_LABELS, LEVELS } from '../services/levelMetadata.ts'
 import { offlineStorageSupported } from '../services/offlineStorage.ts'
 import { cancelDownload, downloadAudio, downloadLessons, getDownloadState, removeOfflineAudio, removeOfflineLessons, subscribeDownloads } from '../services/offlineDownloads.ts'
 import { useOfflineInventory } from '../hooks/useOfflineInventory.ts'
+import { settingsPanelFrame } from './settingsPanelFrame.ts'
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 const button = 'rounded-xl border border-[var(--line)] px-3 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--glass-hover)] disabled:opacity-50'
@@ -19,7 +20,7 @@ export function OfflineDownloads({ targetLang }: { targetLang: string }) {
   const disabled = progress.running || busy
 
   return (
-    <section aria-labelledby="offline-title" aria-busy={busy || progress.running} className="rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4 space-y-4">
+    <section aria-labelledby="offline-title" aria-busy={busy || progress.running} className={`space-y-3 sm:space-y-4 ${settingsPanelFrame}`}>
       <div>
         <h2 id="offline-title" className="text-sm font-bold text-[var(--ink)]">Offline downloads</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Lessons save automatically after you open the app online. Add pronunciation recordings before travelling, and keep the app open while downloading. Downloads remain after closing the app.</p>

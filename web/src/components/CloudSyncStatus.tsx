@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { flushCloudReports, getCloudSyncState, subscribeCloudSync } from '../services/cloudOutbox.ts'
+import { settingsPanelFrame } from './settingsPanelFrame.ts'
 
 export function CloudSyncStatus() {
   const sync = useSyncExternalStore(subscribeCloudSync, getCloudSyncState)
-  return <section aria-labelledby="cloud-sync-title" className="space-y-2 rounded-[1.3rem] border border-[var(--line)] bg-[var(--panel-quiet)] p-4">
+  return <section aria-labelledby="cloud-sync-title" className={`space-y-2 ${settingsPanelFrame}`}>
     <h2 id="cloud-sync-title" className="text-sm font-bold text-[var(--ink)]">Cloud reports</h2>
     <p className="text-sm text-[var(--muted)]" role="status" aria-live="polite">{sync.syncing ? 'Sending saved reports…' : sync.pending ? `${sync.pending} reports waiting to send.` : 'No reports waiting to send.'}</p>
     {sync.error && <p className="text-sm text-[var(--error)]">{sync.error}</p>}
